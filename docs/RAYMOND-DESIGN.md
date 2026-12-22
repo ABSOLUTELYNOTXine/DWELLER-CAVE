@@ -1,0 +1,133 @@
+# Raymond design specification
+
+## Purpose
+
+Raymond is the working design codename for the Cave Dweller being developed in DWELLER-CAVE. The target is a large, physically convincing cave predator whose movement and body response are coherent enough to become a useful open reference for other creature projects.
+
+This document describes the intended behavior. It is not a statement that the current Vorax-derived code already implements it.
+
+## Anatomy
+
+The current model has a head, neck, torso, and arms. The new simulation must treat the major body regions as connected physical segments rather than unrelated render parts.
+
+### Head-led inertia
+
+- The head is the leading segment for look direction and environmental response.
+- The neck follows the head with a visible delay and damped resistance.
+- The torso follows the neck more slowly, with greater apparent mass.
+- Acceleration, braking, turning, jumping, landing, climbing, and impacts must feed the same motion state.
+- The chain must remain stable and damped. It must not oscillate indefinitely or change behavior with frame rate.
+- The client may interpolate the result, but the authoritative simulation must advance on the server tick.
+
+A critically damped spring helper exists in `HeadMotion`, and `Stride` already derives a limited body response from measured motion. Those are starting points, not a complete chain implementation.
+
+## Collision model
+
+Three different concepts must remain separate.
+
+### Rigid world collision
+
+The head is the only anatomy segment intended to have a hard collider against the world. It must prevent the creature from pushing its head through solid terrain and must respect cave clearance.
+
+The neck and torso must not behave as rigid blocks that wedge in passages, stop other entities, or make navigation impossible. Their response to walls and floors should be handled through soft constraints and controlled deformation.
+
+The Minecraft entity's broad-phase bounds and target-selection behavior must be treated separately from the anatomy collider. A broad entity bound must not accidentally become a large invisible physical blocker.
+
+### Soft anatomical constraints
+
+The head-to-neck and neck-to-torso connections should resist impossible separation, compression, and rotation without becoming additional hard world colliders.
+
+The solver should account for:
+- segment lengths and joint limits;
+- position and angular error;
+- damping and mass distribution;
+- contact with the world;
+- posture changes and transitions;
+- recovery after a jump, fall, turn, or impact.
+
+Soft constraints must be stable under low frame rates and must not depend on how often the renderer is called.
+
+### Regional damage volumes
+
+The head, neck, and torso each need an independent server-authoritative damage region.
+
+These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. The server must determine which region was hit using an authoritative body pose and validated attack geometry.
+
+The system must account for the fact that vanilla entity attack selection begins with an entity-level target bound. The implementation must deliberately reconcile entity targeting with per-region hit testing rather than assume that client-only oriented model boxes are automatically hittable.
+
+Damage multipliers and special effects are not prescribed here. First make region selection reliable, visible, and testable.
+
+## Obstacle-clearing jump
+
+A general obstacle jump is a locomotion action, not an attack.
+
+### Decision
+
+Consider a jump only when:
+- the current route is blocked by a finite obstacle;
+- ordinary movement cannot make progress;
+- a valid takeoff space exists;
+- a reachable landing surface can be identified;
+- the full trajectory has enough clearance.
+
+Do not jump merely because the target is far away or because a route-search tick elapsed.
+
+### Validation
+
+Before committing, evaluate:
+- obstacle height and width;
+- approach distance and available launch space;
+- overhead clearance for the head and upper body;
+- the complete swept volume along the planned arc;
+- the landing surface and the space needed to recover;
+- loaded chunks, world border, fluids, and unsafe terrain.
+
+The existing `Pounce` checks for swept space, headroom, chunk availability, world border, and fluids may be reused as low-level validation utilities. The new obstacle jump must have its own planner, action state, decision conditions, and recovery rules. It must not trigger attack damage or inherit the target-seeking semantics of a combat pounce.
+
+### Failure behavior
+
+A failed candidate must not cause repeated jump spam. The controller should remember the rejected obstruction briefly, wait for meaningful geometry or route changes, and replan. If no safe arc exists, the creature should use its ordinary route logic or find another path.
+
+## Audio direction
+
+The inherited sound bank has 23 events and 35 clips. Raymond should use a smaller, intentional vocabulary.
+
+Each cue needs:
+- one defined gameplay or presentation purpose;
+- an emitting state or event;
+- a cooldown and overlap policy;
+- a subtitle decision;
+- a clear rule for stopping or replacing long sounds;
+- a documented source license.
+
+Avoid duplicate cues that communicate the same action and avoid continuous or endlessly retriggered audio. Sound reduction must update the event registry, `sounds.json`, translations, jaw envelopes, and verification checks as one change.
+
+## Architectural ownership
+
+| Concern | Authority |
+| --- | --- |
+| AI decisions and phase transitions | Server |
+| Route planning and movement decisions | Server |
+| Body simulation and authoritative segment transforms | Server |
+| Regional hit selection and damage | Server |
+| Rendering, interpolation, and visual smoothing | Client |
+| Audio playback and mouth presentation | Client, driven by synchronized cue state |
+| World collider | Explicit physics layer |
+| Damage regions | Separate hit-region layer |
+| Soft joints | Body simulation layer |
+
+No client-only geometry calculation may decide authoritative damage or movement.
+
+## Implementation order
+
+1. Establish a reproducible baseline build and record current in-game behavior.
+2. Extract characterization tests around existing locomotion, pounce, and pose behavior.
+3. Introduce a server-owned body-pose state without changing the old renderer all at once.
+4. Implement the head-to-neck-to-torso inertial chain and synchronize it to the client.
+5. Separate rigid head/world collision from soft body constraints and broad entity bounds.
+6. Add regional head, neck, and torso hit testing.
+7. Add the independent obstacle-jump planner and recovery state.
+8. Reduce the sound bank after cue ownership and third-party rights are resolved.
+9. Migrate old Vorax runtime identifiers only after world and configuration migration tests exist.
+
+Each step must have automated checks where possible and an in-game regression scenario. A successful compilation alone does not complete a physics or movement feature.
