@@ -130,9 +130,9 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ### 1. No independent authoritative head, neck, and torso hit volumes
 
-The current server entity is represented by one entity bounding box whose dimensions vary with posture. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
+The current server entity is represented by one entity bounding box whose dimensions vary with posture. `Hunter.getDefaultDimensions(...)` selects among TALL (0.90 × 2.94), BENT (0.76 × 1.79), LOW (0.76 × 0.82), and LOOM (0.98 × 3.95) block profiles. The custom `travel(...)` path checks and moves this entity-wide box. It is not a dedicated head collider. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
 
-There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect.
+The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect.
 
 The future design must keep three concepts independent:
 
