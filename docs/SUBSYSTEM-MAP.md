@@ -1,0 +1,84 @@
+# Subsystem and dependency map
+
+This document expands the architecture audit with the responsibilities and interaction boundaries of the supporting classes. It is based on source inspection of the imported Vorax implementation.
+
+## Server bootstrap and event flow
+
+`Vorax` is the registration root. It creates entity, sound, and effect registrations; owns the server configuration; and subscribes server events to `Encounter` and `Impact`.
+
+The event flow is:
+
+- `Encounter` receives world tick, player block placement/breaking, entity join/leave, command registration, and server-stop events.
+- `Impact` receives player attack/use, player tick, fall, death, and logout events needed to manage temporary grab/throw states and optional ragdoll integration.
+- `VoraxClient` is a separate client-only entry point. It registers renderers and forwards client camera, FOV, stride, and debris events to presentation helpers.
+
+This division is useful: server lifecycle data is not owned by the renderer, and client presentation hooks are not registered as the source of authoritative gameplay.
+
+## Supporting class responsibilities
+
+### Perception and encounter
+
+| Class | Current responsibility | Main relationships |
+| --- | --- | --- |
+| `Awareness` | Reads the optional Hackers & Slashers stealth/sight meter through reflection; otherwise uses a local fallback based on invisibility, crouching, distance, and block light. | Called by `Hunter`; optional dependency on Hackers & Slashers. |
+| `Encounter` | Per-dimension encounter state, player clocks, active hunters, player trails, noise evidence, scent marks, and player-built barricade records. Also owns encounter commands and lifecycle events. | `Hunter` reads trails/plugs; NeoForge events feed the state; `Vorax` registers listeners. |
+| `Corner` | Searches for a screened stalking position around a return wall while preserving a sight line from a candidate eye position. | Uses cached geometry from `Surface` and line-of-sight checks from `Encounter`; selected by `Hunter`. |
+| `Forage` | Optional opening-roam detour that seeks eligible adult zombies in dark cave areas, checks a safe lift, and runs the feeding sequence. | Owned by `Hunter`; uses `Surface` and `Encounter.clear`; controlled by server config. |
+
+`Encounter` is not just a spawn timer. Its trail records distinguish recent sound evidence from spaced scent marks, allowing `Hunter` to track a player without continuously knowing the player's exact current location. The records are per player and per dimension, and are cleaned as players leave range or the server stops.
+
+The optional `Awareness` bridge is intentionally read-only with respect to the other mod's suspicion meter. If the reflected API is unavailable, local perception remains available.
+
+### Combat, captures, and secondary entities
+
+| Class | Current responsibility | Main relationships |
+| --- | --- | --- |
+| `Impact` | Tracks temporary player throws/flight, stun restrictions, and optional Ragdollified / Ragdollified PR integrations through reflection. | Called by `Hunter`; event handlers subscribed by `Vorax`. |
+| `Remains` | Non-living evidence entity with no AI or meaningful physical occupancy; stores age, orientation/source, and presentation state for the remains left by feeding. | Registered by `Vorax`; created by the feeding/forage flow; rendered by `RemainsRenderer`. |
+
+`Impact` should remain isolated from locomotion and body physics. It manipulates player-side capture/throw states and optional compatibility hooks, not the creature's anatomical segment solver. Reflection failures should fail safely and must not make the base mod require those optional mods.
+
+### Client presentation and movement support
+
+| Class | Current responsibility | Main relationships |
+| --- | --- | --- |
+| `GripView` | Local-player camera turn during a committed grab, plus FOV compensation while the stun effect suppresses movement speed. | Reads synchronized capture/action state from `Hunter`; subscribed to camera/FOV events in `VoraxClient`. |
+| `TunnelPull` | Encodes a compact floor-relative pull phase so server movement and the rendered hand plant share a reference point across starts, turns, and stops. | Server drive is consumed by `Hunter`; client gait reads the same synchronized pull marker through `Stride`. |
+| `Presence` | Optional client bridge to Presence Footsteps, resolving the contacting block material for feet/hands on floors, walls, and ceilings. | Called by `Stride`; reflection-based optional integration. |
+| `Tremor` | Client-side camera impulses, visual debris, and presentation response for voice/impact events. | Called by `VoraxClient`, `Stride`, and the entity debris callback. |
+| `VoiceLevels` | Maps audio clip identifiers to precomputed per-tick amplitude envelopes. | Used by `Stride` to synchronize jaw opening to the selected sound clip; generated/updated by `jaw.py`. |
+| `ClientEffects` | Registers client-only effects and particle/event plumbing. | Initialized by `VoraxClient`. |
+
+### Rendering and animation interaction
+
+The current relationship is approximately:
+
+```text
+Hunter synchronized entity state
+    ├── posture / surface / action / gaze / contact markers
+    ├── capture / strike / voice cue markers
+    └── tunnel-pull marker
+          │
+          ▼
+VoraxClient → Skin renderer → Motion state
+          ├── HeadMotion
+          ├── Rig
+          ├── Clearance
+          └── Stride
+                ├── gait phase and contacts
+                ├── TunnelPull phase
+                ├── Presence footstep bridge
+                ├── VoiceLevels jaw envelope
+                └── Tremor presentation events
+```
+
+This is a presentation pipeline, not an authoritative simulation pipeline. The renderer samples synchronized entity state and adds client-side interpolation, geometry fitting, gait and effects. The new Raymond body simulation must introduce an authoritative server-owned transform/state that the renderer can consume, rather than trying to infer the gameplay pose from client render state.
+
+## Refactoring cautions
+
+1. Do not merge `Encounter` into `Hunter`. It owns per-level/per-player evidence and spawning state, whereas `Hunter` owns an individual predator.
+2. Do not merge `Impact` into the new body physics. Player capture/throw compatibility and creature anatomy have different ownership and failure modes.
+3. Keep `TunnelPull` as a movement/animation contract until a replacement preserves synchronized contact timing.
+4. Audio currently crosses `Vorax`, `Stride`, `VoiceLevels`, `Tremor`, and `jaw.py`. Extract an audio director only after each cue's emitter and state are mapped.
+5. Optional integrations use reflection. Test both with and without the optional mod installed; a missing compatibility API must not break base initialization.
+6. Any state used by both sides must be synchronized intentionally. A renderer-only field is not automatically safe to use for damage, navigation, or collision.
