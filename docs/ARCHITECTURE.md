@@ -73,7 +73,7 @@ Implements a custom A*-like graph over supported cells. A node has a block posit
 
 This is a valuable part of the inherited design. It is not equivalent to ordinary ground navigation, because the creature can use non-floor support surfaces.
 
-One correctness risk needs dedicated tests: the open-set cost cache is keyed by `BlockPos`, while a search node also carries its attachment face. Two states at the same block position but with different contact faces can therefore compete for one stored cost. That does not prove a route bug by itself, but it means the route-state identity should be reviewed before the search is extended.
+One correctness risk needs dedicated tests: the open-set cost cache is keyed by `BlockPos`, while a search node also carries its attachment face. Two states at the same block position but with different contact faces can therefore compete for one stored cost. That does not prove a route bug by itself, but it means the route-state identity should be reviewed before the search is extended. A likely fix is to key route costs by the pair `(BlockPos, attachment face)` using a compact per-position face-cost array or an explicit key type, then add tests for the same cell reached from floor, wall, and roof.
 
 **`Hunter.walk(...)` and `Hunter.travel(...)`**
 
@@ -132,7 +132,7 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 The current server entity is represented by one entity bounding box whose dimensions vary with posture. `Hunter.getDefaultDimensions(...)` selects among TALL (0.90 × 2.94), BENT (0.76 × 1.79), LOW (0.76 × 0.82), and LOOM (0.98 × 3.95) block profiles. The custom `travel(...)` path checks and moves this entity-wide box. It is not a dedicated head collider. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
 
-The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect.
+The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect. NeoForge 21.1 provides a promising native option: `IEntityExtension.isMultipartEntity()` / `getParts()` together with `PartEntity`. The Ender Dragon uses this model for separately selectable body regions. These part entities are host-managed rather than independently saved or tracked, so the parent must construct/cache them and update their transforms on both sides. This should be prototyped before choosing a custom attack-ray system.
 
 The future design must keep three concepts independent:
 
@@ -148,7 +148,7 @@ The chain needs stable simulation state, sensible limits, and deterministic upda
 
 ### 3. No general-purpose obstacle jump
 
-The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver with obstruction classification, candidate landing search, full swept-volume validation, and cooldown / failure handling.
+The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver with obstruction classification, candidate landing search, full swept-volume validation, and cooldown / failure handling. There is also a validation difference inside the existing implementation: `Pounce.spring(...)` checks both its compact body sweep and `headRoom(...)`, whereas `Pounce.find(...)` validates its candidate drop arc with `clear(...)` only. The latter should be reviewed against the full intended body pose before it is reused as a template for any new jump.
 
 ### 4. Collision responsibilities are split across incompatible layers
 
