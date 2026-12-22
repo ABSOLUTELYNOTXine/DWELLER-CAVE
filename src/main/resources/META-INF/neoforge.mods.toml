@@ -1,13 +1,14 @@
+[mod]
 modLoader="javafml"
 loaderVersion="[4,)"
-license="All Rights Reserved"
+license="MIT"
 [[mods]]
 modId="vorax"
 version="1.0.0"
-displayName="Vorax"
-authors="lexlavelock"
-displayURL="https://github.com/lexo07/Vorax"
-description='''A predator that stalks you through the darkness of caves you thought couldn’t get any worse.'''
+displayName="Dweller Cave"
+authors="ABSOLUTELYNOTXine"
+displayURL="https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE"
+description='''An experimental Cave Dweller project under active redevelopment. The current runtime is based on the author's earlier Vorax codebase.'''
 [[dependencies.vorax]]
 modId="neoforge"
 type="required"
