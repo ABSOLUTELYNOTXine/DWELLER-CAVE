@@ -70,8 +70,9 @@ This roadmap distinguishes completed repository preparation from features that s
 ## 7. Identity and release migration
 
 - [ ] Decide the final display name and mod identity.
-- [ ] Plan migration for entity IDs, resource locations, configuration names, saved entities, commands, and existing worlds.
-- [ ] Update the package namespace and build coordinates only alongside that migration.
+- [ ] Plan migration for entity IDs, resource locations, translation keys, sound event IDs, data/resource directories, configuration file and UI names, commands (`/vorax` and the legacy `/maw` alias), saved entities, and existing worlds.
+- [ ] Include Gradle `rootProject.name`, Maven `group`, archive name, mod metadata, package namespace, and integrations in the same identity migration plan.
+- [ ] Keep compatibility aliases or explicit data migration for existing worlds and server configurations.
 - [x] Add a Windows / JDK 21 CI workflow for the supported build and verification tasks.
 - [ ] Record a successful run on the final post-migration commit.
 - [ ] Publish asset provenance and contribution rules before accepting redistributed media.
