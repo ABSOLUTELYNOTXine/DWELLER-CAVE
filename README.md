@@ -70,6 +70,7 @@ The first build downloads Gradle and the NeoForge development dependencies. See 
 ## Documentation
 
 - [Architecture audit](docs/ARCHITECTURE.md) — what the inherited code does, how its systems connect, and the current technical gaps.
+- [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy physics, hit regions, and obstacle-jump behavior.
 - [Roadmap](docs/ROADMAP.md) — ordered work needed to reach the Raymond design.
 - [Contributing](CONTRIBUTING.md) — engineering and review expectations.
 - [Asset licensing](ASSET-LICENSES.md) — what the MIT license covers and which assets have separate terms.
