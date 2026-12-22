@@ -1,6 +1,8 @@
-# Working on Vorax
+# Working on DWELLER-CAVE
 
-Vorax targets Minecraft Java Edition 1.21.1 and NeoForge 21.1. The development build uses NeoForge 21.1.268 and JDK 21.
+The project targets Minecraft Java Edition 1.21.1 and NeoForge 21.1. The development build uses NeoForge 21.1.268 and JDK 21.
+
+The current source still uses the inherited Vorax runtime namespace: mod ID `vorax`, entity ID `vorax:vorax`, configuration name `vorax-server.toml`, and package `io.github.lexlavelock.vorax`. These identifiers are deliberately retained until a save/config/resource migration is designed. The guide below describes the current runnable baseline, not a completed rename.
 
 ## Build a JAR
 
@@ -8,14 +10,12 @@ From the repository root, use the included Gradle wrapper. The first build needs
 
 | Platform | Command |
 | --- | --- |
-| Windows PowerShell | `.\gradlew.bat build` |
+| Windows PowerShell | `./gradlew.bat build` |
 | Linux or macOS | `./gradlew build` |
 
 Copy the JAR from `build/libs/` into `mods/` on both sides. Remove the previous version first. For a local development client, run the wrapper with `runClient`.
 
-The mod ID is `vorax`. Use `vorax:vorax` for the predator, `vorax:remains` for a carcass and `vorax:stunned` for the status effect. Resource packs can override textures and sounds under `assets/vorax/`.
-
-If you used a build with a different mod ID, back up your world and replace the old JAR on the server and every client. Existing hunters and remains saved under another ID do not migrate automatically. Update entity filters and command blocks, and copy any custom settings from `config/maw-server.toml` into `config/vorax-server.toml`.
+The current mod ID is `vorax`. Use `vorax:vorax` for the predator, `vorax:remains` for a carcass and `vorax:stunned` for the status effect. Resource packs can override textures and sounds under `assets/vorax/`.
 
 ## Camera and accessibility
 
@@ -36,7 +36,7 @@ Open a single-player world, then choose **Mods → Vorax → Config** in the pau
 | `maximumBlockLight` | 7 | 0–15 | Highest block light at a potential spawn. |
 | `stalkSeconds` | 18 | 3–180 | Base stalking time. Up to 12 extra seconds are added. A provocation can cut it short. |
 | `shorePatienceSeconds` | 18 | 4–120 | Maximum time spent waiting at the water's edge. |
-| `lostTrailSeconds` | 14 | 4–90 | Search time after the last sight, sound or scent. Vorax can take up to five more seconds to finish a route. |
+| `lostTrailSeconds` | 14 | 4–90 | Search time after the last sight, sound or scent. The hunter can take up to five more seconds to finish a route. |
 | `searchBudget` | 256 | 64–768 | Limit on the number of cells examined per primary route search. Higher values can cost more server time. |
 | `breakBarricades` | true | true / false | Allow strikes to break recent obstructions and closed doors. Also respects `mobGriefing` and NeoForge protection hooks. |
 | `grabPercent` | 27 | 0–100 | Chance of an ordinary grab when a standing attack can become one. The execution has its own conditions. |
@@ -66,12 +66,14 @@ Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lif
 
 Run the client checks with `-Dvorax.registryTrial=true` for a short test of the mod ID, entities, stun effect, skin, translated name and sound events in Minecraft.
 
-The optional [client checks](verification/client/Check.java) create a test world, move the player, construct rooms and close the game when finished. Use a disposable instance. Compile **only** the sources in `verification/client/` on the NeoForge development classpath with the Vorax JAR. Package the compiled classes and that directory's `META-INF` in a separate test mod. Launch it alongside Vorax. Results go to `result.txt` in the test instance. Add `-Dvorax.poses=true` to the JVM arguments for the pose sweep. Neither test mod nor test world ships in the regular JAR.
+The optional [client checks](verification/client/Check.java) create a test world, move the player, construct rooms and close the game when finished. Use a disposable instance. Compile **only** the sources in `verification/client/` on the NeoForge development classpath with the project JAR. Package the compiled classes and that directory's `META-INF` in a separate test mod. Launch it alongside the project. Results go to `result.txt` in the test instance. Add `-Dvorax.poses=true` to the JVM arguments for the pose sweep. Neither test mod nor test world ships in the regular JAR.
 
 ## Assets
 
 The skin and audio are already in the source tree. The build requires no additional downloads for these assets.
 
 - Run `java Hide.java` from the repository root to rebuild the 128 × 64 skin atlas.
-- The [sound credits](src/main/resources/SOUND-CREDITS.txt) identify the recordings from Schizo Cave Dweller, Pixabay and Freesound. Vorax bundles all 35 mono Vorbis clips across 23 events. No separate audio pack is required.
+- The [sound credits](src/main/resources/SOUND-CREDITS.txt) identify recordings from Schizo Cave Dweller, Pixabay and Freesound.
 - After replacing voice recordings, run `python jaw.py` with NumPy and SoundFile installed. It measures levels at 20 Hz and updates `VoiceLevels.java` so the jaw follows the sound.
+
+Read [ASSET-LICENSES.md](ASSET-LICENSES.md) before redistributing the repository or any built artifact. The code is MIT; bundled media may have separate terms.
