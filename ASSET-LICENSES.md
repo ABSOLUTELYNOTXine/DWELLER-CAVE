@@ -30,7 +30,7 @@ Affected files:
 - `death0.ogg`
 - `chase_1.ogg` through `chase_4.ogg`
 
-Their presence in the historical source tree is not proof of permission to redistribute them. Before publishing a binary or source archive that includes them, obtain the required permission or replace them with recordings whose licenses permit the intended distribution.
+Their presence in the historical source tree is not proof of permission to redistribute them. These files are still present in the current public repository, so the licensing question is not only a future release concern. Treat the existing public asset bundle as provisional: obtain permission to keep redistributing the recordings, or remove/replace them before presenting the complete repository or a build containing them as freely redistributable.
 
 ### Freesound recordings
 
@@ -59,6 +59,8 @@ The credits identify seven Pixabay source recordings used to make ten clips:
 - `nearby0.ogg`, `nearby1.ogg`
 
 These remain subject to the Pixabay Content License cited in `SOUND-CREDITS.txt`; they are not MIT assets.
+
+**Provenance verification still needed:** `scream0.ogg`, `mutter0.ogg`, and `nearby0.ogg` / `nearby1.ogg` have creator/source labels that include the word `Freesound`, while the linked source URLs in `SOUND-CREDITS.txt` point to Pixabay pages. This may be a naming/credit convention, but it must be reconciled against the actual source pages and applicable license before redistribution. Do not silently assume either platform's license from the parent heading alone.
 
 ## Images and other media
 
