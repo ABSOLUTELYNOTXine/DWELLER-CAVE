@@ -37,6 +37,8 @@ The Minecraft entity's broad-phase bounds and target-selection behavior must be 
 
 The root collider decision is more involved. `Entity.makeBoundingBox()` is protected and can be overridden, but normal entity movement is coupled to the root AABB and derives the entity position from its resulting box. The implementation must define whether the entity position represents the head, body anchor, or another stable reference point, and provide explicit conversion functions for the navigation anchor, root collision box, eye/head location, and segment transforms. Do not offset the root AABB around the head without proving that `move(...)`, `setPos(...)`, `refreshDimensions()`, chunk tracking, and `blockPosition()` continue to behave correctly.
 
+A promising prototype is to keep the parent entity's logical position at a stable body/navigation anchor and stop using its broad entity box as the physical block collider. A dedicated `HeadCollider` would sweep only the head volume against voxel collision shapes and resolve the allowed movement; the parent would retain a non-blocking logical/broad-phase bound, while multipart children provide selectable damage regions. This may require a custom movement path or a carefully controlled no-physics root. It is not yet an accepted implementation: first prove that entity queries, player interaction, block effects, fluids, fall state, chunk tracking, and multiplayer tracking still behave correctly. The key invariant is that only the head solver can veto movement because of solid terrain.
+
 ### Soft anatomical constraints
 
 The head-to-neck and neck-to-torso connections should resist impossible separation, compression, and rotation without becoming additional hard world colliders.
@@ -59,9 +61,17 @@ These regions are for hit selection and damage attribution only. They must not b
 
 The system must account for the fact that vanilla entity attack selection begins with entity targeting bounds. A promising implementation path exists in the target loader version: NeoForge 21.1 exposes multipart entities through `IEntityExtension.isMultipartEntity()` and `getParts()`, with `PartEntity` children. The Ender Dragon demonstrates independently selectable regions that delegate damage to the parent. Raymond should prototype three host-managed part entities for head, neck, and torso before implementing custom attack-ray interception.
 
-The part instances must be cached and moved by the parent on both logical sides. NeoForge documents that these children are not saved independently and do not maintain their own tracked client/server counterparts. Their positions therefore must be derived from the authoritative body pose and kept consistent with the renderer. Each part's `hurt(...)` path should pass its stable region identifier to the parent, where health, armor, damage multipliers, and effects are decided server-side.
+The part instances must be cached and moved by the parent on both logical sides. NeoForge documents that these children are not saved independently and do not maintain their own tracked client/server counterparts. Their positions therefore must be derived from the authoritative body pose and kept consistent with the renderer. Each part's `hurt(...)` path should pass its stable region identifier to the parent, where health, armor, damage multipliers, and effects are decided server-side. `PartEntity` bounds are axis-aligned broad-phase volumes; if very accurate rotated-region selection is required, use the part to identify the candidate region and refine the final impact against a server-side oriented volume.
 
 Damage multipliers and special effects are not prescribed here. First make region selection reliable, visible, and testable.
+
+Multipart proof-of-concept acceptance checks:
+- a player can select head, neck, and torso independently while standing, crouching, turning, climbing, and jumping;
+- each part routes damage exactly once to the parent and shares the intended invulnerability / damage cooldown policy;
+- the root entity's hit selection does not hide or overlap the intended part selection;
+- parts do not become world blockers or cause player pushing;
+- a dedicated server and multiple clients agree on the selected region;
+- parent removal, death, unload, and reload leave no orphaned or independently saved parts.
 
 ## Obstacle-clearing jump
 
@@ -137,3 +147,10 @@ No client-only geometry calculation may decide authoritative damage or movement.
 9. Migrate old Vorax runtime identifiers only after world and configuration migration tests exist.
 
 Each step must have automated checks where possible and an in-game regression scenario. A successful compilation alone does not complete a physics or movement feature.
+
+## API references
+
+- [NeoForge 1.21.1 `IEntityExtension`](https://lexxie.dev/neoforge/1.21.1/net/neoforged/neoforge/common/extensions/IEntityExtension.html) — multipart flags and host-managed parts.
+- [NeoForge 1.21.1 `PartEntity`](https://lexxie.dev/neoforge/1.21.1/net/neoforged/neoforge/entity/PartEntity.html) — parent relationship and part entity base class.
+- [NeoForge entity documentation](https://docs.neoforged.net/docs/1.21.1/entities/) — entity picking and the Ender Dragon's use of multiple selectable parts.
+- [Minecraft 1.21.1 `Entity`](https://lexxie.dev/neoforge/1.21.1/net/minecraft/world/entity/Entity.html) — protected `makeBoundingBox()` and root movement APIs.
