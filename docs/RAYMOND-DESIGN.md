@@ -33,7 +33,9 @@ The head is the only anatomy segment intended to have a hard collider against th
 
 The neck and torso must not behave as rigid blocks that wedge in passages, stop other entities, or make navigation impossible. Their response to walls and floors should be handled through soft constraints and controlled deformation.
 
-The Minecraft entity's broad-phase bounds and target-selection behavior must be treated separately from the anatomy collider. A broad entity bound must not accidentally become a large invisible physical blocker.
+The Minecraft entity's broad-phase bounds and target-selection behavior must be treated separately from the anatomy collider. A broad entity bound must not accidentally become a large invisible physical blocker. Multipart child boxes are the preferred candidate for hit selection; they are not a replacement for the root entity's world collider.
+
+The root collider decision is more involved. `Entity.makeBoundingBox()` is protected and can be overridden, but normal entity movement is coupled to the root AABB and derives the entity position from its resulting box. The implementation must define whether the entity position represents the head, body anchor, or another stable reference point, and provide explicit conversion functions for the navigation anchor, root collision box, eye/head location, and segment transforms. Do not offset the root AABB around the head without proving that `move(...)`, `setPos(...)`, `refreshDimensions()`, chunk tracking, and `blockPosition()` continue to behave correctly.
 
 ### Soft anatomical constraints
 
@@ -55,7 +57,9 @@ The head, neck, and torso each need an independent server-authoritative damage r
 
 These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. The server must determine which region was hit using an authoritative body pose and validated attack geometry.
 
-The system must account for the fact that vanilla entity attack selection begins with an entity-level target bound. The implementation must deliberately reconcile entity targeting with per-region hit testing rather than assume that client-only oriented model boxes are automatically hittable.
+The system must account for the fact that vanilla entity attack selection begins with entity targeting bounds. A promising implementation path exists in the target loader version: NeoForge 21.1 exposes multipart entities through `IEntityExtension.isMultipartEntity()` and `getParts()`, with `PartEntity` children. The Ender Dragon demonstrates independently selectable regions that delegate damage to the parent. Raymond should prototype three host-managed part entities for head, neck, and torso before implementing custom attack-ray interception.
+
+The part instances must be cached and moved by the parent on both logical sides. NeoForge documents that these children are not saved independently and do not maintain their own tracked client/server counterparts. Their positions therefore must be derived from the authoritative body pose and kept consistent with the renderer. Each part's `hurt(...)` path should pass its stable region identifier to the parent, where health, armor, damage multipliers, and effects are decided server-side.
 
 Damage multipliers and special effects are not prescribed here. First make region selection reliable, visible, and testable.
 
@@ -84,7 +88,7 @@ Before committing, evaluate:
 - the landing surface and the space needed to recover;
 - loaded chunks, world border, fluids, and unsafe terrain.
 
-The existing `Pounce` checks for swept space, headroom, chunk availability, world border, and fluids may be reused as low-level validation utilities. The new obstacle jump must have its own planner, action state, decision conditions, and recovery rules. It must not trigger attack damage or inherit the target-seeking semantics of a combat pounce.
+The existing `Pounce` checks for swept space, headroom, chunk availability, world border, and fluids may be reused as low-level validation utilities. Note that the current attack-lunge path checks `headRoom(...)`, but the elevated-drop search `Pounce.find(...)` checks only `clear(...)`; validate that compact sweep against the actual required pose before reusing it. The new obstacle jump must have its own planner, action state, decision conditions, and recovery rules. It must not trigger attack damage or inherit the target-seeking semantics of a combat pounce.
 
 ### Failure behavior
 
