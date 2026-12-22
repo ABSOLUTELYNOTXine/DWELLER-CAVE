@@ -56,7 +56,7 @@ For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creatu
 
 ## Verification
 
-The Gradle `check` task runs as part of `build`.
+The Gradle `check` task runs as part of `build`. The repository also includes a GitHub Actions workflow at `.github/workflows/build.yml` configured to run this build on Windows Server 2022 with JDK 21 for pushes to `main`, pull requests, and manual dispatches.
 
 - `checkAtlas` reads the skin from the finished JAR and checks coverage, tooth length, eye sockets and nail placement.
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
