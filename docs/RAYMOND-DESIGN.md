@@ -21,6 +21,22 @@ The current model has a head, neck, torso, and arms. The new simulation must tre
 
 A critically damped spring helper exists in `HeadMotion`, and `Stride` already derives a limited body response from measured motion. Those are starting points, not a complete chain implementation.
 
+## Authoritative pose and support frame
+
+The implementation must have one authoritative body-pose state, advanced on the server tick. It must describe the positions and orientations of the head, neck, and torso relative to a stable entity/navigation anchor.
+
+That same pose is the source for:
+- the head's world-collision shape;
+- the soft head/neck/torso constraints;
+- the head, neck, and torso damage regions;
+- the transforms sent to the client renderer.
+
+The client interpolates between server pose snapshots. It must not apply a second, gameplay-relevant head rotation or translation that makes the visible head diverge from the server's collider or damage regions. Any purely cosmetic secondary motion must remain bounded and must not change where the server considers the body to be.
+
+The pose solver must use a local support frame rather than assuming that world Y is always the creature's up axis. The frame is derived from the current support face and heading: forward, lateral, and support-normal axes. When the creature moves from floor to wall, wall to roof, or around a corner, the frame must be transported continuously so the body does not snap or roll through an arbitrary half-turn. During a jump or fall, the solver must transition deliberately between the support frame and the airborne/world-gravity frame, then establish the new contact frame on landing.
+
+This requirement matters because the inherited `Surface` navigation can change the creature's attachment face. A body solver that works only while standing on a flat floor is not sufficient.
+
 ## Collision model
 
 Three different concepts must remain separate.
@@ -81,12 +97,14 @@ A general obstacle jump is a locomotion action, not an attack.
 
 Consider a jump only when:
 - the current route is blocked by a finite obstacle;
-- ordinary movement cannot make progress;
+- ordinary movement and a reasonable alternate surface route cannot make progress;
+- the existing barricade-breaking behavior is not the correct response to that obstruction;
+- the creature is in a locomotion state that permits a grounded jump, not an attack, pounce, climb transition, landing, grab, or mining action;
 - a valid takeoff space exists;
 - a reachable landing surface can be identified;
 - the full trajectory has enough clearance.
 
-Do not jump merely because the target is far away or because a route-search tick elapsed.
+Do not jump merely because the target is far away, because a route-search tick elapsed, or because the route is temporarily waiting for its next planning update.
 
 ### Validation
 
@@ -102,7 +120,7 @@ The existing `Pounce` checks for swept space, headroom, chunk availability, worl
 
 ### Failure behavior
 
-A failed candidate must not cause repeated jump spam. The controller should remember the rejected obstruction briefly, wait for meaningful geometry or route changes, and replan. If no safe arc exists, the creature should use its ordinary route logic or find another path.
+A failed candidate must not cause repeated jump spam. The controller should remember the rejected obstruction and the reason for rejection, apply a cooldown, and re-evaluate only after meaningful geometry, target, or route changes. If no safe arc exists, the creature should use its ordinary route logic, use the existing permitted barricade response, or find another path. A failed jump plan must never leave the entity stuck in a launch/action state.
 
 ## Audio direction
 
