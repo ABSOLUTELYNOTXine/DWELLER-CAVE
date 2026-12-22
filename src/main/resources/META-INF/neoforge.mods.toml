@@ -1,7 +1,6 @@
-[mod]
 modLoader="javafml"
 loaderVersion="[4,)"
-license="MIT"
+license="MIT for original code; see ASSET-LICENSES.md for bundled third-party media"
 [[mods]]
 modId="vorax"
 version="1.0.0"
