@@ -6,10 +6,11 @@ Read this file before making changes to DWELLER-CAVE.
 
 1. [README.md](README.md) — project identity, current runtime baseline, and goals.
 2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
-3. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-4. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
-5. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
-6. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
+3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
+4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
+5. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
+6. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
+7. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
 
 ## Repository identity
 
