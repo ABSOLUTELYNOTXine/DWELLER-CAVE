@@ -1,58 +1,83 @@
-<h1 align="center"><strong>Vorax</strong> (<em>VOR-aks</em>)</h1>
-<p align="center"><em>Latin, adj. — ravenous, devouring, consuming.</em></p>
+# DWELLER CAVE
 
-<p align="center">
-  <a href="https://github.com/lexo07"><picture><source media="(max-width: 560px)" srcset="docs/buttons/github-compact.png"><img src="docs/buttons/github.png" alt="GitHub · lexo07"></picture></a>
-  <a href="https://discord.gg/CzkPEhrVDC"><picture><source media="(max-width: 560px)" srcset="docs/buttons/discord-compact.png"><img src="docs/buttons/discord.png" alt="Join the Discord server"></picture></a>
-  <a href="https://x.com/Iexo07"><picture><source media="(max-width: 560px)" srcset="docs/buttons/twitter-compact.png"><img src="docs/buttons/twitter.png" alt="Twitter / X · @Iexo07"></picture></a>
-</p>
+An open development project for a physically grounded Minecraft Cave Dweller.
 
-<p align="center">
-  <strong>Minecraft Java 1.21.1 &nbsp;·&nbsp; NeoForge &nbsp;·&nbsp; Singleplayer and multiplayer</strong><br>
-  <a href="https://github.com/lexo07/Vorax/releases/latest"><strong>Download Vorax</strong></a> &nbsp;·&nbsp;
-  <a href="DEVELOPMENT.md">Settings and setup</a> &nbsp;·&nbsp;
-  <a href="#playing-with-other-mods">Optional mods</a>
-</p>
+The current design work uses **Raymond** as its working codename. The goal is not simply to add another hostile mob. The project aims to make Cave Dweller creatures more convincing through readable behavior, deliberate movement, weight-driven animation, coherent collision, and maintainable engineering.
 
-> For twenty blocks, a zombie kept pace with me on the other side of the wall. I could hear it dragging its feet every time I stopped to put up a torch.
->
-> Halfway through a groan, it went quiet.
->
-> I took out one block at floor level and waited to see its feet.
->
-> It saw me.
+This repository continues the author's earlier **Vorax** codebase, which was moved here for further development. The code is an established starting point, not a finished implementation of the new design.
 
-<p align="center">
-  <img src="docs/vorax.png" width="800" alt="Vorax peeking around a deepslate wall in the dark.">
-</p>
+## Current baseline
 
-**Vorax** adds a predator to the caves of the Overworld. It hunts zombies and stalks players, sometimes watching from around a corner or pretending to retreat before a chase.
+| Item | Current value |
+| --- | --- |
+| Minecraft | Java Edition 1.21.1 |
+| Mod loader | NeoForge 21.1 |
+| Development NeoForge | 21.1.268 |
+| Java | JDK 21 |
+| Current runtime mod ID | `vorax` |
+| Current entity ID | `vorax:vorax` |
+| Current main entity class | `Hunter` |
+| Current package | `io.github.lexlavelock.vorax` |
 
-If Vorax loses sight of you, it can follow your scent or listen for footsteps and the sound of mining. In multiplayer, it may switch targets if another player is easier to reach.
+The internal identifiers and package still use the legacy Vorax name. They are intentionally retained while the project is audited. Renaming them without a migration plan could break saved entities, configuration files, commands, resource locations, and existing worlds.
 
-Despite standing nearly four blocks tall, Vorax can crouch through a two-block tunnel and crawl through gaps just one block high. It can also climb walls, leap from ceilings and break through barricades. It avoids water, but may follow you along the shore until you climb out.
+## What already exists
 
-<p align="center">
-  <img src="docs/lava.png" width="800" alt="The silhouette of Vorax at the edge of a lava pool.">
-</p>
+The inherited codebase contains a custom predator AI and movement system, including:
 
-## Getting started
+- stalking, hunting, retreat, standoff, and target-selection states;
+- awareness and encounter tracking for player activity;
+- a custom support-surface route graph for floors, walls, and ceilings;
+- custom locomotion, climbing, pouncing, and ledge behavior;
+- a procedural creature renderer with fitted model geometry;
+- distance-based gait, hand and foot contacts, and motion response;
+- sound events, subtitles, voice-driven jaw movement, and optional mod integrations;
+- verification programs for the skin atlas, tunnel pulls, audio registration, and client behavior.
 
-Install Vorax on the server and on each player’s client. It requires NeoForge 21.1.200 or newer for Minecraft 1.21.1. You can play with just Vorax.
+This is a useful foundation, but several systems are still concentrated in large classes and some required Raymond features are not implemented yet. See [the architecture audit](docs/ARCHITECTURE.md) and [the roadmap](docs/ROADMAP.md).
 
-## Playing with other mods
+## Design direction
 
-### Recommended optional mods
+The new creature is being developed around several engineering principles:
 
-- **Sound Physics Perfected** - adds cave echoes and muffles sounds behind walls.
-- **Presence Footsteps** - matches each footfall and handhold to the block Vorax touches, even on walls and ceilings.
+1. **Behavior should be legible.** Decisions should arise from perception, navigation, and explicit state rather than arbitrary teleporting or unexplained actions.
+2. **Movement should have weight.** Acceleration, turning, contact, recovery, and body response should be coherent and testable.
+3. **Collision and damage are different systems.** The shape that blocks the creature from the world must not be confused with the body regions players can hit.
+4. **The server owns gameplay.** Client rendering may interpolate and present motion, but must not decide authoritative movement or damage.
+5. **Systems should be reusable and documented.** The long-term aim is an open reference implementation that other creature projects can study and build upon.
+6. **Assets need traceable rights.** A code license does not silently relicense recordings, screenshots, or other third-party material.
 
-### Compatibility
+These are development goals, not claims that the current implementation already satisfies them.
 
-- **Hackers & Slashers** - when stealth is enabled, Vorax uses the mod’s sight meter to tell how well it can see you.
-- **Simple Blood** - adds drops of blood to the lower jaw.
-- **Ragdollified** - lets players tumble when they land after a throw.
-- **Ragdollified Amputation** - allows an execution to remove a player’s head when the player, death and headshot options are enabled.
-- **Ragdollified Player Revive** - keeps downed players out of ordinary hunts.
+## Build
 
-[Settings and build guide](DEVELOPMENT.md) · [Sound credits](src/main/resources/SOUND-CREDITS.txt) · [License](LICENSE)
+Use the included Gradle wrapper from the repository root.
+
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat build
+```
+
+Linux or macOS:
+
+```bash
+./gradlew build
+```
+
+The first build downloads Gradle and the NeoForge development dependencies. See [DEVELOPMENT.md](DEVELOPMENT.md) for configuration, launch, and verification details.
+
+## Documentation
+
+- [Architecture audit](docs/ARCHITECTURE.md) — what the inherited code does, how its systems connect, and the current technical gaps.
+- [Roadmap](docs/ROADMAP.md) — ordered work needed to reach the Raymond design.
+- [Contributing](CONTRIBUTING.md) — engineering and review expectations.
+- [Asset licensing](ASSET-LICENSES.md) — what the MIT license covers and which assets have separate terms.
+- [Development guide](DEVELOPMENT.md) — build, run, configuration, and verification.
+- [Sound credits](src/main/resources/SOUND-CREDITS.txt) — recording provenance and source credits.
+
+## License
+
+Original project source code and project-authored documentation are released under the MIT License. Third-party recordings, screenshots, and other assets are not automatically covered by that license. Read [ASSET-LICENSES.md](ASSET-LICENSES.md) before reusing or redistributing assets.
+
+The project is experimental and under active redevelopment. The presence of a build script or verification test does not mean that every gameplay feature has been validated in a live world.
