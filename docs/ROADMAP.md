@@ -39,7 +39,9 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 4. Collision and regional damage
 
-- [ ] Define the world collider separately from the damage hit regions.
+- [ ] Define the logical root anchor, head-only world collider, and damage hit regions as separate systems.
+- [ ] Prove whether a custom head sweep with a non-blocking root can preserve entity tracking, movement, fluids, and multiplayer behavior.
+- [ ] Prototype NeoForge `PartEntity` hit regions for head, neck, and torso, then verify their target-selection and server damage behavior.
 - [ ] Implement independent head, neck, and torso hit volumes based on authoritative pose data.
 - [ ] Validate player attack rays / hit selection on the server.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
@@ -70,7 +72,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Decide the final display name and mod identity.
 - [ ] Plan migration for entity IDs, resource locations, configuration names, saved entities, commands, and existing worlds.
 - [ ] Update the package namespace and build coordinates only alongside that migration.
-- [ ] Add a CI workflow for the supported build and verification tasks.
+- [x] Add a Windows / JDK 21 CI workflow for the supported build and verification tasks.
+- [ ] Record a successful run on the final post-migration commit.
 - [ ] Publish asset provenance and contribution rules before accepting redistributed media.
 - [ ] Produce a release only after server, client, single-player, and multiplayer checks pass.
 
