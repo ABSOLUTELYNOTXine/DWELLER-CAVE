@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 
 /** Client-only effects. No entity queries, extra sound sources or changes to player aim. */
 final class Tremor {

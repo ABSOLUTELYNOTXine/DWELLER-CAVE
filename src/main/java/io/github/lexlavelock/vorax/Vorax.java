@@ -1,6 +1,5 @@
 package io.github.lexlavelock.vorax;
 
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
@@ -8,26 +7,29 @@ import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.*;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
-import net.neoforged.neoforge.registries.*;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.*;
 import java.util.function.Supplier;
 
 @Mod(Vorax.ID)
 public final class Vorax {
     public static final String ID="vorax";
-    static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(Registries.ENTITY_TYPE,ID);
-    static final DeferredRegister<SoundEvent> SOUNDS=DeferredRegister.create(Registries.SOUND_EVENT,ID);
-    static final DeferredRegister<MobEffect> EFFECTS=DeferredRegister.create(Registries.MOB_EFFECT,ID);
-    static final DeferredHolder<MobEffect,MobEffect> STUN=EFFECTS.register("stunned",()->{
-        ResourceLocation id=ResourceLocation.fromNamespaceAndPath(ID,"stunned");
+    static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
+    static final DeferredRegister<SoundEvent> SOUNDS=DeferredRegister.create(ForgeRegistries.SOUND_EVENTS,ID);
+    static final DeferredRegister<MobEffect> EFFECTS=DeferredRegister.create(ForgeRegistries.MOB_EFFECTS,ID);
+    static final RegistryObject<MobEffect> STUN=EFFECTS.register("stunned",()->{
+        String modifierId=ID+":stunned";
         MobEffect effect=new MobEffect(MobEffectCategory.HARMFUL,0x521321){};
         for(var key:java.util.List.of(Attributes.MOVEMENT_SPEED,Attributes.JUMP_STRENGTH,Attributes.ATTACK_SPEED))
-            effect.addAttributeModifier(key,id,-1,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            effect.addAttributeModifier(key,modifierId,-1,AttributeModifier.Operation.MULTIPLY_TOTAL);
         return effect;
     });
     public static final Supplier<EntityType<Hunter>> TYPE=ENTITIES.register(ID,()->
@@ -37,14 +39,14 @@ public final class Vorax {
         EntityType.Builder.of(Remains::new,MobCategory.MISC).sized(.55f,.31f)
         .noSummon().clientTrackingRange(4).updateInterval(40).build(ID+":remains"));
     private static Supplier<SoundEvent> sound(String name){
-        return SOUNDS.register(name,()->SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name)));
+        return SOUNDS.register(name,()->SoundEvent.createVariableRangeEvent(new ResourceLocation(ID,name)));
     }
     static final Supplier<SoundEvent> RUMBLE=sound("rumble"),SNARL=sound("snarl"),LURKING=sound("lurking"),
         SCREAM=sound("scream"),GROWLING=sound("growling"),MUTTER=sound("mutter"),WARNING=sound("warning"),NEARBY=sound("nearby");
     static final Supplier<SoundEvent> SCRAPE=sound("scrape"),BREATH=sound("breath"),CRY=sound("cry"),HUNT=sound("hunt"),SNIFF=sound("sniff"),
         RAGE=sound("rage"),CRACK=sound("blow"),POUNCE=sound("pounce"),GRIP=sound("grip"),
         ECHO=sound("echo"),RATTLE=sound("rattle"),SNAP=sound("snap"),CAST=sound("cast"),BITE=sound("bite"),DEATH=sound("death");
-    private static final ModConfigSpec.Builder CFG=new ModConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder CFG=new ModConfigSpec.Builder();
     static final ModConfigSpec.IntValue DELAY=CFG.comment("Minimum accumulated seconds underground before the first warning. Adds up to the same amount at random.").defineInRange("firstWarning",300,5,86400);
     static final ModConfigSpec.IntValue HEIGHT=CFG.defineInRange("maximumSpawnY",40,-64,320);
     static final ModConfigSpec.IntValue MAX=CFG.defineInRange("maximumHunters",3,0,16);
@@ -60,11 +62,12 @@ public final class Vorax {
     static final ModConfigSpec.BooleanValue DOLL=CFG.define("impactRagdoll",true);
     static final ModConfigSpec.BooleanValue FEED=CFG.comment("Vorax can stalk an ordinary adult zombie in darkness and leave temporary remains.").define("feedOnZombies",true);
     static final ModConfigSpec SPEC=CFG.build();
-    public Vorax(IEventBus bus,ModContainer container){
+    public Vorax(){
+        IEventBus bus=FMLJavaModLoadingContext.get().getModEventBus();
         ENTITIES.register(bus); SOUNDS.register(bus); EFFECTS.register(bus);
         bus.addListener(Vorax::attributes);
-        container.registerConfig(ModConfig.Type.SERVER,SPEC,ID+"-server.toml");
-        var game=NeoForge.EVENT_BUS;
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER,SPEC,ID+"-server.toml");
+        var game=MinecraftForge.EVENT_BUS;
         game.addListener(Encounter::tick); game.addListener(Encounter::place);
         game.addListener(Encounter::dig);
         game.addListener(Encounter::join);game.addListener(Encounter::leave);
@@ -77,6 +80,6 @@ public final class Vorax {
         event.put(TYPE.get(),Monster.createMonsterAttributes()
             .add(Attributes.MAX_HEALTH,450).add(Attributes.ATTACK_DAMAGE,DAMAGE)
             .add(Attributes.FOLLOW_RANGE,60).add(Attributes.MOVEMENT_SPEED,.34)
-            .add(Attributes.KNOCKBACK_RESISTANCE,.85).add(Attributes.STEP_HEIGHT,.6).build());
+            .add(Attributes.KNOCKBACK_RESISTANCE,.85).add(ForgeMod.STEP_HEIGHT_ADDITION.get(),.6).build());
     }
 }

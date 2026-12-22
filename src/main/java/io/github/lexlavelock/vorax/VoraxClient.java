@@ -11,29 +11,28 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 @Mod(value=Vorax.ID,dist=Dist.CLIENT)
 public final class VoraxClient {
-    public VoraxClient(IEventBus bus,ModContainer container){
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    public VoraxClient(){
+        var bus=FMLJavaModLoadingContext.get().getModEventBus();
         bus.addListener(VoraxClient::register);
         ClientEffects.init();
         Hunter.debris=Tremor::hit;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(VoraxClient::camera);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(GripView::fieldOfView);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(Stride::tick);
+        MinecraftForge.EVENT_BUS.addListener(VoraxClient::camera);
+        MinecraftForge.EVENT_BUS.addListener(GripView::fieldOfView);
+        MinecraftForge.EVENT_BUS.addListener(Stride::tick);
     }
-    static void camera(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles event){
+    static void camera(ViewportEvent.ComputeCameraAngles event){
         GripView.camera(event);
         Tremor.apply(event);
     }
@@ -46,7 +45,7 @@ public final class VoraxClient {
 /** Local axes: Y is the surface normal, Z faces forward. All lengths are in blocks.
  * Interpolate the contact frame; articulate the limbs between actual endpoints. */
 final class Skin extends EntityRenderer<Hunter> {
-    static final ResourceLocation HIDE=ResourceLocation.fromNamespaceAndPath(Vorax.ID,"textures/entity/hide.png");
+    static final ResourceLocation HIDE=new ResourceLocation(Vorax.ID,"textures/entity/hide.png");
     static final int[] SIDES={-1,1};
     static final class Motion {
         Quaternionf rotation;

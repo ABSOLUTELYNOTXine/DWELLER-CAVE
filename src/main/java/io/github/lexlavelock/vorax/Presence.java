@@ -4,7 +4,7 @@ import java.lang.reflect.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 
 /** Client-only optional bridge. Resolve the material at the contacting limb,
  * including walls and roofs, instead of asking for a block below the feet. */

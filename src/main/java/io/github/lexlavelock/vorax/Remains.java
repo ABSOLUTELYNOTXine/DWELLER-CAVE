@@ -16,7 +16,13 @@ public final class Remains extends Entity {
     private static final EntityDataAccessor<Float> RISE=SynchedEntityData.defineId(Remains.class,EntityDataSerializers.FLOAT);
     static final int LIFE=2400;
     public Remains(EntityType<? extends Remains> type,Level level){super(type,level);}
-    protected void defineSynchedData(SynchedEntityData.Builder b){b.define(BORN,0L);b.define(SOURCE,-1);b.define(RISE,0f);}
+    @Override
+    protected void defineSynchedData(){
+        super.defineSynchedData();
+        entityData.define(BORN,0L);
+        entityData.define(SOURCE,-1);
+        entityData.define(RISE,0f);
+    }
     protected void addAdditionalSaveData(CompoundTag tag){tag.putLong("Born",entityData.get(BORN));}
     protected void readAdditionalSaveData(CompoundTag tag){entityData.set(BORN,tag.getLong("Born"));}
     public long age(){return level().getGameTime()-entityData.get(BORN);}

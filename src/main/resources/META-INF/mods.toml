@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[4,)"
+loaderVersion="[47,)"
 license="MIT"
 [[mods]]
 modId="vorax"
@@ -9,12 +9,14 @@ authors="ABSOLUTELYNOTXine"
 displayURL="https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE"
 description='''An experimental Cave Dweller project under active redevelopment. The current runtime is based on the author's earlier Vorax codebase.'''
 [[dependencies.vorax]]
-modId="neoforge"
-type="required"
-versionRange="[21.1.200,21.2)"
+modId="forge"
+mandatory=true
+versionRange="[47.4.28,)"
+ordering="NONE"
 side="BOTH"
 [[dependencies.vorax]]
 modId="minecraft"
-type="required"
-versionRange="[1.21.1,1.21.2)"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
 side="BOTH"

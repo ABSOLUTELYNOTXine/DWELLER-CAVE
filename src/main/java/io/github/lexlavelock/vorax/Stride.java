@@ -3,13 +3,15 @@ package io.github.lexlavelock.vorax;
 import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.resources.sounds.*;
 import net.minecraft.core.*;
 import net.minecraft.sounds.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraftforge.event.TickEvent;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -85,11 +87,19 @@ final class Stride {
     }
     final Vec3[] contacts=new Vec3[4];
     private final Vector3f scratch=new Vector3f();
-    static void tick(EntityTickEvent.Post event){
-        if(event.getEntity() instanceof Hunter h&&h.level().isClientSide){
-            of(h).advance(h);
-            GripView.track(h);
+    static void tick(TickEvent.ClientTickEvent event){
+        if(event.phase!=TickEvent.Phase.END)return;
+        Minecraft game=Minecraft.getInstance();
+        if(game.level==null||game.isPaused())return;
+        for(Entity entity:game.level.entitiesForRendering()){
+            if(entity instanceof Hunter h){
+                of(h).advance(h);
+                GripView.track(h);
+            }else if(entity instanceof Remains remains){
+                ClientEffects.meal(remains);
+            }
         }
+        for(Player player:game.level.players())ClientEffects.recover(player);
     }
     private void speak(Hunter h){
         if(sequence==h.sequence&&h.isAlive())return;

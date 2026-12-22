@@ -9,12 +9,12 @@ import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.event.entity.living.*;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.event.entity.living.*;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.TickEvent;
 
 /** One pending impact per player. The holder never changes gravity, mounting or game mode. */
 final class Impact {
@@ -173,8 +173,9 @@ final class Impact {
             com.mojang.logging.LogUtils.getLogger().warn("Vorax head mask unavailable",ex);
         }
     }
-    static void tick(PlayerTickEvent.Post event){
-        if(!(event.getEntity() instanceof ServerPlayer p))return;
+    static void tick(TickEvent.PlayerTickEvent event){
+        if(event.phase!=TickEvent.Phase.END)return;
+        if(!(event.player instanceof ServerPlayer p))return;
         UUID id=p.getUUID();long time=p.level().getGameTime();
         Doll d=dolls.get(id);
         if(d!=null&&(time>=d.until||downed(p)))endDoll(p);

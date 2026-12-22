@@ -11,11 +11,11 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.*;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.*;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.TickEvent;
 
 /** Server only. One clock per caver, one active encounter per local party. */
 public final class Encounter {
@@ -123,8 +123,8 @@ public final class Encounter {
     boolean crowded(ServerPlayer p){
         return active.size()>=Vorax.MAX.get()||active.stream().anyMatch(h->h.distanceToSqr(p)<88*88);
     }
-    static void tick(LevelTickEvent.Post e){
-        if(!(e.getLevel() instanceof ServerLevel l)||l.getGameTime()%5!=0)return;
+    static void tick(TickEvent.LevelTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||l.getGameTime()%5!=0)return;
         var s=LEVELS.get(l);
         if(s!=null)s.sample(l);
         if(l.getGameTime()%20!=0)return;

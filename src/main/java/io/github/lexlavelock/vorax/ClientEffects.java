@@ -8,8 +8,8 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import org.joml.Matrix4f;
 
 /** Optional client integrations. Do not link either mod from a common class. */
@@ -29,7 +29,7 @@ final class ClientEffects {
                 dripping=config.getReturnType().getMethod("lowHealthEnabled");
                 emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emitPlain",
                     ClientLevel.class,SimpleParticleType.class,double.class,double.class,double.class,double.class,double.class,double.class);
-                var key=ResourceLocation.fromNamespaceAndPath("simpleblood","blood_drip");
+                var key=new ResourceLocation("simpleblood","blood_drip");
                 if(BuiltInRegistries.PARTICLE_TYPE.get(key) instanceof SimpleParticleType blood)type=blood;
             }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){warn("Simple Blood",ex);}
         }
@@ -38,15 +38,13 @@ final class ClientEffects {
         if(ModList.get().isLoaded("ragdollified"))try{
             handle=Class.forName("com.raiiiden.ragdollified.api.RagdollifiedApi").getMethod("getHandle",int.class);
             remove=handle.getDeclaringClass().getMethod("remove",int.class);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ClientEffects::recover);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ClientEffects::meal);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ClientEffects::renderPlayer);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ClientEffects::renderPlayer);
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){warn("Ragdollified",ex);}
     }
     // An optional client death ragdoll could otherwise leave a second, intact
     // zombie on top of the evidence. Only the just-consumed entity ID qualifies.
-    private static void meal(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event){
-        if(!(event.getEntity() instanceof Remains r)||!r.level().isClientSide||remove==null||
+    static void meal(Remains r){
+        if(!r.level().isClientSide||remove==null||
             r.source()<0||r.age()>20||r.tickCount>12||r.level().getEntity(r.source())!=null)return;
         try{
             if(((Optional<?>)handle.invoke(null,r.source())).isPresent())remove.invoke(null,r.source());
@@ -57,8 +55,7 @@ final class ClientEffects {
     }
     // stopRagdoll ends the server stream. Release the corresponding
     // transient client body too, including when the local camera is first-person.
-    private static void recover(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event){
-        var p=event.getEntity();
+    static void recover(net.minecraft.world.entity.player.Player p){
         if(!p.level().isClientSide||remove==null)return;
         var stun=p.getEffect(Vorax.STUN);
         if(stun==null||!stun.isAmbient()||!p.isAlive()){recoveries.remove(p);return;}

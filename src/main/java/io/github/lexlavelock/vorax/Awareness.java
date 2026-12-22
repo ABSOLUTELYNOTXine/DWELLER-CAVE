@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LightLayer;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 
 /** HnS owns the suspicion meter. Read its per-observer value, never write it. */
 final class Awareness {

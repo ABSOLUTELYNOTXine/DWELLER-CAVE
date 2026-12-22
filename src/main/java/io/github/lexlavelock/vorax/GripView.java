@@ -3,7 +3,7 @@ package io.github.lexlavelock.vorax;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 
 /** Render-time turn for the one local player selected at the start of a grip. */
 final class GripView {
@@ -18,16 +18,14 @@ final class GripView {
     // FOV multiplier, effectively zooming in 2x just as the hand closes.
     // Divide out only that speed factor, respecting the configured FOV,
     // effect scale, item-use modifiers and any other multiplicative zoom.
-    static void fieldOfView(net.neoforged.neoforge.client.event.ComputeFovModifierEvent event){
-        var p=event.getPlayer();
+    static void fieldOfView(ViewportEvent.ComputeFov event){
+        if(!(event.getCamera().getEntity() instanceof net.minecraft.world.entity.player.Player p))return;
         var mc=Minecraft.getInstance();
         if(p!=mc.player||!p.hasEffect(Vorax.STUN)||p.isScoping()||p.getAbilities().getWalkingSpeed()<=0||
             p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)>1.e-6)return;
         float scale=mc.options.fovEffectScale().get().floatValue();
-        float raw=event.getFovModifier();
-        if(raw<=0||raw>.55f)return;
-        event.setNewFovModifier(event.getNewFovModifier()*
-            Mth.lerp(scale,1f,2*raw)/Mth.lerp(scale,1f,raw));
+        double movementFov=Mth.lerp(scale,1.0f,.9f);
+        if(movementFov>0)event.setFOV(event.getFOV()/movementFov);
     }
 
     static void track(Hunter h){

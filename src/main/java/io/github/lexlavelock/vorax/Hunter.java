@@ -19,7 +19,7 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.EventHooks;
+import net.minecraftforge.event.ForgeEventFactory;
 
 public final class Hunter extends Monster {
     public enum Phase { STALK, ROAR, HUNT, BANK, FLEE, STANDOFF, RETREAT }
@@ -328,13 +328,14 @@ public final class Hunter extends Monster {
     private double falling;
     public int searches,visited;
     public Hunter(EntityType<? extends Hunter> type,Level level){super(type,level);xpReward=35;}
-    protected void defineSynchedData(SynchedEntityData.Builder b){
-        super.defineSynchedData(b);
-        b.define(FANG_TIME,0);b.define(BOUND,0);b.define(PULL_MARK,0);
-        b.define(GRIP_BLOCK,BlockPos.ZERO);b.define(PEEK,0);b.define(RIM_TIME,0);b.define(RIM_INFO,-1);b.define(RIM,BlockPos.ZERO);
-        b.define(PLUG,BlockPos.ZERO);b.define(CONTACT,new org.joml.Vector3f());b.define(STRIKE_TICK,0);b.define(ENTRY,0);b.define(ENTRY_TIME,0);b.define(CAST,new org.joml.Vector3f());
-        b.define(BODY,TALL);b.define(SIDE,0);b.define(MOOD,0);b.define(ACT,0);b.define(HANDS,0);b.define(AIM,0);
-        b.define(EAR,1);b.define(GAZE,-1);b.define(GRADE,0);b.define(CAPTIVE,-1);b.define(ARM,-1);
+    @Override
+    protected void defineSynchedData(){
+        super.defineSynchedData();
+        entityData.define(FANG_TIME,0);entityData.define(BOUND,0);entityData.define(PULL_MARK,0);
+        entityData.define(GRIP_BLOCK,BlockPos.ZERO);entityData.define(PEEK,0);entityData.define(RIM_TIME,0);entityData.define(RIM_INFO,-1);entityData.define(RIM,BlockPos.ZERO);
+        entityData.define(PLUG,BlockPos.ZERO);entityData.define(CONTACT,new org.joml.Vector3f());entityData.define(STRIKE_TICK,0);entityData.define(ENTRY,0);entityData.define(ENTRY_TIME,0);entityData.define(CAST,new org.joml.Vector3f());
+        entityData.define(BODY,TALL);entityData.define(SIDE,0);entityData.define(MOOD,0);entityData.define(ACT,0);entityData.define(HANDS,0);entityData.define(AIM,0);
+        entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
     public int body(){int posture=entityData.get(BODY);return posture==4?LOOM:posture;}
     public int action(){return entityData.get(ACT);}
@@ -1722,7 +1723,7 @@ public final class Hunter extends Monster {
     }
     public void remove(RemovalReason reason){if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
     private boolean breakable(ServerLevel l,BlockPos pos,BlockState state){
-        if(!Vorax.BREAK.get()||!l.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)||!EventHooks.canEntityGrief(l,this))return false;
+        if(!Vorax.BREAK.get()||!l.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)||!ForgeEventFactory.getMobGriefingEvent(l,this))return false;
         if(state.isAir()||state.hasBlockEntity()||!state.getFluidState().isEmpty()||state.getDestroySpeed(l,pos)<0||
             state.is(BlockTags.DRAGON_IMMUNE)||state.is(BlockTags.WITHER_IMMUNE)||!state.canEntityDestroy(l,pos,this))return false;
         var record=Encounter.of(l).plugs.get(pos);
@@ -1767,7 +1768,7 @@ public final class Hunter extends Monster {
             act(POUND,20);
         }
         if(tickCount>=nextHit){
-            if(!EventHooks.onEntityDestroyBlock(this,pos,state)){stopMining();return false;}
+            if(!ForgeEventFactory.onEntityDestroyBlock(this,pos,state)){stopMining();return false;}
             nextHit=tickCount+BEAT;strikes++;
             var v=hit.getLocation();
             // Carry the impulse through the face. The last heard clue
