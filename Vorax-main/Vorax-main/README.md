@@ -1,0 +1,58 @@
+<h1 align="center"><strong>Vorax</strong> (<em>VOR-aks</em>)</h1>
+<p align="center"><em>Latin, adj. — ravenous, devouring, consuming.</em></p>
+
+<p align="center">
+  <a href="https://github.com/lexo07"><picture><source media="(max-width: 560px)" srcset="docs/buttons/github-compact.png"><img src="docs/buttons/github.png" alt="GitHub · lexo07"></picture></a>
+  <a href="https://discord.gg/CzkPEhrVDC"><picture><source media="(max-width: 560px)" srcset="docs/buttons/discord-compact.png"><img src="docs/buttons/discord.png" alt="Join the Discord server"></picture></a>
+  <a href="https://x.com/Iexo07"><picture><source media="(max-width: 560px)" srcset="docs/buttons/twitter-compact.png"><img src="docs/buttons/twitter.png" alt="Twitter / X · @Iexo07"></picture></a>
+</p>
+
+<p align="center">
+  <strong>Minecraft Java 1.21.1 &nbsp;·&nbsp; NeoForge &nbsp;·&nbsp; Singleplayer and multiplayer</strong><br>
+  <a href="https://github.com/lexo07/Vorax/releases/latest"><strong>Download Vorax</strong></a> &nbsp;·&nbsp;
+  <a href="DEVELOPMENT.md">Settings and setup</a> &nbsp;·&nbsp;
+  <a href="#playing-with-other-mods">Optional mods</a>
+</p>
+
+> For twenty blocks, a zombie kept pace with me on the other side of the wall. I could hear it dragging its feet every time I stopped to put up a torch.
+>
+> Halfway through a groan, it went quiet.
+>
+> I took out one block at floor level and waited to see its feet.
+>
+> It saw me.
+
+<p align="center">
+  <img src="docs/vorax.png" width="800" alt="Vorax peeking around a deepslate wall in the dark.">
+</p>
+
+**Vorax** adds a predator to the caves of the Overworld. It hunts zombies and stalks players, sometimes watching from around a corner or pretending to retreat before a chase.
+
+If Vorax loses sight of you, it can follow your scent or listen for footsteps and the sound of mining. In multiplayer, it may switch targets if another player is easier to reach.
+
+Despite standing nearly four blocks tall, Vorax can crouch through a two-block tunnel and crawl through gaps just one block high. It can also climb walls, leap from ceilings and break through barricades. It avoids water, but may follow you along the shore until you climb out.
+
+<p align="center">
+  <img src="docs/lava.png" width="800" alt="The silhouette of Vorax at the edge of a lava pool.">
+</p>
+
+## Getting started
+
+Install Vorax on the server and on each player’s client. It requires NeoForge 21.1.200 or newer for Minecraft 1.21.1. You can play with just Vorax.
+
+## Playing with other mods
+
+### Recommended optional mods
+
+- **Sound Physics Perfected** - adds cave echoes and muffles sounds behind walls.
+- **Presence Footsteps** - matches each footfall and handhold to the block Vorax touches, even on walls and ceilings.
+
+### Compatibility
+
+- **Hackers & Slashers** - when stealth is enabled, Vorax uses the mod’s sight meter to tell how well it can see you.
+- **Simple Blood** - adds drops of blood to the lower jaw.
+- **Ragdollified** - lets players tumble when they land after a throw.
+- **Ragdollified Amputation** - allows an execution to remove a player’s head when the player, death and headshot options are enabled.
+- **Ragdollified Player Revive** - keeps downed players out of ordinary hunts.
+
+[Settings and build guide](DEVELOPMENT.md) · [Sound credits](src/main/resources/SOUND-CREDITS.txt) · [License](LICENSE)
