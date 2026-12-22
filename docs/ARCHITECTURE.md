@@ -1,0 +1,200 @@
+# Architecture audit
+
+## Audit scope
+
+This document describes the code that was moved into this repository from the earlier Vorax project. It records what the code currently does, what should be preserved, and where the new Raymond design requires additional systems.
+
+The audit is source-based. It does not claim that a Gradle build or an in-game test was run during this audit.
+
+## Runtime baseline
+
+- Minecraft Java Edition 1.21.1.
+- NeoForge 21.1; the development build is pinned to 21.1.268.
+- JDK 21.
+- Gradle project name: `vorax`.
+- Mod ID: `vorax`.
+- Main predator entity: `vorax:vorax`, implemented by `Hunter`.
+- Remains entity: `vorax:remains`, implemented by `Remains`.
+- Main Java package: `io.github.lexlavelock.vorax`.
+
+The repository name and planned creature identity are now DWELLER-CAVE / Raymond, but the runtime namespace remains Vorax. This is a compatibility decision, not an endorsement of the legacy name. A later rename must include a save/config/resource migration plan.
+
+## System map
+
+### Bootstrap and registration
+
+**`Vorax.java`**
+
+Registers the entity types, sound events, stun effect, server configuration, entity attributes, and NeoForge event listeners. The predator is currently registered with a base size of 0.90 × 2.94 blocks, an eye height of 2.44, and the `vorax:vorax` resource location.
+
+The class also centralizes the server configuration values used by encounter timing, spawning, route-search budget, barricade breaking, grabs, zombie feeding, and optional ragdoll integration.
+
+### Server-side AI and entity state
+
+**`Hunter.java`**
+
+This is the primary server-side entity and the largest logic concentration in the project. It contains:
+
+- encounter and behavior state;
+- target validation and target selection;
+- awareness and perception decisions;
+- route planning and route consumption;
+- custom movement and posture transitions;
+- attacks, grabs, feeding, block interaction, and recovery;
+- synchronized entity data used by the client renderer.
+
+The high-level phase machine includes `STALK`, `ROAR`, `HUNT`, `BANK`, `FLEE`, `STANDOFF`, and `RETREAT`. A separate action state describes what the body is doing during a phase, such as striking, holding, releasing, sniffing, listening, coiling, leaping, landing, biting, or feeding.
+
+`customServerAiStep()` is the main orchestration point. The current implementation is custom-driven rather than a conventional collection of registered vanilla navigation goals. The entity should therefore not be converted to ordinary `GroundPathNavigation` as a quick cleanup: that would discard behavior and assumptions embedded in the existing route and movement code.
+
+### Perception and encounter lifecycle
+
+**`Awareness.java`**
+
+Calculates how strongly a player is perceived. It feeds the entity's decisions about whether the player is recognized and how the encounter should advance.
+
+**`Encounter.java`**
+
+Owns world-level encounter tracking: spawn/warning lifecycle, player activity evidence, trails, noise and scent records, and related event hooks. It is separate from the per-entity movement and animation code and should remain a distinct boundary.
+
+**`Corner.java`**
+
+Selects cover and corner positions for stalking. It is a behavior helper, not the main route graph.
+
+**`Forage.java`**
+
+Handles the opening roam / zombie-foraging behavior. It should remain a separate behavior module rather than being folded into the main entity tick.
+
+### Navigation and movement
+
+**`Surface.java`**
+
+Implements a custom A*-like graph over supported cells. A node has a block position and an attachment face, allowing routes across floors, walls, and ceilings. It also handles transitions around vertical lips and uses a bounded search budget.
+
+This is a valuable part of the inherited design. It is not equivalent to ordinary ground navigation, because the creature can use non-floor support surfaces.
+
+One correctness risk needs dedicated tests: the open-set cost cache is keyed by `BlockPos`, while a search node also carries its attachment face. Two states at the same block position but with different contact faces can therefore compete for one stored cost. That does not prove a route bug by itself, but it means the route-state identity should be reviewed before the search is extended.
+
+**`Hunter.walk(...)` and `Hunter.travel(...)`**
+
+The entity consumes `Surface.Route` steps, checks immediate support and clearance, manages posture, and performs custom movement. This movement path is not a thin wrapper around vanilla navigation. Changes to it need tests for floors, wall transitions, ceiling traversal, stair lips, corners, narrow passages, and server tick stability.
+
+**`Pounce.java`**
+
+Stores a committed arc and checks swept space, world border, chunk availability, fluid, and headroom. Its current jobs are attack lunges and selected drops/leaps from elevated surfaces. It is not a general obstacle-jump planner.
+
+A future obstacle jump must be a separate movement decision: classify the obstruction, estimate a reachable landing, validate the complete trajectory, and commit only when the launch and landing are safe. It must not reuse the attack pounce in a way that accidentally triggers combat behavior.
+
+### Client rendering, body geometry, and motion
+
+**`VoraxClient.java`**
+
+Contains the procedural renderer, pose assembly, interpolation, and much of the model construction. It is another large class and should eventually be separated by responsibility, but not rewritten wholesale.
+
+**`HeadMotion.java`**
+
+Provides a damped spring-like response for head motion. It is a useful mathematical building block for the requested body inertia. Its current role is head-oriented render motion; it is not yet a complete authoritative head-to-neck-to-torso chain.
+
+**`Rig.java`**
+
+Builds oriented boxes for the rendered anatomy and resolves geometric relationships using oriented-box separation tests. Its helpers include joining, bridging, core fitting, and throat/neck fitting. This is model geometry and visual fitting, not a server-authoritative damage system.
+
+**`Clearance.java`**
+
+Samples nearby block collision shapes and fits rendered geometry around cave surfaces. It helps the visual model avoid intersecting the environment. It operates in the client rendering/geometry path and must not be mistaken for authoritative server collision or hit registration.
+
+**`Stride.java`**
+
+Maintains distance-based gait phase, planted hand/foot contacts, movement response, and audio cue playback. It also derives body-oriented surge, bank, and fall response from measured displacement. Audio and gait currently share a class, which is a coupling point to untangle during refactoring.
+
+**`GripView.java` and `TunnelPull.java`**
+
+Support the planted-hand / tunnel-pull presentation and movement geometry. Their behavior is tied to the current custom locomotion and should be kept together when movement is refactored.
+
+### Audio and effects
+
+**`Vorax.java`, `sounds.json`, `Stride.java`, `VoiceLevels.java`, `Tremor.java`, and `jaw.py`**
+
+The current sound bank defines 23 events and 35 OGG clips. The selected voice clip drives mouth/jaw opening through a precomputed amplitude envelope. Tremor and impact effects are presentation systems layered on top of gameplay events.
+
+The sound bank is expressive but larger than the intended compact Raymond sound vocabulary. Do not simply delete sound registrations: first map each cue to the behavior state that emits it, identify shared or redundant roles, then reduce events and clips while keeping subtitles and verification in sync.
+
+### Optional integrations and remains
+
+- `Impact.java` bridges selected player impacts to optional ragdoll behavior.
+- `Presence.java` provides an optional Presence Footsteps integration.
+- `Remains.java` and `RemainsRenderer.java` handle the temporary remains entity.
+- Optional integrations should fail safely when their target mod is absent.
+
+## Important current gaps
+
+### 1. No independent authoritative head, neck, and torso hit volumes
+
+The current server entity is represented by one entity bounding box whose dimensions vary with posture. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
+
+There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect.
+
+The future design must keep three concepts independent:
+
+- the physical collider that prevents movement through the world;
+- the selectable / damage volumes that determine which body region was hit;
+- the soft anatomical constraints that keep body segments connected without acting as rigid world blockers.
+
+### 2. No complete head-to-neck-to-torso inertia chain
+
+The current code has head smoothing, geometry fitting, and movement-derived body response. Those are useful ingredients, but they do not yet form one coherent multi-link system in which head motion leads, the neck follows with delay, and the torso responds more slowly with mass and damping.
+
+The chain needs stable simulation state, sensible limits, and deterministic update ownership. It should not be advanced independently from the render frame rate.
+
+### 3. No general-purpose obstacle jump
+
+The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver with obstruction classification, candidate landing search, full swept-volume validation, and cooldown / failure handling.
+
+### 4. Collision responsibilities are split across incompatible layers
+
+The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. The new anatomy system must bridge these layers through server-owned body pose data or a shared deterministic pose representation. Client-only geometry cannot make gameplay decisions.
+
+### 5. Oversized central classes
+
+`Hunter.java` combines AI orchestration, perception decisions, routing, movement, combat, and interaction. `VoraxClient.java` combines renderer setup, procedural model construction, pose solving, and geometry operations. Both need staged extraction into cohesive subsystems.
+
+Do not make a large mechanical split before tests exist. First preserve the current behavior with characterization checks, then move one responsibility at a time.
+
+## Recommended subsystem boundaries
+
+The target structure should separate responsibilities without replacing working algorithms:
+
+| Subsystem | Owns | Must not own |
+| --- | --- | --- |
+| Encounter director | warning, spawn, world evidence, encounter lifecycle | per-limb animation |
+| Perception | sight, sound, scent, awareness, target evidence | physical movement |
+| Behavior controller | phase transitions and action intent | rendered model transforms |
+| Surface navigation | support graph and route decisions | attack damage |
+| Locomotion controller | movement, posture, jump execution | sound asset licensing |
+| Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
+| Collision model | world-blocking collider(s) | body-part damage selection |
+| Hit-region system | server-side head/neck/torso hit tests | world navigation |
+| Renderer | client interpolation and mesh presentation | authoritative AI or damage |
+| Audio director | cue selection, cooldowns, subtitles | gait phase calculation |
+
+## Preservation rules
+
+- Preserve the custom `Surface` route graph unless tests show it should be replaced.
+- Preserve the current pounce behavior as a distinct combat / traversal maneuver.
+- Keep perception and encounter evidence server-authoritative.
+- Keep visual fitting in the client layer, but do not use it as the sole source of damage decisions.
+- Do not rename `vorax` IDs or package paths until world-save and resource migration are covered.
+- Do not remove sounds until every emitting cue and subtitle has been traced.
+- Do not claim a feature is verified because the project compiles; movement, collision, and animation need in-world checks.
+
+## Existing verification
+
+The repository contains:
+
+- `checkAtlas`: validates the packaged skin atlas.
+- `checkPulls`: exercises tunnel-pull geometry over 71,680 steps.
+- `checkSounds`: verifies event definitions, subtitle keys, and packaged sound clips.
+- JVM-flagged pursuit and registry trials described in `DEVELOPMENT.md`.
+- a separate client verification mod in `verification/client/`.
+
+These checks are useful starting coverage. Their presence is not evidence that they passed in this session. A clean build and an in-game regression run still need to be recorded against the current repository revision.
