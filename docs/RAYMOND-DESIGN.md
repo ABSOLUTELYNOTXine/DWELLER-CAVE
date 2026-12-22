@@ -29,6 +29,8 @@ Three different concepts must remain separate.
 
 The head is the only anatomy segment intended to have a hard collider against the world. It must prevent the creature from pushing its head through solid terrain and must respect cave clearance.
 
+**Important baseline distinction:** the inherited code does not currently expose a separate head collider. `Hunter` uses a posture-dependent whole-entity bounding box (TALL, BENT, LOW, or LOOM), while `Clearance` fits rendered model geometry on the client. The head-only collider described here is therefore a target architecture change, not a verified property of the current code.
+
 The neck and torso must not behave as rigid blocks that wedge in passages, stop other entities, or make navigation impossible. Their response to walls and floors should be handled through soft constraints and controlled deformation.
 
 The Minecraft entity's broad-phase bounds and target-selection behavior must be treated separately from the anatomy collider. A broad entity bound must not accidentally become a large invisible physical blocker.
