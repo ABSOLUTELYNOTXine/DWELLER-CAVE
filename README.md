@@ -71,6 +71,7 @@ The first build downloads Gradle and the NeoForge development dependencies. See 
 
 - [AI start here](AI_START_HERE.md) — required context and rules for future development sessions.
 - [Architecture audit](docs/ARCHITECTURE.md) — what the inherited code does, how its systems connect, and the current technical gaps.
+- [Subsystem map](docs/SUBSYSTEM-MAP.md) — responsibilities and dependencies of the supporting classes.
 - [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy physics, hit regions, and obstacle-jump behavior.
 - [Roadmap](docs/ROADMAP.md) — ordered work needed to reach the Raymond design.
 - [Contributing](CONTRIBUTING.md) — engineering and review expectations.
