@@ -115,9 +115,11 @@ public final class MultipartProbeGameTests {
         Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(2, 2, 6));
         hunter.setNoAi(true);
         hunter.setNoGravity(true);
+        hunter.setPos(2.5, 2.0, 6.5);
         hunter.setOnGround(true);
 
         helper.runAtTickTime(1, () -> {
+            hunter.setPos(2.5, 2.0, 6.5);
             hunter.setOnGround(true);
             BlockPos destination = new BlockPos(8, 2, 6);
             require(hunter.side() == net.minecraft.core.Direction.DOWN,
