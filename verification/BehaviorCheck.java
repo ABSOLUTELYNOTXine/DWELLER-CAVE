@@ -15,6 +15,7 @@ public final class BehaviorCheck {
         checkSurfaceAttachmentStates();
         checkAnatomyGeometry();
         checkAnatomyRegions();
+        checkAnatomyShapeQueries();
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
@@ -32,7 +33,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -59,6 +60,48 @@ public final class BehaviorCheck {
             "face cost update");
         require(costs.get(position,net.minecraft.core.Direction.UP)==net.minecraft.core.Direction.UP.ordinal()+1.0,
             "up attachment cost must survive down update");
+    }
+
+    private static void checkAnatomyShapeQueries(){
+        AnatomyGeometry.Shape muzzle=AnatomyGeometry.MUZZLE;
+        net.minecraft.world.phys.Vec3 center=new net.minecraft.world.phys.Vec3(4.0,5.0,6.0);
+        org.joml.Quaternionf rotation=new org.joml.Quaternionf().rotationY((float)(Math.PI/2));
+        net.minecraft.world.phys.AABB bounds=AnatomyGeometry.worldBounds(muzzle,center,rotation);
+        require(Math.abs(bounds.getXsize()-muzzle.depth())<1.0e-6&&
+                Math.abs(bounds.getYsize()-muzzle.height())<1.0e-6&&
+                Math.abs(bounds.getZsize()-muzzle.width())<1.0e-6,
+            "a quarter-turn must swap the muzzle's world X/Z AABB dimensions");
+
+        org.joml.Vector3f insideOffset=rotation.transform(new org.joml.Vector3f(
+            (float)(muzzle.width()*.35),(float)(muzzle.height()*.25),(float)(-muzzle.depth()*.30)));
+        net.minecraft.world.phys.Vec3 inside=center.add(insideOffset.x,insideOffset.y,insideOffset.z);
+        require(bounds.contains(inside)&&AnatomyGeometry.contains(muzzle,center,rotation,inside),
+            "an oriented mesh point inside the local half-extents must pass narrow-phase containment");
+
+        org.joml.Vector3f outsideOffset=rotation.transform(new org.joml.Vector3f(
+            (float)(muzzle.width()*.5+.035),0,0));
+        net.minecraft.world.phys.Vec3 outside=center.add(outsideOffset.x,outsideOffset.y,outsideOffset.z);
+        require(bounds.contains(outside)&&!AnatomyGeometry.contains(muzzle,center,rotation,outside),
+            "a point inside the broad AABB but beyond the rotated mesh face must fail narrow phase");
+
+        org.joml.Vector3f startOffset=rotation.transform(new org.joml.Vector3f(0,0,-1));
+        org.joml.Vector3f endOffset=rotation.transform(new org.joml.Vector3f(0,0,1));
+        net.minecraft.world.phys.Vec3 start=center.add(startOffset.x,startOffset.y,startOffset.z);
+        net.minecraft.world.phys.Vec3 end=center.add(endOffset.x,endOffset.y,endOffset.z);
+        require(AnatomyGeometry.intersectsSegment(muzzle,center,rotation,start,end),
+            "a segment crossing an oriented mesh along local Z must intersect");
+
+        org.joml.Vector3f missStart=rotation.transform(new org.joml.Vector3f(
+            (float)(muzzle.width()*.5+.04),0,-1));
+        org.joml.Vector3f missEnd=rotation.transform(new org.joml.Vector3f(
+            (float)(muzzle.width()*.5+.04),0,1));
+        require(!AnatomyGeometry.intersectsSegment(muzzle,center,rotation,
+                center.add(missStart.x,missStart.y,missStart.z),
+                center.add(missEnd.x,missEnd.y,missEnd.z)),
+            "a segment parallel to an oriented mesh face but outside its extents must miss");
+
+        require(AnatomyGeometry.contains(muzzle,center,new org.joml.Quaternionf(),center),
+            "identity orientation must retain center containment");
     }
 
     private static void checkAnatomyRegions(){
