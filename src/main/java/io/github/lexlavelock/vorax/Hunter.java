@@ -385,12 +385,17 @@ public final class Hunter extends Monster {
         updateMultipartParts();
     }
 
+    AnatomyPose anatomyPose(){return bodyPose().anatomy();}
+    java.util.Optional<AnatomyPose.RayHit> pickAnatomyRegion(Vec3 worldStart,Vec3 worldEnd){
+        return anatomyPose().rayPick(worldStart,worldEnd);
+    }
+
     private void updateMultipartParts(){
         if(multipartParts==null)return;
-        BodyPose pose=bodyPose();
-        torsoPart.moveToCenter(pose.torsoWorld());
-        neckPart.moveToCenter(pose.neckWorld());
-        headPart.moveToCenter(pose.headWorld());
+        AnatomyPose pose=anatomyPose();
+        torsoPart.moveToCenter(pose.require(AnatomyRegion.TORSO).worldCenter());
+        neckPart.moveToCenter(pose.require(AnatomyRegion.NECK).worldCenter());
+        headPart.moveToCenter(pose.require(AnatomyRegion.SKULL).worldCenter());
     }
 
     HitRegion lastHitRegion(){

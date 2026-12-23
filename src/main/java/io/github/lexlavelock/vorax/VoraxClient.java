@@ -113,32 +113,65 @@ final class Skin extends EntityRenderer<Hunter> {
     static float cos(double x){return (float)Math.cos(x);}
     static Vec3 v(double x,double y,double z){return new Vec3(x,y,z);}
     record Part(ModelPart.Cube mesh,double w,double h,double d){
-        Part(int u,int v,int w,int h,int d){
-            this(new ModelPart.Cube(u,v,-w/2f,-h/2f,-d/2f,w,h,d,0,0,0,false,128,64,
-                d==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class)),w/12.,h/12.,d/12.);
+        Part(int u,int v,AnatomyGeometry.Shape shape){
+            this(new ModelPart.Cube(u,v,
+                -shape.widthTexels()/2f,-shape.heightTexels()/2f,-shape.depthTexels()/2f,
+                shape.widthTexels(),shape.heightTexels(),shape.depthTexels(),0,0,0,false,128,64,
+                shape.depthTexels()==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class)),
+                shape.width(),shape.height(),shape.depth());
         }
+    }
+    /** Resolve shared geometry identity to the UV-bearing client mesh. */
+    static Part mesh(AnatomyGeometry.Shape shape){
+        if(shape==AnatomyGeometry.HEAD)return HEAD;
+        if(shape==AnatomyGeometry.MUZZLE)return MUZZLE;
+        if(shape==AnatomyGeometry.BRIDGE)return BRIDGE;
+        if(shape==AnatomyGeometry.JAW)return JAW;
+        if(shape==AnatomyGeometry.MOUTH)return MOUTH;
+        if(shape==AnatomyGeometry.FRINGE)return FRINGE;
+        if(shape==AnatomyGeometry.TUFT)return TUFT;
+        if(shape==AnatomyGeometry.WAIST)return WAIST;
+        if(shape==AnatomyGeometry.BODY)return BODY;
+        if(shape==AnatomyGeometry.NECK)return NECK;
+        if(shape==AnatomyGeometry.THIGH)return THIGH;
+        if(shape==AnatomyGeometry.SHIN)return SHIN;
+        if(shape==AnatomyGeometry.ARM)return ARM;
+        if(shape==AnatomyGeometry.FOREARM)return FOREARM;
+        if(shape==AnatomyGeometry.PALM)return PALM;
+        if(shape==AnatomyGeometry.FOOT)return FOOT;
+        if(shape==AnatomyGeometry.CLAW)return CLAW;
+        if(shape==AnatomyGeometry.SHORT_CLAW)return SHORT_CLAW;
+        if(shape==AnatomyGeometry.INNER_TOOTH)return INNER_TOOTH;
+        if(shape==AnatomyGeometry.UPPER_FRONT)return UPPER_FRONT;
+        if(shape==AnatomyGeometry.UPPER_SIDE)return UPPER_SIDE;
+        if(shape==AnatomyGeometry.LOWER_FRONT)return LOWER_FRONT;
+        if(shape==AnatomyGeometry.LOWER_SIDE)return LOWER_SIDE;
+        throw new IllegalArgumentException("Unknown anatomy geometry shape");
     }
     // The face has two 2x1 texel sockets centred two texels off the
     // midline. Leave 1/4 texel at the sides and 1/8 above and below
     // the gaze even at maximum deflection. The quad has no side faces.
-    static final float TEXEL=1f/12f, PLANT=Hunter.PAD_LIFT;
+    static final float TEXEL=AnatomyGeometry.TEXEL, PLANT=Hunter.PAD_LIFT;
     static final float EYE_RADIUS=TEXEL*.25f,SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
     static final float PAN=.5f*TEXEL,TILT=.125f*TEXEL;
-    static final Part HEAD=new Part(0,0,8,6,8), MUZZLE=new Part(0,56,5,2,6),
-        BRIDGE=new Part(22,55,3,2,7),
-        JAW=new Part(0,17,5,2,11), MOUTH=new Part(22,48,4,4,2),
-        FRINGE=new Part(44,59,5,4,0), TUFT=new Part(55,59,3,4,0),
-        WAIST=new Part(44,17,6,6,4),
-        BODY=new Part(64,0,10,9,5), NECK=new Part(96,0,4,5,4),
-        THIGH=new Part(64,16,4,13,4), SHIN=new Part(80,16,3,14,3),
-        ARM=new Part(92,16,4,14,4), FOREARM=new Part(108,16,3,16,3),
-        PALM=new Part(0,48,4,4,3), FOOT=new Part(44,48,3,3,5), CLAW=new Part(55,40,1,3,0),
-        SHORT_CLAW=new Part(56,40,1,2,0),
-        INNER_TOOTH=new Part(97,40,1,1,0);
+    static final Part HEAD=new Part(0,0,AnatomyGeometry.HEAD),
+        MUZZLE=new Part(0,56,AnatomyGeometry.MUZZLE),
+        BRIDGE=new Part(22,55,AnatomyGeometry.BRIDGE),
+        JAW=new Part(0,17,AnatomyGeometry.JAW), MOUTH=new Part(22,48,AnatomyGeometry.MOUTH),
+        FRINGE=new Part(44,59,AnatomyGeometry.FRINGE), TUFT=new Part(55,59,AnatomyGeometry.TUFT),
+        WAIST=new Part(44,17,AnatomyGeometry.WAIST),
+        BODY=new Part(64,0,AnatomyGeometry.BODY), NECK=new Part(96,0,AnatomyGeometry.NECK),
+        THIGH=new Part(64,16,AnatomyGeometry.THIGH), SHIN=new Part(80,16,AnatomyGeometry.SHIN),
+        ARM=new Part(92,16,AnatomyGeometry.ARM), FOREARM=new Part(108,16,AnatomyGeometry.FOREARM),
+        PALM=new Part(0,48,AnatomyGeometry.PALM), FOOT=new Part(44,48,AnatomyGeometry.FOOT),
+        CLAW=new Part(55,40,AnatomyGeometry.CLAW), SHORT_CLAW=new Part(56,40,AnatomyGeometry.SHORT_CLAW),
+        INNER_TOOTH=new Part(97,40,AnatomyGeometry.INNER_TOOTH);
     // SOUTH alone provides a two-sided cutout. Each strip covers the
     // exact columns of its gum. The lower strips travel with the jaw hinge.
-    static final Part UPPER_FRONT=new Part(59,41,5,1,0), UPPER_SIDE=new Part(64,41,6,1,0),
-        LOWER_FRONT=new Part(72,40,5,1,0), LOWER_SIDE=new Part(72,40,11,2,0);
+    static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
+        UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
+        LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
+        LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
     // The nail planes share the wrist or ankle frame and the pad's texel grid.
     final float[] pitches=new float[4];
     private void paw(Vec3 pos,int i,Rig.Box foot){
@@ -220,7 +253,6 @@ final class Skin extends EntityRenderer<Hunter> {
     // All solid and cutout UVs are native integer rectangles. The mesh
     // compiler emits sixteenths, so convert units once at submission.
     private void limb(Rig.Box bone,Vec3 a,Vec3 b,float twist){
-        Part part=bone.part;
         Vec3 d=b.subtract(a);float len=(float)d.length();
         if(len<.001f){d=v(0,1,0);len=1;}
         matrix.pushPose();matrix.translate((a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5);
@@ -231,12 +263,13 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     private void draw(Rig.Box bone){
         matrix.pushPose();matrix.last().pose().set(bone.pose);
-        fixed(bone.part,false);matrix.popPose();
+        fixed(mesh(bone.part),false);matrix.popPose();
     }
     private void drawPad(Rig.Box pad,int i){
         matrix.pushPose();matrix.last().pose().set(pad.pose);digits(i,false);matrix.popPose();
     }
     static double length(Part p){return p.h-.065;}
+    static double length(AnatomyGeometry.Shape shape){return shape.height()-.065;}
     private static Vec3 within(Vec3 root,Vec3 goal,double reach){
         Vec3 d=goal.subtract(root);
         return d.lengthSqr()>reach*reach?root.add(d.normalize().scale(reach)):goal;
@@ -331,19 +364,25 @@ final class Skin extends EntityRenderer<Hunter> {
     private void updateBodyPoseOffsets(Hunter hunter,Motion motion,Vec3 position,float partial,float dt){
         float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
         BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
-        BodyPose rest=BodyPose.rest(frame,hunter.body());
-        BodyPose tracked=hunter.bodyPose();
-        Vec3 torso=tracked.torso().localCenter().subtract(rest.torso().localCenter());
-        Vec3 neck=tracked.neck().localCenter().subtract(rest.neck().localCenter());
-        Vec3 head=tracked.head().localCenter().subtract(rest.head().localCenter());
+        AnatomyPose rest=BodyPose.rest(frame,hunter.body()).anatomy();
+        AnatomyPose tracked=hunter.bodyPose().anatomy();
+        AnatomyPose.PartPose restTorso=rest.require(AnatomyRegion.TORSO);
+        AnatomyPose.PartPose restNeck=rest.require(AnatomyRegion.NECK);
+        AnatomyPose.PartPose restHead=rest.require(AnatomyRegion.SKULL);
+        AnatomyPose.PartPose trackedTorso=tracked.require(AnatomyRegion.TORSO);
+        AnatomyPose.PartPose trackedNeck=tracked.require(AnatomyRegion.NECK);
+        AnatomyPose.PartPose trackedHead=tracked.require(AnatomyRegion.SKULL);
+        Vec3 torso=trackedTorso.anchorLocalCenter().subtract(restTorso.anchorLocalCenter());
+        Vec3 neck=trackedNeck.anchorLocalCenter().subtract(restNeck.anchorLocalCenter());
+        Vec3 head=trackedHead.anchorLocalCenter().subtract(restHead.anchorLocalCenter());
         float blend=motion.poseOffsetsReady?damp(dt,.58f):1;
         motion.poseTorsoOffset=motion.poseTorsoOffset.lerp(torso,blend);
         motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);
         motion.poseHeadOffset=motion.poseHeadOffset.lerp(head,blend);
 
-        Quaternionf torsoOrientation=tracked.torso().localOrientation();
-        Quaternionf neckOrientation=tracked.neck().localOrientation();
-        Quaternionf headOrientation=tracked.head().localOrientation();
+        Quaternionf torsoOrientation=trackedTorso.localOrientation();
+        Quaternionf neckOrientation=trackedNeck.localOrientation();
+        Quaternionf headOrientation=trackedHead.localOrientation();
         if(!motion.poseOrientationsReady){
             motion.poseTorsoOrientation.set(torsoOrientation);
             motion.poseNeckOrientation.set(neckOrientation);
@@ -1101,7 +1140,10 @@ final class Skin extends EntityRenderer<Hunter> {
             skull=skull.lerp(neck.add(.16*h.swingSide()*(1-m.follow),.26-.11*m.follow,.26+.20*m.follow),m.force);
         skull=skull.add(0,.087*m.snapOpen*(1-m.slot),.18*m.snapDrive-.08*m.snapOpen);
         skull=skull.add(m.poseHeadOffset);
-        // Rotate the head anchor with the neck while preserving the neck pivot.
+        // Carry the head through the torso pivot first, then rotate it around
+        // the already transformed neck pivot. Both client geometry and server
+        // multipart centers use this same parent-to-child transform order.
+        skull=BodyPose.rotateAround(hip,skull,m.poseTorsoOrientation);
         skull=BodyPose.rotateAround(neck,skull,m.poseNeckOrientation);
         // The stair mesh raises the feet in discrete treads. Carry the
         // head on a short world-space suspension while the shoulders rise.
