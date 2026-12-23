@@ -58,6 +58,8 @@ jobs:
             "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage",
             "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveWildlife",
+            "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveSheep",
+            "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",
             "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
             "VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise",
             "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",

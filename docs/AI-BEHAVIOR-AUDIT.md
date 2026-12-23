@@ -26,7 +26,7 @@ The approved design is to use brief, obscured micro-appearances that make the pl
 
 ### 3. Additional prey
 
-A separate wildlife path now selects adult villagers, cows and sheep in dark, covered cave space. It uses the existing directional vision and support-surface route graph, commits to one animal until it dies, leaves the cave or stays unseen beyond its bounded memory, and bites through ordinary LivingEntity damage. Player selection still has priority. Wildlife does not enter the ServerPlayer field, player-only social memory, grabs, executions, camera effects or capture state. The dedicated adult-zombie feeding detour remains separate.
+A separate wildlife path selects adult villagers, cows and sheep in dark, covered cave space. It uses directional vision and the support-surface route graph, commits to one animal until it dies, leaves the cave or stays unseen beyond bounded memory, and bites through ordinary LivingEntity damage. Forge GameTests exercise acquisition, commitment, synchronized gaze and damage independently for all three species (CI #133/#next). Player selection still has priority. Wildlife does not enter the ServerPlayer field, player-only social memory, grabs, executions, camera effects or capture state. The dedicated adult-zombie feeding detour remains separate.
 
 ### 4. Targetless cave life
 
@@ -43,7 +43,7 @@ Surface proves route topology, not full locomotion. The root still uses a postur
 ## Verification boundaries
 
 - The deterministic BehaviorCheck covers vision cone angles, movement-noise ranges, strict prey retention and existing pose / navigation geometry.
-- A new Forge GameTest checks that sound reaches around an open cave corner but fails when the divider is sealed. Its result must be confirmed in the current CI run before treating the acoustic implementation as verified.
+- Forge GameTests verify sound reaches around an open cave corner but fails when the divider is sealed (CI #133). Separate cave-hunt GameTests verify that an ordinary Hunter acquires and damages an adult cow, sheep and villager while keeping wildlife out of the player-only target/capture path (CI #133 for cow; next CI validates the expanded species matrix). Live client animation and natural-world behavior remain unverified.
 - The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
 - All three visual profiles must remain identical; only AI decisions may differ.
 - The current three PartEntity regions are prototypes, not final per-model-part hitboxes.

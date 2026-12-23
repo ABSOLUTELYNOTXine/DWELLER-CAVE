@@ -6,7 +6,6 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -390,6 +390,22 @@ public final class MultipartProbeGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
     public static void hunterTracksAndBitesCaveWildlife(GameTestHelper helper) {
+        assertWildlifeHunt(helper,EntityType.COW,"hunterTracksAndBitesCaveWildlife");
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
+    public static void hunterTracksAndBitesCaveSheep(GameTestHelper helper) {
+        assertWildlifeHunt(helper,EntityType.SHEEP,"hunterTracksAndBitesCaveSheep");
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
+    public static void hunterTracksAndBitesCaveVillager(GameTestHelper helper) {
+        assertWildlifeHunt(helper,EntityType.VILLAGER,"hunterTracksAndBitesCaveVillager");
+    }
+
+    private static void assertWildlifeHunt(GameTestHelper helper,EntityType<? extends Mob> preyType,String marker) {
         // The empty template is embedded in natural terrain. Carve the cave volume
         // first; otherwise both sight rays and the support-surface planner see stone.
         for(int x=33;x<44;x++)for(int y=2;y<7;y++)for(int z=1;z<12;z++)
@@ -409,40 +425,34 @@ public final class MultipartProbeGameTests {
         hunter.setYHeadRot(0);
         require(hunter.temperament()==BehaviorProfile.ORDINARY,
             "A summoned Hunter must default to the ordinary wildlife profile.");
-        var cow=helper.spawn(EntityType.COW,new BlockPos(38,2,10));
-        cow.setNoAi(true);
-        cow.setPersistenceRequired();
-        float initialHealth=cow.getHealth();
+        Mob prey=helper.spawn(preyType,new BlockPos(38,2,10));
+        prey.setNoAi(true);
+        prey.setPersistenceRequired();
+        float initialHealth=prey.getHealth();
 
+        // Keep the deterministic test cone aligned while still exercising the server's
+        // normal acquisition, route, wind-up, and LivingEntity damage path.
         helper.runAtTickTime(38,()->{
             hunter.setYRot(0);
             hunter.setYHeadRot(0);
         });
         helper.runAtTickTime(42,()->{
-            Surface debugGraph=new Surface(helper.getLevel());
-            BlockPos debugFloor=debugGraph.nearFloor(cow.blockPosition(),2);
-            Surface.Route debugRoute=debugFloor==null?null:debugGraph.find(hunter.blockPosition(),debugFloor,false,128);
-            LOGGER.info("WILDLIFE DEBUG tick={} action={} hunter={} yaw={} headYaw={} cow={} eligible={} blockLight={} skyLight={} sky={} zone={} clear={} floor={} routeReached={} routeSteps={}",
-                hunter.tickCount,hunter.action(),hunter.position(),hunter.getYRot(),hunter.getYHeadRot(),cow.position(),
-                WildlifePrey.eligible(hunter,cow),helper.getLevel().getBrightness(LightLayer.BLOCK,cow.blockPosition()),
-                helper.getLevel().getBrightness(LightLayer.SKY,cow.blockPosition()),helper.getLevel().canSeeSky(cow.blockPosition()),
-                VisionModel.zone(hunter.position(),hunter.getYHeadRot(),cow.position()),
-                Encounter.clear(helper.getLevel(),hunter.getEyePosition(),cow.getEyePosition(),hunter),
-                debugFloor,debugRoute!=null&&debugRoute.reached(),debugRoute==null?-1:debugRoute.steps().size());
-            require(hunter.wildlifeTarget()==cow,
-                "An ordinary Hunter must select the visible adult cave cow as its committed wildlife target.");
+            require(WildlifePrey.eligible(hunter,prey),
+                "The requested adult wildlife type must pass cave-prey eligibility.");
+            require(hunter.wildlifeTarget()==prey,
+                "An ordinary Hunter must select and commit to the visible cave wildlife target.");
             require(hunter.getTarget()==null,
                 "Wildlife pursuit must not be routed through the player-only Mob target field.");
-            require(hunter.gazeId()==cow.getId(),
-                "The client gaze must track the selected wildlife entity.");
+            require(hunter.gazeId()==prey.getId(),
+                "The synchronized gaze must track the selected wildlife entity.");
         });
 
         helper.runAtTickTime(245,()->{
-            require(!cow.isAlive()||cow.getHealth()<initialHealth,
-                "A committed wildlife hunt must land ordinary mob damage through the living-entity damage pipeline.");
+            require(!prey.isAlive()||prey.getHealth()<initialHealth,
+                "A committed wildlife hunt must land ordinary mob damage through the LivingEntity damage pipeline.");
             require(hunter.getTarget()==null,
                 "Biting wildlife must never enter player capture or execution state.");
-            LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveWildlife");
+            LOGGER.info("VORAX_GAMETEST_PASS: {}",marker);
             helper.succeed();
         });
     }
