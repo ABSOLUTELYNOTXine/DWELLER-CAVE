@@ -826,35 +826,35 @@ public final class BehaviorCheck {
         net.minecraft.world.phys.Vec3 origin=net.minecraft.world.phys.Vec3.ZERO;
         BodyFrame floor=BodyFrame.of(origin,net.minecraft.core.Direction.DOWN,0,0);
         net.minecraft.world.phys.Vec3 forward=VisionModel.forward(floor,0);
-        require(VisionModel.zone(origin,forward,origin.add(forward.scale(12)))==VisionModel.Zone.PRIMARY,
+        require(VisionModel.zone(origin,floor,0,origin.add(forward.scale(12)))==VisionModel.Zone.PRIMARY,
             "the centre of the forward view must be in the primary cone");
-        net.minecraft.world.phys.Vec3 edge=VisionModel.forward(floor,60);
-        require(VisionModel.zone(origin,forward,origin.add(
-                net.minecraft.world.phys.Vec3.ZERO.add(10,0,6)))==VisionModel.Zone.PRIMARY,
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(10,0,6))==VisionModel.Zone.PRIMARY,
             "a target near the primary cone boundary must remain visible");
-        require(VisionModel.zone(origin,forward,origin.add(12,0,0))==VisionModel.Zone.PERIPHERAL,
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(12,0,0))==VisionModel.Zone.PERIPHERAL,
             "a side target must enter the delayed peripheral cone");
-        require(VisionModel.zone(origin,forward,origin.add(0,0,-12))==VisionModel.Zone.OUTSIDE,
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(0,0,-12))==VisionModel.Zone.OUTSIDE,
             "a target directly behind must not be detected by vision");
-        require(VisionModel.zone(origin,VisionModel.forward(floor,90),origin.add(-12,0,0))==VisionModel.Zone.PRIMARY,
+        require(VisionModel.zone(origin,floor,90,origin.add(-12,0,0))==VisionModel.Zone.PRIMARY,
             "the view cone must follow relative head yaw rather than fixed world axes");
-        require(VisionModel.zone(origin,forward,origin.add(0,12,0))==VisionModel.Zone.OUTSIDE&&
-                VisionModel.zone(origin,forward,origin.add(0,-12,0))==VisionModel.Zone.OUTSIDE,
-            "a vertically aligned target must not be treated as directly ahead of a horizontal head");
+        require(VisionModel.zone(origin,floor,0,origin.add(0,12,0))==VisionModel.Zone.OUTSIDE&&
+                VisionModel.zone(origin,floor,0,origin.add(0,-12,0))==VisionModel.Zone.OUTSIDE,
+            "a vertically aligned target must not enter the horizontal head's elevation band");
 
         BodyFrame wall=BodyFrame.of(origin,net.minecraft.core.Direction.EAST,0,1);
         net.minecraft.world.phys.Vec3 wallForward=VisionModel.forward(wall,0);
         require(wallForward.dot(new net.minecraft.world.phys.Vec3(0,1,0))>.999,
             "a wall-climbing head must look along the vertical direction selected by the support frame");
-        require(VisionModel.zone(origin,wallForward,origin.add(0,12,0))==VisionModel.Zone.PRIMARY,
+        require(VisionModel.zone(origin,wall,0,origin.add(0,12,0))==VisionModel.Zone.PRIMARY,
             "a wall-climbing Hunter must recognize a target in front of its support-frame view");
-        require(VisionModel.zone(origin,wallForward,origin.add(0,-12,0))==VisionModel.Zone.OUTSIDE,
+        require(VisionModel.zone(origin,wall,0,origin.add(0,-12,0))==VisionModel.Zone.OUTSIDE,
             "a wall-climbing Hunter must not recognize a target directly behind its view vector");
+        require(VisionModel.zone(origin,wall,0,origin.add(12,0,0))==VisionModel.Zone.OUTSIDE,
+            "the wall's support-normal direction must remain outside the elevation band");
 
         BodyFrame ceiling=BodyFrame.of(origin,net.minecraft.core.Direction.UP,90,0);
         net.minecraft.world.phys.Vec3 ceilingForward=VisionModel.forward(ceiling,0);
-        require(VisionModel.zone(origin,ceilingForward,origin.add(ceilingForward.scale(8)))==VisionModel.Zone.PRIMARY,
-            "the same 3D cone must remain valid when the Hunter is attached to a ceiling");
+        require(VisionModel.zone(origin,ceiling,0,origin.add(ceilingForward.scale(8)))==VisionModel.Zone.PRIMARY,
+            "the same support-plane field must remain valid when attached to a ceiling");
     }
 
     private static void checkNoiseProfile(){
