@@ -13,10 +13,11 @@ public final class BehaviorCheck {
     public static void main(String[] args){
         checkSurfaceAttachmentStates();
         checkBlockInteractionGeometry();
+        checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked surface state costs, door-half normalization, posture-sized glass depth, profile distribution and social-memory persistence.");
+        System.out.println("Checked surface route states, door-half normalization, posture-sized glass depth, persistent shelter-door memory, profile distribution and social-memory persistence.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -41,16 +42,9 @@ public final class BehaviorCheck {
 
     private static void checkBlockInteractionGeometry(){
         net.minecraft.core.BlockPos upper=new net.minecraft.core.BlockPos(4,72,-2);
-        net.minecraft.world.level.block.state.BlockState upperDoor=
-            net.minecraft.world.level.block.Blocks.OAK_DOOR.defaultBlockState().setValue(
-                net.minecraft.world.level.block.DoorBlock.HALF,
-                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
-        net.minecraft.world.level.block.state.BlockState lowerDoor=
-            upperDoor.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
-                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
-        require(Hunter.doorBottom(upper,upperDoor).equals(upper.below()),
+        require(Hunter.doorBottom(upper,true).equals(upper.below()),
             "upper door half must resolve to the shared lower-half record");
-        require(Hunter.doorBottom(upper,lowerDoor).equals(upper),
+        require(Hunter.doorBottom(upper,false).equals(upper),
             "lower door half must retain its own block position");
 
         net.minecraft.world.phys.AABB tallBody=new net.minecraft.world.phys.AABB(0,0,0,.98,3.95,.98);
@@ -59,6 +53,32 @@ public final class BehaviorCheck {
             "low posture glass depth must cover the complete body length");
         require(GlassBreaching.depthLayers(tallBody,net.minecraft.core.Direction.Axis.Y)==5,
             "loom posture glass depth must scale with its full body length");
+    }
+
+    private static void checkShelterDoorMemory(){
+        UUID player=UUID.fromString("00000000-0000-0000-0000-000000000123");
+        SocialMemory memory=new SocialMemory();
+        net.minecraft.core.BlockPos door=new net.minecraft.core.BlockPos(12,68,-4);
+        memory.rememberDoor(player,door,500);
+        require(memory.knowsDoor(player,door),"remembered shelter door");
+        require(memory.doorCount(player)==1,"one remembered door");
+
+        CompoundTag saved=new CompoundTag();
+        memory.save(saved);
+        SocialMemory loaded=new SocialMemory();
+        loaded.load(saved);
+        require(loaded.knowsDoor(player,door),"shelter door must survive NBT round-trip");
+        loaded.forgetDoor(door);
+        require(!loaded.knowsDoor(player,door),"removed door must not remain familiar");
+
+        for(int i=0;i<10;i++){
+            memory.rememberDoor(player,new net.minecraft.core.BlockPos(i,70,0),501+i);
+        }
+        require(memory.doorCount(player)==8,"per-player door memory must be bounded");
+        require(!memory.knowsDoor(player,new net.minecraft.core.BlockPos(0,70,0)),
+            "oldest remembered door must be evicted");
+        require(memory.knowsDoor(player,new net.minecraft.core.BlockPos(9,70,0)),
+            "newest remembered door must be retained");
     }
 
     private static void checkProfiles(){

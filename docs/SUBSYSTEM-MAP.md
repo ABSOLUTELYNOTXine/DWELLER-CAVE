@@ -17,7 +17,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 ## Personality and environmental systems
 
 - `BehaviorProfile` defines the curious, ordinary, and aggressive individual profiles. The value is synchronized and saved on the parent entity.
-- `SocialMemory` keeps a bounded set of player familiarity records for curious individuals. It is not an ownership or taming system.
+- `SocialMemory` keeps bounded player familiarity records and per-player witnessed wooden-door positions; both are saved with the entity. It is not an ownership or taming system.
 - `GlassBreaching` plans a body-sized opening through tagged glass in all six axis-aligned travel directions and validates the complete exit volume before removing blocks.
 - `ObstacleJump` plans a non-combat grounded hop over a finite low obstruction; it checks the full tucked-body swept volume and a supported landing.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.

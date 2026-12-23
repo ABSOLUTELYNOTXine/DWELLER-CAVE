@@ -363,6 +363,9 @@ public final class Hunter extends Monster {
     private boolean curious(){return temperament()==BehaviorProfile.CURIOUS;}
     private boolean aggressive(){return temperament()==BehaviorProfile.AGGRESSIVE;}
     public int familiarity(UUID player){return socialMemory.familiarity(player);}
+    void rememberPlayerDoor(UUID player,BlockPos pos,long gameTime){
+        if(curious())socialMemory.rememberDoor(player,pos,gameTime);
+    }
     public String report(){return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+(prey==null?"-":prey.getScoreboardName())+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
     protected EntityDimensions getDefaultDimensions(Pose pose){return SIZE[body()];}
     @Override public float getEyeHeight(Pose pose){return switch(body()){case BENT->1.48f;case LOW->.49f;case LOOM->3.42f;default->2.44f;};}
@@ -1936,13 +1939,14 @@ public final class Hunter extends Monster {
         doorGentle=false;doorInspectUntil=0;
     }
     public void remove(RemovalReason reason){if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
-    static BlockPos doorBottom(BlockPos pos,BlockState state){
-        return state.getBlock() instanceof DoorBlock&&
-            state.getValue(DoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
-            ?pos.below():pos;
+    static BlockPos doorBottom(BlockPos pos,boolean upperHalf){
+        return upperHalf?pos.below():pos;
     }
     private BlockPos doorBase(ServerLevel level,BlockPos pos){
-        return doorBottom(pos,level.getBlockState(pos));
+        BlockState state=level.getBlockState(pos);
+        boolean upperHalf=state.getBlock() instanceof DoorBlock&&
+            state.getValue(DoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
+        return doorBottom(pos,upperHalf);
     }
     private boolean mobGriefing(ServerLevel level){
         return Vorax.BREAK.get()&&level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)&&
@@ -2043,7 +2047,7 @@ public final class Hunter extends Monster {
             var record=Encounter.of(l).plugs.get(pos);
             doorGentle=state.getBlock() instanceof DoorBlock&&state.is(BlockTags.WOODEN_DOORS)&&
                 !state.getValue(DoorBlock.OPEN)&&curious()&&prey!=null&&
-                socialMemory.familiar(prey.getUUID())&&record!=null&&record.owner().equals(prey.getUUID());
+                socialMemory.familiar(prey.getUUID())&&socialMemory.knowsDoor(prey.getUUID(),pos);
             doorInspectUntil=doorGentle?tickCount+24:0;
             nextHit=doorGentle?doorInspectUntil+DRAW:tickCount+17;
             clearPath();
@@ -2087,6 +2091,7 @@ public final class Hunter extends Monster {
             if(strikes==doorBlows){
                 stopMining();
                 if(l.getBlockState(pos)==state&&l.destroyBlock(pos,true,this)){
+                    if(state.getBlock() instanceof DoorBlock)socialMemory.forgetDoor(pos);
                     Encounter.of(l).plugs.remove(pos);breachUntil=tickCount+26;listen(l);
                     // Replacing the plug or breaking another one supersedes this lip.
                     if(out.getAxis().isHorizontal()){

@@ -84,6 +84,15 @@ public final class Encounter {
             if(state.active.isEmpty())return;
             if(state.active.stream().noneMatch(h->h.distanceToSqr(p)<64*64))return;
             noise(l,p,e.getPos(),24);
+            if(e.getPlacedBlock().getBlock() instanceof DoorBlock&&e.getPlacedBlock().is(BlockTags.WOODEN_DOORS)){
+                boolean upperHalf=e.getPlacedBlock().getValue(DoorBlock.HALF)==
+                    net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
+                BlockPos door=Hunter.doorBottom(e.getPos(),upperHalf);
+                for(Hunter hunter:state.active){
+                    if(hunter.distanceToSqr(p)<64*64)
+                        hunter.rememberPlayerDoor(p.getUUID(),door,l.getGameTime());
+                }
+            }
             var m=state.plugs;
             if(m.size()>=512)m.remove(m.keySet().iterator().next());
             m.put(e.getPos().immutable(),new Plug(e.getPlacedBlock(),l.getGameTime()+1000,p.getUUID()));

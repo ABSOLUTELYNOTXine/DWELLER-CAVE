@@ -20,6 +20,8 @@ A curious individual is not tame and does not obey commands. For a direct in-gam
 
 Familiarity is not an ownership flag or a guaranteed friendship state. It changes the preferred observation distance and can influence later reactions. The current implementation is a foundation for longer-term social behavior, not a complete attachment system.
 
+A curious individual also records wooden doors that a player places while the creature is within 64 blocks. The record is stored in that individual's player memory, bounded to eight doors per player, and survives save / unload. A door receives the slower familiar-shelter reaction only when its owner is also familiar to that individual. Pre-existing houses built before the creature witnessed them are not automatically attributed to a player yet.
+
 Sudden movement directly toward a nearby creature can trigger a startle response. Depending on its state, it may retreat or become defensive. A curious individual avoids the inherited execution-style bite. Its rare grab uses a short inspection pause and a low-force release, after which it tries to leave the encounter. It can still defend itself when provoked.
 
 ## Ordinary profile
@@ -56,7 +58,7 @@ The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stai
 
 These are design requirements, not all completed features:
 
-- Doors: implemented first pass. A running chase can shoulder-breach a closed wooden door while retaining movement momentum. A curious individual near a remembered, player-placed familiar door pauses to listen, then uses a slower hand-strike sequence. Both halves of a door are normalized to the lower-half position so the placement memory and destruction target refer to the same door. Iron doors are excluded from the door-breaking path.
+- Doors: implemented first pass. A running chase can shoulder-breach a closed wooden door while retaining movement momentum. A curious individual near a remembered, player-placed familiar door pauses to listen, then uses a slower hand-strike sequence. Door placement witnessed within 64 blocks is saved in that individual's social memory; the record is bounded and persists through NBT. Both halves of a door are normalized to the lower-half position. Iron doors are excluded.
 - Trapdoors: implemented first pass. Wooden trapdoors are opened instead of destroyed; iron trapdoors are neither opened nor treated as ordinary barricades.
 - Fence gates: implemented first pass. Closed gates are opened rather than destroyed.
 - Cobwebs: the current locomotion slows while the body overlaps a cobweb instead of tearing down unrelated webs.
@@ -75,7 +77,7 @@ The planner checks the collision-shape height and thickness, requires room for t
 ## Verification still required
 
 A successful build is not in-game proof. Test each profile separately in a disposable Forge 1.20.1 world and check:
-- that profiles persist through save, unload and reload;
+- that profiles, familiarity, and remembered door locations persist through save, unload and reload;
 - that the ordinary profile matches the inherited behavior;
 - that a calm curious encounter does not immediately turn into combat;
 - that a sudden approach can produce both retreat and defensive reactions;
