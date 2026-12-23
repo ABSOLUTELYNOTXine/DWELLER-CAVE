@@ -4,7 +4,6 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalDouble;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -76,29 +75,57 @@ final class AnatomyPose {
     static AnatomyPose fromBodyPose(BodyPose pose){
         BodyFrame frame=pose.frame();
         Quaternionf supportRotation=frame.rotation();
+
+        // BodyPose's torso anchor is the pelvis joint, not the centre of the
+        // rendered BODY mesh. Skin.pose places WAIST from hip -> spine and
+        // BODY from spine -> neck, then builds the neck from that pivot to
+        // the corrected skull centre. Keep those same segment endpoints.
+        Vec3 hip=pose.torso().localCenter();
+        Vec3 neckPivot=pose.neckAnchorLocal();
+        Vec3 headPivot=pose.headAnchorLocal();
+        Vec3 spine=hip.lerp(neckPivot,.36);
+
         Quaternionf torsoLocal=pose.torso().localOrientation();
-        Quaternionf neckLocal=new Quaternionf(torsoLocal)
+        Quaternionf neckJointLocal=new Quaternionf(torsoLocal)
             .mul(pose.neck().localOrientation()).normalize();
-        Quaternionf skullLocal=new Quaternionf(neckLocal)
+        Quaternionf skullLocal=new Quaternionf(neckJointLocal)
             .mul(pose.head().localOrientation()).normalize();
+
         EnumMap<AnatomyRegion,PartPose> regions=new EnumMap<>(AnatomyRegion.class);
-        add(regions,frame,supportRotation,AnatomyRegion.TORSO,
-            pose.torso(),pose.torso().localCenter(),torsoLocal);
-        add(regions,frame,supportRotation,AnatomyRegion.NECK,
-            pose.neck(),pose.neckAnchorLocal(),neckLocal);
-        add(regions,frame,supportRotation,AnatomyRegion.SKULL,
-            pose.head(),pose.headAnchorLocal(),skullLocal);
+        addLink(regions,frame,supportRotation,AnatomyRegion.WAIST,hip,hip,spine,torsoLocal);
+        addLink(regions,frame,supportRotation,AnatomyRegion.TORSO,spine,spine,neckPivot,torsoLocal);
+        addLink(regions,frame,supportRotation,AnatomyRegion.NECK,neckPivot,neckPivot,headPivot,neckJointLocal);
+        addPoint(regions,frame,supportRotation,AnatomyRegion.SKULL,
+            pose.head().localCenter(),headPivot,skullLocal);
         return new AnatomyPose(frame,regions);
     }
 
-    private static void add(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
-                            Quaternionf supportRotation,AnatomyRegion region,
-                            BodyPose.Segment segment,Vec3 resolvedLocalCenter,
-                            Quaternionf resolvedLocalOrientation){
-        Quaternionf local=copyNormalized(resolvedLocalOrientation);
+    private static void addLink(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
+                                Quaternionf supportRotation,AnatomyRegion region,
+                                Vec3 anchorLocal,Vec3 startLocal,Vec3 endLocal,
+                                Quaternionf fallbackOrientation){
+        Vec3 delta=endLocal.subtract(startLocal);
+        Quaternionf local=directionOrientation(delta,fallbackOrientation);
+        Vec3 center=startLocal.add(endLocal).scale(.5);
         Quaternionf world=BodyPose.combineOrientation(supportRotation,local);
-        regions.put(region,new PartPose(region,segment.localCenter(),resolvedLocalCenter,
-            frame.toWorld(resolvedLocalCenter),local,world,region.geometry()));
+        regions.put(region,new PartPose(region,anchorLocal,center,
+            frame.toWorld(center),local,world,region.geometry()));
+    }
+
+    private static void addPoint(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
+                                 Quaternionf supportRotation,AnatomyRegion region,
+                                 Vec3 anchorLocal,Vec3 resolvedLocal,Quaternionf localOrientation){
+        Quaternionf local=copyNormalized(localOrientation);
+        Quaternionf world=BodyPose.combineOrientation(supportRotation,local);
+        regions.put(region,new PartPose(region,anchorLocal,resolvedLocal,
+            frame.toWorld(resolvedLocal),local,world,region.geometry()));
+    }
+
+    private static Quaternionf directionOrientation(Vec3 delta,Quaternionf fallback){
+        double length=delta.length();
+        if(!Double.isFinite(length)||length<1.0e-8)return copyNormalized(fallback);
+        return new Quaternionf().rotationTo(0,1,0,
+            (float)(delta.x/length),(float)(delta.y/length),(float)(delta.z/length)).normalize();
     }
 
     private static Quaternionf copyNormalized(Quaternionf value){
