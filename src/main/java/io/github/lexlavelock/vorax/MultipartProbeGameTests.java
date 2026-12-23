@@ -418,6 +418,10 @@ public final class MultipartProbeGameTests {
             Arrow arrow=new Arrow(level,shooter);
             arrow.setPos(arrowStart.x,arrowStart.y,arrowStart.z);
             arrow.setDeltaMovement(muzzleDirection.scale(.8));
+            AABB arrowSweep=arrow.getBoundingBox()
+                .expandTowards(arrow.getDeltaMovement()).inflate(.01);
+            require(level.getEntities(arrow,arrowSweep,candidate->candidate==parts[1]).contains(parts[1]),
+                "The standard swept entity query must discover the muzzle PartEntity along the arrow path.");
             require(parts[1].hurt(level.damageSources().arrow(arrow,shooter),4.0F),
                 "An arrow's swept segment must reach the transformed muzzle mesh.");
             require(hunter.lastHitRegion()==Hunter.HitRegion.MUZZLE&&hunter.hitSequence()==19,
@@ -435,6 +439,11 @@ public final class MultipartProbeGameTests {
             Snowball snowball=new Snowball(level,shooter);
             snowball.setPos(snowballStart.x,snowballStart.y,snowballStart.z);
             snowball.setDeltaMovement(neckDirection.scale(.8));
+            AABB snowballSweep=snowball.getBoundingBox()
+                .expandTowards(snowball.getDeltaMovement()).inflate(.01);
+            require(level.getEntities(snowball,snowballSweep,candidate->candidate==hunter.getParts()[3])
+                    .contains(hunter.getParts()[3]),
+                "The standard swept entity query must discover the neck PartEntity along a thrown projectile path.");
             require(hunter.getParts()[3].hurt(level.damageSources().thrown(snowball,shooter),2.0F),
                 "A non-arrow projectile must use the same transformed-mesh hit selection.");
             require(hunter.lastHitRegion()==Hunter.HitRegion.NECK&&hunter.hitSequence()==20,

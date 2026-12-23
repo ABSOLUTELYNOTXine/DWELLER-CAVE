@@ -517,8 +517,9 @@ public final class Hunter extends Monster {
     }
 
     static float playerCriticalDamageModifier(Player attacker,Entity selectedPart){
-        boolean vanillaCritical=attacker.fallDistance>0.0F&&
-            !attacker.onGround()&&!attacker.onClimbable()&&!attacker.isInWater()&&
+        boolean vanillaCritical=attacker.getAttackStrengthScale(.5F)>.9F&&
+            attacker.fallDistance>0.0F&&!attacker.onGround()&&
+            !attacker.onClimbable()&&!attacker.isInWater()&&
             !attacker.hasEffect(MobEffects.BLINDNESS)&&!attacker.isPassenger()&&
             !attacker.isSprinting();
         var critical=ForgeHooks.getCriticalHit(attacker,selectedPart,

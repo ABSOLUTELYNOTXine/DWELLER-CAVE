@@ -355,7 +355,7 @@ public final class BehaviorCheck {
                 org.joml.Vector3f bridgeBase=new org.joml.Vector3f(
                     (float)bridgeOffset.x,(float)bridgeOffset.y,(float)bridgeOffset.z);
                 org.joml.Vector3f bridgeJointOffset=bridgeJoint.transform(
-                    new org.joml.Vector3f(0,-1/12.0,-3.5/12.0));
+                    new org.joml.Vector3f(0f,-1f/12f,-3.5f/12f));
                 bridgeBase.add(bridgeJointOffset);
                 skull.localOrientation().transform(bridgeBase);
                 net.minecraft.world.phys.Vec3 expectedBridge=body.head().localCenter().add(
