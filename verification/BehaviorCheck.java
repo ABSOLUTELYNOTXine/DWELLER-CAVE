@@ -14,6 +14,7 @@ public final class BehaviorCheck {
         checkStunModifierId();
         checkSurfaceAttachmentStates();
         checkAnatomyGeometry();
+        checkAnatomyRegions();
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
@@ -31,7 +32,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -58,6 +59,65 @@ public final class BehaviorCheck {
             "face cost update");
         require(costs.get(position,net.minecraft.core.Direction.UP)==net.minecraft.core.Direction.UP.ordinal()+1.0,
             "up attachment cost must survive down update");
+    }
+
+    private static void checkAnatomyRegions(){
+        require(AnatomyRegion.all().size()==19,
+            "the anatomy region catalogue must cover all 19 primary body regions");
+        java.util.HashSet<String> keys=new java.util.HashSet<>();
+        for(AnatomyRegion region:AnatomyRegion.all()){
+            require(region.key()!=null&&!region.key().isBlank()&&keys.add(region.key()),
+                "every anatomy region must have a unique stable key");
+            require(AnatomyRegion.fromKey(region.key())==region,
+                "stable anatomy keys must round-trip to their exact logical region");
+            require(region.geometry()!=null,
+                "every logical anatomy region must reference shared mesh geometry");
+
+            java.util.EnumSet<AnatomyRegion> chain=java.util.EnumSet.noneOf(AnatomyRegion.class);
+            AnatomyRegion current=region;
+            while(current!=null){
+                require(chain.add(current),"anatomy parent hierarchy must not contain cycles");
+                current=current.parent();
+            }
+            require(chain.contains(AnatomyRegion.TORSO),
+                "every anatomical region must connect to the stable torso root");
+            require(region.depth()<AnatomyRegion.all().size(),
+                "anatomy hierarchy depth must remain bounded");
+        }
+
+        require(AnatomyRegion.TORSO.parent()==null&&
+                AnatomyRegion.WAIST.parent()==AnatomyRegion.TORSO&&
+                AnatomyRegion.NECK.parent()==AnatomyRegion.TORSO&&
+                AnatomyRegion.SKULL.parent()==AnatomyRegion.NECK,
+            "trunk, waist, neck and skull must follow the intended proximal hierarchy");
+        require(AnatomyRegion.MUZZLE.parent()==AnatomyRegion.SKULL&&
+                AnatomyRegion.BRIDGE.parent()==AnatomyRegion.SKULL&&
+                AnatomyRegion.JAW.parent()==AnatomyRegion.SKULL,
+            "muzzle, bridge and jaw must retain independent child identities under the skull");
+
+        require(AnatomyRegion.LEFT_FOREARM.parent()==AnatomyRegion.LEFT_UPPER_ARM&&
+                AnatomyRegion.LEFT_PALM.parent()==AnatomyRegion.LEFT_FOREARM&&
+                AnatomyRegion.RIGHT_FOREARM.parent()==AnatomyRegion.RIGHT_UPPER_ARM&&
+                AnatomyRegion.RIGHT_PALM.parent()==AnatomyRegion.RIGHT_FOREARM,
+            "left and right arm chains must retain separate parent identities");
+        require(AnatomyRegion.LEFT_SHIN.parent()==AnatomyRegion.LEFT_THIGH&&
+                AnatomyRegion.LEFT_FOOT.parent()==AnatomyRegion.LEFT_SHIN&&
+                AnatomyRegion.RIGHT_SHIN.parent()==AnatomyRegion.RIGHT_THIGH&&
+                AnatomyRegion.RIGHT_FOOT.parent()==AnatomyRegion.RIGHT_SHIN,
+            "left and right leg chains must retain separate parent identities");
+
+        require(AnatomyRegion.LEFT_UPPER_ARM.geometry()==AnatomyRegion.RIGHT_UPPER_ARM.geometry()&&
+                AnatomyRegion.LEFT_FOREARM.geometry()==AnatomyRegion.RIGHT_FOREARM.geometry()&&
+                AnatomyRegion.LEFT_PALM.geometry()==AnatomyRegion.RIGHT_PALM.geometry()&&
+                AnatomyRegion.LEFT_THIGH.geometry()==AnatomyRegion.RIGHT_THIGH.geometry()&&
+                AnatomyRegion.LEFT_SHIN.geometry()==AnatomyRegion.RIGHT_SHIN.geometry()&&
+                AnatomyRegion.LEFT_FOOT.geometry()==AnatomyRegion.RIGHT_FOOT.geometry(),
+            "bilateral regions may share mesh dimensions but must remain distinct pose identities");
+        require(AnatomyRegion.LEFT_PALM!=AnatomyRegion.RIGHT_PALM&&
+                AnatomyRegion.LEFT_FOOT!=AnatomyRegion.RIGHT_FOOT,
+            "left and right appendages must never collapse to one logical region");
+        require(AnatomyRegion.fromKey("unknown")==null&&AnatomyRegion.fromKey(null)==null,
+            "unknown persisted region keys must not resolve to an arbitrary body part");
     }
 
     private static void checkBodyFrames(){

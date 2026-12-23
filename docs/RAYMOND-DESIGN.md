@@ -8,7 +8,7 @@ This document describes the intended behavior. It is not a statement that the cu
 
 ## Anatomy
 
-The model has a head assembly (skull, muzzle, bridge, jaw and mouth), neck, torso/body, waist, two arms (upper arm, forearm and palm), and two legs (thigh, shin and foot). The final hit-selection system must retain the identity and exact transform of every independently rendered anatomical mesh. Decorative planes such as teeth, fringe, tuft and individual claws may be assigned to a parent anatomical hit volume where a separate damage region is not useful. The new simulation must treat the major body regions as connected physical segments rather than unrelated render parts.
+The model has a head assembly (skull, muzzle, bridge, jaw and mouth), neck, torso/body, waist, two arms (upper arm, forearm and palm), and two legs (thigh, shin and foot). `AnatomyGeometry` now stores the 23 authored mesh dimensions independently of the client renderer, and `AnatomyRegion` defines 19 stable logical region keys with explicit parent chains for the trunk, head assembly, and both limb chains. This is the semantic region tree, not a set of active hitboxes. The final hit-selection system must retain the identity and exact transform of every independently rendered anatomical mesh. Decorative planes such as teeth, fringe, tuft and individual claws may be assigned to a parent anatomical hit volume where a separate damage region is not useful. The new simulation must treat the major body regions as connected physical segments rather than unrelated render parts.
 
 ### Head-led inertia
 

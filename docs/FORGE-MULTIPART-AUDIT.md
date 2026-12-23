@@ -63,7 +63,7 @@ This is a reference pattern, not proof that Raymond's exact pose and multiplayer
 
 The runtime still has one posture-sized root `Hunter` AABB for ordinary entity/world collision. The production entity now exposes three cached child parts: HEAD, NECK, and TORSO. Their server-authored centers come from `BodyPose`; neck and head centers apply the shared parent-to-child rotations used by the procedural renderer. CI #130 verifies their registration, ID resolution, AABB query participation, packet target lookup, exactly-once parent damage routing, and parent-removal cleanup.
 
-This is not the final anatomy system. The three child AABBs are coarse axis-aligned proxies, not fitted hit volumes for the visible meshes. Limb transforms, client clearance corrections, gaze/jaw secondary motion, and the authoritative selection geometry are not yet represented by one shared server/client anatomy state. The root AABB is also still separate from any future head-only world collider.
+This is not the final anatomy system. The three child AABBs are coarse axis-aligned proxies, not fitted hit volumes for the visible meshes. The shared 23-mesh geometry catalog and 19-region parent hierarchy are now defined, but they do not supply per-tick transforms. Limb transforms, client clearance corrections, gaze/jaw secondary motion, and the authoritative selection geometry are not yet represented by one shared server/client anatomy state. The root AABB is also still separate from any future head-only world collider.
 
 The remaining order is:
 
