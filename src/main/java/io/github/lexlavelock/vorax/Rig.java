@@ -3,7 +3,7 @@ package io.github.lexlavelock.vorax;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import static io.github.lexlavelock.vorax.Skin.*;
+import static io.github.lexlavelock.vorax.AnatomyGeometry.*;
 
 /**
  * Contact constraints for the actual rotated mesh, after voxel clearance.
@@ -18,13 +18,13 @@ final class Rig {
     boolean extended,braceNeck;
     static double maxGap;
     static final class Box {
-        final Part part;
+        final Shape part;
         final Matrix4f pose;
         final Vector3f[] axis={new Vector3f(),new Vector3f(),new Vector3f()};
         final float x,y,z;
-        Box(Part p){this(p,new Matrix4f());}
-        Box(Part p,Matrix4f m){this(p,m,p.w(),p.h(),p.d());}
-        Box(Part p,Matrix4f m,double w,double h,double d){
+        Box(Shape p){this(p,new Matrix4f());}
+        Box(Shape p,Matrix4f m){this(p,m,p.width(),p.height(),p.depth());}
+        Box(Shape p,Matrix4f m,double w,double h,double d){
             part=p;pose=m;x=(float)(w*.5);y=(float)(h*.5);z=(float)(d*.5);
         }
         void axes(){
@@ -40,7 +40,7 @@ final class Rig {
             return x*Math.abs(axis[0].dot(n))+y*Math.abs(axis[1].dot(n))+z*Math.abs(axis[2].dot(n));
         }
         void fit(Clearance c){
-            c.bone(pose,part.w(),part.h(),part.d());
+            c.bone(pose,part.width(),part.height(),part.depth());
             axes();
         }
     }
@@ -57,8 +57,8 @@ final class Rig {
     Rig(Matrix4f[] arms,Matrix4f[] hands){
         fore=new Box[]{new Box(FOREARM,arms[0]),new Box(FOREARM,arms[1])};
         // Same wrist frame as Skin.digits after the hand's quarter turn.
-        palm=new Box[]{new Box(PALM,hands[0],PALM.w(),PALM.d(),PALM.h()),
-                       new Box(PALM,hands[1],PALM.w(),PALM.d(),PALM.h())};
+        palm=new Box[]{new Box(PALM,hands[0],PALM.width(),PALM.depth(),PALM.height()),
+                       new Box(PALM,hands[1],PALM.width(),PALM.depth(),PALM.height())};
     }
 
     private void axis(Box a,Box b,Vector3f n){

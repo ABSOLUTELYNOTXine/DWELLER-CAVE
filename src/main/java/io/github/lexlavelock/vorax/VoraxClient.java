@@ -113,32 +113,38 @@ final class Skin extends EntityRenderer<Hunter> {
     static float cos(double x){return (float)Math.cos(x);}
     static Vec3 v(double x,double y,double z){return new Vec3(x,y,z);}
     record Part(ModelPart.Cube mesh,double w,double h,double d){
-        Part(int u,int v,int w,int h,int d){
-            this(new ModelPart.Cube(u,v,-w/2f,-h/2f,-d/2f,w,h,d,0,0,0,false,128,64,
-                d==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class)),w/12.,h/12.,d/12.);
+        Part(int u,int v,AnatomyGeometry.Shape shape){
+            this(new ModelPart.Cube(u,v,
+                -shape.widthTexels()/2f,-shape.heightTexels()/2f,-shape.depthTexels()/2f,
+                shape.widthTexels(),shape.heightTexels(),shape.depthTexels(),0,0,0,false,128,64,
+                shape.depthTexels()==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class)),
+                shape.width(),shape.height(),shape.depth());
         }
     }
     // The face has two 2x1 texel sockets centred two texels off the
     // midline. Leave 1/4 texel at the sides and 1/8 above and below
     // the gaze even at maximum deflection. The quad has no side faces.
-    static final float TEXEL=1f/12f, PLANT=Hunter.PAD_LIFT;
+    static final float TEXEL=AnatomyGeometry.TEXEL, PLANT=Hunter.PAD_LIFT;
     static final float EYE_RADIUS=TEXEL*.25f,SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
     static final float PAN=.5f*TEXEL,TILT=.125f*TEXEL;
-    static final Part HEAD=new Part(0,0,8,6,8), MUZZLE=new Part(0,56,5,2,6),
-        BRIDGE=new Part(22,55,3,2,7),
-        JAW=new Part(0,17,5,2,11), MOUTH=new Part(22,48,4,4,2),
-        FRINGE=new Part(44,59,5,4,0), TUFT=new Part(55,59,3,4,0),
-        WAIST=new Part(44,17,6,6,4),
-        BODY=new Part(64,0,10,9,5), NECK=new Part(96,0,4,5,4),
-        THIGH=new Part(64,16,4,13,4), SHIN=new Part(80,16,3,14,3),
-        ARM=new Part(92,16,4,14,4), FOREARM=new Part(108,16,3,16,3),
-        PALM=new Part(0,48,4,4,3), FOOT=new Part(44,48,3,3,5), CLAW=new Part(55,40,1,3,0),
-        SHORT_CLAW=new Part(56,40,1,2,0),
-        INNER_TOOTH=new Part(97,40,1,1,0);
+    static final Part HEAD=new Part(0,0,AnatomyGeometry.HEAD),
+        MUZZLE=new Part(0,56,AnatomyGeometry.MUZZLE),
+        BRIDGE=new Part(22,55,AnatomyGeometry.BRIDGE),
+        JAW=new Part(0,17,AnatomyGeometry.JAW), MOUTH=new Part(22,48,AnatomyGeometry.MOUTH),
+        FRINGE=new Part(44,59,AnatomyGeometry.FRINGE), TUFT=new Part(55,59,AnatomyGeometry.TUFT),
+        WAIST=new Part(44,17,AnatomyGeometry.WAIST),
+        BODY=new Part(64,0,AnatomyGeometry.BODY), NECK=new Part(96,0,AnatomyGeometry.NECK),
+        THIGH=new Part(64,16,AnatomyGeometry.THIGH), SHIN=new Part(80,16,AnatomyGeometry.SHIN),
+        ARM=new Part(92,16,AnatomyGeometry.ARM), FOREARM=new Part(108,16,AnatomyGeometry.FOREARM),
+        PALM=new Part(0,48,AnatomyGeometry.PALM), FOOT=new Part(44,48,AnatomyGeometry.FOOT),
+        CLAW=new Part(55,40,AnatomyGeometry.CLAW), SHORT_CLAW=new Part(56,40,AnatomyGeometry.SHORT_CLAW),
+        INNER_TOOTH=new Part(97,40,AnatomyGeometry.INNER_TOOTH);
     // SOUTH alone provides a two-sided cutout. Each strip covers the
     // exact columns of its gum. The lower strips travel with the jaw hinge.
-    static final Part UPPER_FRONT=new Part(59,41,5,1,0), UPPER_SIDE=new Part(64,41,6,1,0),
-        LOWER_FRONT=new Part(72,40,5,1,0), LOWER_SIDE=new Part(72,40,11,2,0);
+    static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
+        UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
+        LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
+        LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
     // The nail planes share the wrist or ankle frame and the pad's texel grid.
     final float[] pitches=new float[4];
     private void paw(Vec3 pos,int i,Rig.Box foot){

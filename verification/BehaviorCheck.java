@@ -13,6 +13,7 @@ public final class BehaviorCheck {
     public static void main(String[] args){
         checkStunModifierId();
         checkSurfaceAttachmentStates();
+        checkAnatomyGeometry();
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
@@ -30,7 +31,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -145,6 +146,28 @@ public final class BehaviorCheck {
             Double.isFinite(wallPose.head().localCenter().y)&&
             Double.isFinite(wallPose.head().localCenter().z),
             "support-frame transition must keep articulated pose finite");
+    }
+
+    private static void checkAnatomyGeometry(){
+        require(AnatomyGeometry.all().size()==23,
+            "the common anatomy catalog must retain every major mesh and decorative plane");
+        for(AnatomyGeometry.Shape shape:AnatomyGeometry.all()){
+            require(shape.widthTexels()>0&&shape.heightTexels()>0&&shape.depthTexels()>=0,
+                "anatomy mesh dimensions must remain non-negative on the 12-pixel grid");
+            require(Math.abs(shape.width()-shape.widthTexels()/12.0)<1.0e-8&&
+                    Math.abs(shape.height()-shape.heightTexels()/12.0)<1.0e-8&&
+                    Math.abs(shape.depth()-shape.depthTexels()/12.0)<1.0e-8,
+                "shared anatomy dimensions must preserve exact texel-to-block conversion");
+        }
+        require(AnatomyGeometry.HEAD.widthTexels()==8&&AnatomyGeometry.HEAD.heightTexels()==6&&
+                AnatomyGeometry.HEAD.depthTexels()==8,
+            "head geometry must retain its authored 8x6x8 texel dimensions");
+        require(AnatomyGeometry.THIGH.heightTexels()==13&&AnatomyGeometry.SHIN.heightTexels()==14,
+            "thigh and shin mesh lengths must remain distinct");
+        require(AnatomyGeometry.PALM.widthTexels()==4&&AnatomyGeometry.FOOT.depthTexels()==5,
+            "hand and foot geometry must retain their own mesh footprints");
+        require(AnatomyGeometry.FRINGE.depthTexels()==0&&AnatomyGeometry.CLAW.depthTexels()==0,
+            "decorative planes must remain zero-depth instead of gaining fake volume");
     }
 
     private static void checkBodyPoseRestAnchors(){
