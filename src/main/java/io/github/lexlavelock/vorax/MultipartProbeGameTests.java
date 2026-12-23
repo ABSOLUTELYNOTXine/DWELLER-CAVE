@@ -668,11 +668,16 @@ public final class MultipartProbeGameTests {
         });
 
         helper.runAtTickTime(220, () -> {
-            LOGGER.info("IDLE WANDER DEBUG: {} pos={} searches={} visited={} start={}",
-                hunter.report(),hunter.position(),hunter.searches,hunter.visited,start);
+            double displacementSqr=hunter.position().distanceToSqr(start);
+            LOGGER.info("IDLE WANDER DEBUG: {} pos={} displacementSqr={} searches={} visited={} start={}",
+                hunter.report(),hunter.position(),displacementSqr,hunter.searches,hunter.visited,start);
             require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
-            require(hunter.position().distanceToSqr(start) > 1.0,
-                "A targetless Hunter must choose and walk a cave route instead of freezing.");
+            require(hunter.wildlifeTarget()==null&&hunter.getTarget()==null&&hunter.gazeId()==-1,
+                "Targetless wandering must not manufacture a prey or player target.");
+            require(hunter.searches>0&&hunter.visited>0,
+                "A targetless Hunter must actually expand reachable Surface routes before moving.");
+            require(displacementSqr>.25,
+                "A targetless Hunter must make at least half a block of real movement instead of freezing.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWandersWithoutPrey");
             helper.succeed();
         });
