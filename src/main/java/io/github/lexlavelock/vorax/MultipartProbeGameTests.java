@@ -390,6 +390,10 @@ public final class MultipartProbeGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
     public static void hunterTracksAndBitesCaveWildlife(GameTestHelper helper) {
+        // The empty template is embedded in natural terrain. Carve the cave volume
+        // first; otherwise both sight rays and the support-surface planner see stone.
+        for(int x=33;x<44;x++)for(int y=2;y<7;y++)for(int z=1;z<12;z++)
+            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
             helper.setBlock(new BlockPos(x+32,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x+32,7,z),Blocks.STONE.defaultBlockState());
