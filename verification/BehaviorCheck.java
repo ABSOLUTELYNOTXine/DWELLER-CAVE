@@ -229,7 +229,7 @@ public final class BehaviorCheck {
                     rayEnd.subtract(rayStart).scale(rayHit.fraction()));
                 require(rayHit.point().distanceTo(expectedPoint)<1.0e-8,
                     "ray hit point must match the earliest normalized segment parameter");
-                double outside=skull.geometry().width()*.5+.08;
+                double outside=AnatomyGeometry.BODY.width()*.5+.12;
                 net.minecraft.world.phys.Vec3 missCenter=skull.worldCenter().add(
                     skullRight.x*outside,skullRight.y*outside,skullRight.z*outside);
                 net.minecraft.world.phys.Vec3 missStart=missCenter.subtract(
