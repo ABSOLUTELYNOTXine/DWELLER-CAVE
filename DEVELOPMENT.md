@@ -69,7 +69,7 @@ The Gradle `check` task runs as part of `build`. GitHub Actions runs the build o
 
 Successful GitHub Actions runs upload the built JAR as `dweller-cave-forge-1.20.1` for 14 days. The run summary includes its SHA-256 checksum.
 
-CI runs #23, #24, #26, #27 and #28 passed on the Forge 1.20.1 port baseline. Run #28 includes `checkBehavior`, covering the profile weighting, legacy fallback and social-memory checks. The next run adds `checkModMetadata` and JAR artifact upload. These checks validate compilation, packaging, tunnel-pull geometry, audio resources and deterministic profile/memory logic; they do not replace live-game testing of profiles, blocks, jumps or movement.
+CI runs #23, #24, #26, #27, #28 and #29 passed on the Forge 1.20.1 port baseline. Run #28 includes `checkBehavior`; run #29 also passed `checkModMetadata` and uploaded the JAR artifact `dweller-cave-forge-1.20.1` (1,465,618 bytes, 14-day retention). Run #29's checksum step completed, but its summary interpolation was corrected in the next workflow revision. These automated checks validate compilation, packaging, tunnel-pull geometry, audio resources, metadata and deterministic profile/memory logic; they do not replace live-game testing of profiles, blocks, jumps or movement.
 
 The separate `verification/client/Check.java` harness is still tied to the older NeoForge source and is not part of the Forge 1.20.1 build. Port those tests before using them; do not compile the old harness against the Forge development classpath.
 

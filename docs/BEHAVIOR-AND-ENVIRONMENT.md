@@ -16,7 +16,7 @@ All profiles continue to share the same perception, route graph, locomotion, pro
 
 ## Curious profile
 
-A curious individual is not tame and does not obey commands. It may observe a player, choose a nearby route point, approach to investigate, and watch from a short distance. Calm encounters gradually build a small, individual familiarity record keyed to the player's UUID. Threatening the creature reduces that familiarity.
+A curious individual is not tame and does not obey commands. For a direct in-game comparison, summon profile IDs 0 (curious), 1 (ordinary), and 2 (aggressive) using the commands in `DEVELOPMENT.md`. It may observe a player, choose a nearby route point, approach to investigate, and watch from a short distance. Calm encounters gradually build a small, individual familiarity record keyed to the player's UUID. Threatening the creature reduces that familiarity.
 
 Familiarity is not an ownership flag or a guaranteed friendship state. It changes the preferred observation distance and can influence later reactions. The current implementation is a foundation for longer-term social behavior, not a complete attachment system.
 
@@ -68,7 +68,7 @@ All destructive behavior must respect `mobGriefing`, Forge destruction hooks, bl
 
 ## Obstacle jump implementation
 
-`ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor, upright, idle, and after repeated incomplete route searches. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
+`ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor in a locomotion phase (stalking, hunting, retreating, or banking), upright, idle, and after repeated incomplete route searches. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
 
 The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. Diagonal route obstructions use the hit face's dominant axis for cross-section measurements. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
 

@@ -1583,7 +1583,7 @@ public final class Hunter extends Monster {
         }
         goal=best;cling=false;nextChoice=tickCount+21+random.nextInt(10);nextPlan=0;
     }
-    private void clearPath(){path.clear();edge=null;planned=null;nextPlan=0;}
+    private void clearPath(){path.clear();edge=null;planned=null;nextPlan=0;blockedRouteTicks=0;}
     private void walk(double speed){
         if(goal==null)return;
         if(edge!=null&&atNode(edge,Vec3.atBottomCenterOf(edge.pos()).subtract(position())))edge=null;
@@ -1622,8 +1622,7 @@ public final class Hunter extends Monster {
             }
         }
         if(edge==null){
-            if(phase()==Phase.HUNT&&!connected&&blockedRouteTicks>=2&&
-                tickCount>=nextObstacleJump&&startObstacleJump())return;
+            if(!connected&&blockedRouteTicks>=2&&tickCount>=nextObstacleJump&&startObstacleJump())return;
             if(phase()==Phase.HUNT&&connected&&planned!=null&&!planned.equals(goal))nextPlan=0;
             if(phase()==Phase.HUNT){
                 face(lastKnown);
@@ -1760,8 +1759,11 @@ public final class Hunter extends Monster {
         return delta.lengthSqr()<.000025&&(step.grade()==0||Math.abs(delta.y)<1e-7);
     }
     AABB obstacleBounds(Vec3 feet){return SIZE[LOW].makeBoundingBox(feet);}
+    private boolean locomotionJumpPhase(){
+        return phase()==Phase.HUNT||phase()==Phase.STALK||phase()==Phase.FLEE||phase()==Phase.BANK;
+    }
     private boolean startObstacleJump(){
-        if(obstacleJump!=null||jump!=null||phase()!=Phase.HUNT||side()!=Direction.DOWN||
+        if(obstacleJump!=null||jump!=null||!locomotionJumpPhase()||side()!=Direction.DOWN||
             !onGround()||action()!=IDLE||!stable()||!upright()||block!=null||
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
             tickCount<landAt||tickCount<nextObstacleJump)return false;

@@ -28,6 +28,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add bounded per-player familiarity memory for curious individuals.
 - [x] Add a body-posture-sized glass opening planner and the default vanilla glass tag.
 - [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures, including diagonal approaches.
+- [ ] In-game verify obstacle jumps from stalking, hunting and retreat states without combat damage.
 - [x] Add cautious familiar-shelter door breaking for curious individuals.
 - [x] Add chase-speed shoulder breaching for wooden doors.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
