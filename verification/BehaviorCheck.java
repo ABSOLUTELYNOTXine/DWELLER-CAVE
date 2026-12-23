@@ -115,7 +115,7 @@ public final class BehaviorCheck {
 
         BodyPose recovered=moving;
         for(int tick=0;tick<100;tick++){
-            recovered=simulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,Hunter.IDLE);
+            recovered=simulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
             require(Double.isFinite(recovered.head().localCenter().x)&&
                 Double.isFinite(recovered.head().localCenter().y)&&
                 Double.isFinite(recovered.head().localCenter().z),
