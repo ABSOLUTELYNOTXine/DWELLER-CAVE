@@ -9,6 +9,10 @@ import net.minecraft.world.entity.AgeableMob;
 final class WildlifePrey {
     private WildlifePrey(){}
 
+    static boolean supportsId(String id){
+        return "minecraft:villager".equals(id)||"minecraft:cow".equals(id)||"minecraft:sheep".equals(id);
+    }
+
     static boolean supports(EntityType<?> type){
         return type==EntityType.VILLAGER||type==EntityType.COW||type==EntityType.SHEEP;
     }

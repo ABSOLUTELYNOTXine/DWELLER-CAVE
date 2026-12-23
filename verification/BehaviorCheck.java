@@ -422,20 +422,24 @@ public final class BehaviorCheck {
     }
 
     private static void checkWildlifePreyKinds(){
-        require(WildlifePrey.supports(net.minecraft.world.entity.EntityType.VILLAGER),
+        require(WildlifePrey.supportsId("minecraft:villager"),
             "villagers must be valid wildlife candidates");
-        require(WildlifePrey.supports(net.minecraft.world.entity.EntityType.COW),
+        require(WildlifePrey.supportsId("minecraft:cow"),
             "cows must be valid wildlife candidates");
-        require(WildlifePrey.supports(net.minecraft.world.entity.EntityType.SHEEP),
+        require(WildlifePrey.supportsId("minecraft:sheep"),
             "sheep must be valid wildlife candidates");
-        require(!WildlifePrey.supports(net.minecraft.world.entity.EntityType.PIG),
+        require(!WildlifePrey.supportsId("minecraft:pig"),
             "unapproved livestock must not be silently added as prey");
-        require(!WildlifePrey.supports(net.minecraft.world.entity.EntityType.ZOMBIE),
+        require(!WildlifePrey.supportsId("minecraft:zombie"),
             "the dedicated zombie feeding detour must remain separate");
         require(BehaviorRules.mayAcquireWildlife(false),
             "wildlife can be acquired when no player target exists");
         require(!BehaviorRules.mayAcquireWildlife(true),
             "a player target must always take priority over wildlife");
+        require(WildlifePrey.biteDamage(18.0f)==8.1f,
+            "wildlife bites must use the dedicated non-lethal-to-large-prey damage scale");
+        require(WildlifePrey.biteDamage(0.0f)==3.0f,
+            "wildlife damage must retain a safe minimum");
     }
 
     private static void checkAmbientEvidence(){
