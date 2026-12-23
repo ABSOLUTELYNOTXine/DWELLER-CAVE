@@ -25,6 +25,7 @@ public final class BehaviorCheck {
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
+        checkAggressiveFlankPolicy();
         checkNoiseProfile();
         checkWildlifePreyKinds();
         checkAmbientEvidence();
@@ -820,6 +821,43 @@ public final class BehaviorCheck {
         search.remember(-.8f,-.2f);
         require(search.yaw(0)<-.70&&search.pitch(0)<-.16,
             "a newly perceived target must replace the previous remembered bearing");
+    }
+
+    private static void checkAggressiveFlankPolicy(){
+        net.minecraft.world.phys.Vec3 look=new net.minecraft.world.phys.Vec3(0,0,1);
+        net.minecraft.world.phys.Vec3 movement=new net.minecraft.world.phys.Vec3(.2,0,1);
+        net.minecraft.world.phys.Vec3 fallback=new net.minecraft.world.phys.Vec3(1,0,0);
+        net.minecraft.world.phys.Vec3 heading=AggressiveFlank.heading(look,movement,fallback);
+        require(heading.z>.95&&heading.x>0&&Math.abs(heading.length()-1)<1.0e-6,
+            "flank heading must blend forward movement without losing the player's facing direction");
+
+        net.minecraft.world.phys.Vec3 player=net.minecraft.world.phys.Vec3.ZERO;
+        net.minecraft.world.phys.Vec3 behind=new net.minecraft.world.phys.Vec3(0,0,-9);
+        net.minecraft.world.phys.Vec3 front=new net.minecraft.world.phys.Vec3(0,0,9);
+        net.minecraft.world.phys.Vec3 side=new net.minecraft.world.phys.Vec3(9,0,0);
+        require(AggressiveFlank.viable(player,look,behind,12),
+            "a reachable point in the player's rear hemisphere must be a valid flank candidate");
+        require(!AggressiveFlank.viable(player,look,front,12)&&
+                !AggressiveFlank.viable(player,look,side,12),
+            "front-facing and purely lateral destinations must not be accepted as rear cut-offs");
+        require(!AggressiveFlank.viable(player,look,new net.minecraft.world.phys.Vec3(0,0,-4),12)&&
+                !AggressiveFlank.viable(player,look,new net.minecraft.world.phys.Vec3(0,0,-16),12),
+            "flank destinations must stay inside the bounded cut-off distance band");
+        require(!AggressiveFlank.viable(player,look,behind,Double.POSITIVE_INFINITY),
+            "unbounded route costs must be rejected rather than selected");
+
+        double shortHidden=AggressiveFlank.score(player,look,behind,10,2,true);
+        double longOpen=AggressiveFlank.score(player,look,behind,18,12,false);
+        require(Double.isFinite(shortHidden)&&shortHidden>longOpen,
+            "the planner must prefer a shorter, darker, occluded connected route");
+        require(AggressiveFlank.score(player,look,front,10,0,false)==Double.NEGATIVE_INFINITY,
+            "the score must reject a destination in front of the player's view");
+        net.minecraft.world.phys.Vec3 verticalView=AggressiveFlank.heading(
+            new net.minecraft.world.phys.Vec3(0,1,0),
+            new net.minecraft.world.phys.Vec3(0,0,.5),
+            new net.minecraft.world.phys.Vec3(0,0,1));
+        require(verticalView.z>.99&&Math.abs(verticalView.length()-1)<1.0e-6,
+            "a vertical camera pitch must fall back to horizontal travel direction for ground cut-offs");
     }
 
     private static void checkVisionModel(){

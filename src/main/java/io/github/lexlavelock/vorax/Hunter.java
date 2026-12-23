@@ -342,6 +342,8 @@ public final class Hunter extends Monster {
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
     private final SocialMemory socialMemory=new SocialMemory();
     private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
+    private boolean aggressiveFlanking;
+    private int aggressiveFlankDeadline,aggressiveFlankCooldown,aggressiveFreezeUntil;
     private boolean gentleRelease,gentleEscape,doorGentle;
     private int doorInspectUntil;
     private GlassBreaching.Plan glassPlan;
@@ -796,6 +798,8 @@ public final class Hunter extends Monster {
         tuckAway();lastCorner=null;nextCover=0;
         openingTicks=observing=attackerUntil=0;
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
+        aggressiveFlanking=false;aggressiveFlankDeadline=aggressiveFreezeUntil=0;
+        aggressiveFlankCooldown=tickCount+24;
         closeTicks=stationary=lastStrike=0;anchor=null;prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
         visible=see(p);lookAtPrey(visible);
@@ -810,6 +814,11 @@ public final class Hunter extends Monster {
     }
     private void stage(Phase phase){
         if(phase()==phase)return;
+        if(phase!=Phase.STALK){
+            aggressiveFlanking=false;
+            aggressiveFlankDeadline=0;
+            aggressiveFreezeUntil=0;
+        }
         if(phase!=Phase.FLEE)gentleEscape=false;
         if(phase!=Phase.HUNT)openedUntil=0;
         closing=false;
@@ -1189,6 +1198,7 @@ public final class Hunter extends Monster {
         clearWildlifeTarget();
         stage(Phase.STALK);clearPath();stopMining();cancelEntry();setTarget(null);
         prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
+        aggressiveFlanking=false;aggressiveFlankDeadline=aggressiveFlankCooldown=aggressiveFreezeUntil=0;
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
         nextIdleWander=tickCount+20;
         nextIdleSense=tickCount+25+random.nextInt(35);
@@ -2114,7 +2124,35 @@ public final class Hunter extends Monster {
             }
             if(visible&&investigatePlayer(level,gap))return;
         }
-        if(aggressive()&&visible&&gap<25&&phaseAge>=10){challenge();return;}
+        if(aggressive()){
+            if(aggressiveFlanking){
+                if(prey==null||!valid(prey)||phase()!=Phase.STALK||
+                    tickCount>aggressiveFlankDeadline||unreachable>1||goal==null){
+                    aggressiveFlanking=false;
+                    aggressiveFlankDeadline=0;
+                    aggressiveFlankCooldown=Math.max(aggressiveFlankCooldown,tickCount+24);
+                    goal=null;clearPath();
+                }else if(position().distanceToSqr(Vec3.atBottomCenterOf(goal))>.20*.20){
+                    face(Vec3.atBottomCenterOf(goal));
+                    walk(.235);
+                    return;
+                }else{
+                    clearPath();goal=null;aggressiveFlanking=false;aggressiveFlankDeadline=0;
+                    aggressiveFreezeUntil=tickCount+12;
+                    act(LISTEN,12);
+                    face(prey.getEyePosition());
+                    return;
+                }
+            }
+            if(aggressiveFreezeUntil>tickCount){
+                if(valid(prey))face(prey.getEyePosition());
+                return;
+            }
+            if(visible&&gap<25&&phaseAge>=10){
+                if(tickCount>=aggressiveFlankCooldown&&beginAggressiveFlank(level))return;
+                challenge();return;
+            }
+        }
         if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
             if(!springAtPrey())challenge();
             return;
@@ -2200,6 +2238,71 @@ public final class Hunter extends Monster {
         if(tickCount>=hesitate||gap>22||creeping)walk(creeping?.157:gap>22?.188:caught?.078:.107);
         if(intent.lengthSqr()<.0001)face(lastKnown);
     }
+    /**
+     * Select a connected support-surface destination behind the player's
+     * current facing. Every accepted destination already has a complete
+     * Surface route; there is no straight-line teleport or wall bypass.
+     */
+    private boolean beginAggressiveFlank(ServerLevel level){
+        if(prey==null||!valid(prey)||!visible||prey.isInWater()||
+            side()!=Direction.DOWN||!stable()||block!=null||opening()||
+            distanceToSqr(prey)<6*6||distanceToSqr(prey)>25*25)return false;
+
+        Vec3 playerPosition=prey.position();
+        Vec3 heading=AggressiveFlank.heading(
+            prey.getLookAngle(),prey.getDeltaMovement(),position().subtract(playerPosition));
+        Vec3 right=new Vec3(-heading.z,0,heading.x);
+        Surface graph=new Surface(level);
+        double best=Double.NEGATIVE_INFINITY;
+        BlockPos pick=null;
+        Surface.Route pickedRoute=null;
+        int budget=Math.min(160,Vorax.BUDGET.get());
+
+        // A small fan behind the player's current facing. Each landing is
+        // scored only after the support graph proves it is reachable.
+        double[] radii={8.0,10.5};
+        double[] sides={-3.0,0.0,3.0};
+        for(double radius:radii)for(double sideOffset:sides){
+            Vec3 sample=playerPosition.subtract(heading.scale(radius))
+                .add(right.scale(sideOffset));
+            BlockPos candidate=graph.nearFloor(BlockPos.containing(sample),3);
+            if(candidate==null||level.canSeeSky(candidate)||
+                !graph.open(candidate)||!graph.open(candidate.above())||
+                !graph.open(candidate.above(2)))continue;
+
+            Vec3 feet=Vec3.atBottomCenterOf(candidate);
+            Surface.Route route=graph.find(blockPosition(),candidate,false,budget);
+            searches++;visited+=route.expanded();
+            if(!route.reached()||route.steps().isEmpty()||route.steps().size()>26)continue;
+            if(!AggressiveFlank.viable(playerPosition,heading,feet,route.cost()))continue;
+
+            Vec3 eye=feet.add(0,1.42,0);
+            boolean occluded=!Encounter.clear(level,eye,prey.getEyePosition(),this);
+            int light=level.getBrightness(LightLayer.BLOCK,candidate);
+            double score=AggressiveFlank.score(
+                playerPosition,heading,feet,route.cost(),light,occluded);
+            score+=random.nextDouble()*.12;
+            if(score>best){
+                best=score;
+                pick=candidate;
+                pickedRoute=route;
+            }
+        }
+
+        if(pick==null||pickedRoute==null)return false;
+        clearPath();
+        goal=planned=pick;
+        path=pickedRoute.steps();
+        connected=true;
+        cling=false;
+        aggressiveFlanking=true;
+        aggressiveFlankDeadline=tickCount+180;
+        aggressiveFlankCooldown=tickCount+108+random.nextInt(55);
+        nextPlan=tickCount+16;
+        nextChoice=aggressiveFlankCooldown;
+        return true;
+    }
+
     private void standoff(double gap){
         if(curious()&&!provoked){stage(Phase.STALK);nextStare=tickCount+85;nextChoice=tickCount+10;return;}
         if(corner!=null&&tickCount%5==0&&!corner.intact(new Surface(level()))){
