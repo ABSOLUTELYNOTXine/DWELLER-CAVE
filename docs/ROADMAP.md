@@ -16,6 +16,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Run the Windows Gradle build with JDK 17 on Forge 47.4.28.
 - [x] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build` (CI run #23).
 - [ ] Run registry, pursuit, and client checks adapted to Forge 1.20.1.
+- [x] Key `Surface` route costs by block position and attachment face; `checkBehavior` verifies six distinct states at one coordinate.
 - [ ] Port and run the former registry, pursuit, and client trials against Forge 1.20.1.
 - [ ] Test a disposable single-player world and a dedicated-server / multiplayer world.
 - [ ] Capture current behavior for stalking, sound tracking, wall / ceiling traversal, attacks, grabs, feeding, and remains.

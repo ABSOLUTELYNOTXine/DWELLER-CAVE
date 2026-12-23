@@ -77,12 +77,13 @@ public final class Surface {
         return Math.max(x,z)+.414*Math.min(x,z)+Math.abs(a.getY()-b.getY());
     }
     private final PriorityQueue<Node> queue=new PriorityQueue<>();
-    private final Long2DoubleOpenHashMap costs=new Long2DoubleOpenHashMap();
+    static record StateKey(long position,Direction face){}
+    private final Map<StateKey,Double> costs=new HashMap<>();
+    private static StateKey key(BlockPos pos,Direction face){return new StateKey(pos.asLong(),face);}
     private BlockPos goal;
     private boolean spider;
     private void offer(Node from,BlockPos dest,BlockPos via,double dist){
         double g=from.cost+dist;
-        if(costs.get(dest.asLong())<=g)return;
         int mask=support(dest);
         if(mask==0)return;
         Direction side=face(mask,from.face,spider);
@@ -109,20 +110,21 @@ public final class Surface {
             if(from.from!=null&&from.face==side&&from.pos.getY()==dest.getY()&&
                 !from.pos.subtract(from.from.pos).equals(dest.subtract(from.pos)))g+=.09;
         }
-        if(g>=costs.get(dest.asLong()))return;
-        costs.put(dest.asLong(),g);
+        StateKey state=key(dest,side);
+        if(g>=costs.getOrDefault(state,Double.POSITIVE_INFINITY))return;
+        costs.put(state,g);
         queue.add(new Node(dest,side,from,via,g,g+distance(dest,goal)*1.22));
     }
     public Route find(BlockPos start,BlockPos end,boolean preferCling,int budget){
         goal=end; spider=preferCling; expanded=0;
-        costs.clear(); costs.defaultReturnValue(Double.POSITIVE_INFINITY);queue.clear();
+        costs.clear();queue.clear();
         int mask=support(start);
         var best=new Node(start,mask==0?Direction.DOWN:face(mask,Direction.DOWN,spider),null,null,0,0);
-        queue.add(best); costs.put(start.asLong(),0);
+        queue.add(best); costs.put(key(start,best.face),0.0);
         double nearest=distance(start,goal);
         while(!queue.isEmpty()&&expanded<budget){
             Node a=queue.poll();BlockPos p=a.pos;
-            if(costs.get(p.asLong())<a.cost)continue;
+            if(costs.getOrDefault(key(p,a.face),Double.POSITIVE_INFINITY)<a.cost)continue;
             expanded++;
             double d=distance(p,goal);
             if(d<nearest||d==nearest&&a.cost<best.cost){nearest=d;best=a;}

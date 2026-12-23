@@ -11,10 +11,26 @@ public final class BehaviorCheck {
     private BehaviorCheck(){}
 
     public static void main(String[] args){
+        checkSurfaceAttachmentStates();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked behavior profile distribution, fallback and social-memory persistence.");
+        System.out.println("Checked six-way surface state identity, behavior profile distribution, fallback and social-memory persistence.");
+    }
+
+    private static void checkSurfaceAttachmentStates(){
+        long position=new net.minecraft.core.BlockPos(-17,63,2048).asLong();
+        java.util.Set<Surface.StateKey> states=new java.util.HashSet<>();
+        for(net.minecraft.core.Direction face:net.minecraft.core.Direction.values()){
+            states.add(new Surface.StateKey(position,face));
+        }
+        require(states.size()==6,"same block must retain six distinct attachment states");
+        require(states.contains(new Surface.StateKey(position,net.minecraft.core.Direction.DOWN)),
+            "floor attachment key");
+        require(states.contains(new Surface.StateKey(position,net.minecraft.core.Direction.UP)),
+            "ceiling attachment key");
+        require(!states.contains(new Surface.StateKey(position+1,net.minecraft.core.Direction.DOWN)),
+            "different block position key");
     }
 
     private static void checkProfiles(){

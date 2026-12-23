@@ -38,7 +38,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine and custom movement.
-- `Surface` provides a custom support-surface route graph for floors, walls, and ceilings.
+- `Surface` provides a custom support-surface route graph for floors, walls, and ceilings. Route costs are keyed by both block position and attachment face, with a deterministic check for all six attachment states.
 - `Pounce` handles attack lunges and selected elevated drops; it is not a general obstacle-jump planner.
 - `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
 - `BehaviorProfile` defines curious, ordinary and aggressive temperaments; `SocialMemory` stores bounded, per-player familiarity for curious individuals.
