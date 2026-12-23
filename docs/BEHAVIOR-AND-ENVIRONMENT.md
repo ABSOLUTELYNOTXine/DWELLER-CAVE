@@ -50,16 +50,17 @@ The dedicated `GlassBreaching` planner:
 5. checks that the complete body can occupy the space beyond the opening;
 6. destroys only the glass blocks selected by the plan.
 
-The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stained glass plus their pane variants. Mod authors can add compatible glass blocks through the same tag. The current implementation is a first in-game-testable pass; openings on wall and ceiling attachment faces still need dedicated tests.
+The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stained glass plus their pane variants. Mod authors can add compatible glass blocks through the same tag. The current implementation is a first in-game-testable pass; openings on wall and ceiling attachment faces still need dedicated tests. It is not yet validated in a live world.
 
 ## Other environmental interactions
 
 These are design requirements, not all completed features:
 
-- Doors: retain momentum and shoulder-breach a wooden door during a committed chase; a curious individual near a familiar shelter may stop, inspect and break it more cautiously.
-- Trapdoors: open wooden trapdoors instead of destroying them. Iron trapdoors continue to obey their normal redstone restrictions.
-- Fence gates: open them when possible rather than breaking them.
-- Cobwebs: remove them only when they obstruct the selected route; otherwise avoid unnecessary destruction.
+- Doors: implemented first pass. A running chase can shoulder-breach a closed wooden door while retaining movement momentum. A curious individual near a remembered, player-placed familiar door pauses to listen, then uses a slower hand-strike sequence. Iron doors are excluded from the door-breaking path.
+- Trapdoors: implemented first pass. Wooden trapdoors are opened instead of destroyed; iron trapdoors are neither opened nor treated as ordinary barricades.
+- Fence gates: implemented first pass. Closed gates are opened rather than destroyed.
+- Cobwebs: the current locomotion slows while the body overlaps a cobweb instead of tearing down unrelated webs.
+- Low obstacles: continue to use the existing support-surface step/climb route logic; it still needs more in-game characterization.
 - Low obstacles: step or climb over them when the existing movement system can do so.
 - Obstacle jumps: use a separate planner from combat pounce, and only when ordinary movement and a valid alternate route cannot clear a finite obstruction.
 

@@ -28,10 +28,11 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add bounded per-player familiarity memory for curious individuals.
 - [x] Add a body-posture-sized glass opening planner and the default vanilla glass tag.
 - [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures.
-- [ ] Add cautious familiar-shelter door breaking for curious individuals.
-- [ ] Add chase-speed shoulder breaching for wooden doors.
-- [ ] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
-- [ ] Add route-aware cobweb clearing and low-obstacle traversal.
+- [x] Add cautious familiar-shelter door breaking for curious individuals.
+- [x] Add chase-speed shoulder breaching for wooden doors.
+- [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
+- [x] Slow movement through obstructing cobwebs rather than destroying them.
+- [ ] In-game verify door momentum, curious door inspection, mechanism restrictions and cobweb movement.
 - [ ] Add a dedicated obstacle-jump planner separate from combat pounce.
 
 ## 3. Refactor without losing the working creature

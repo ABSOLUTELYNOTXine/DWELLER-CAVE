@@ -26,7 +26,7 @@ public final class Hunter extends Monster {
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
     public static final int COIL=8,LEAP=9,LAND=10,BITE=11,SNAP=12,FEED=13;
-    public static final int HAMMER=14,REEL=15,MAUL=16;
+    public static final int HAMMER=14,REEL=15,MAUL=16,SHOULDER=17;
     static boolean isStrike(int move){return move==SWIPE||move==HAMMER||move==REEL||move==MAUL;}
     static int windup(int move){
         return switch(move){case HAMMER->18;case REEL->10;case MAUL->14;default->STRIKE;};
@@ -316,7 +316,8 @@ public final class Hunter extends Monster {
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
     private final SocialMemory socialMemory=new SocialMemory();
     private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
-    private boolean gentleRelease;
+    private boolean gentleRelease,doorGentle;
+    private int doorInspectUntil,nextDoorBreach;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
     private int hiddenTicks,lastEvidence,quietUntil;
     private static final class Exposure { int first,last; }
@@ -925,6 +926,8 @@ public final class Hunter extends Monster {
         }
         if(!visible&&tickCount%5==0)listen(l);
         goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
+        shoulderDoorBreach(l);
+        if(tickCount%4==0)openTraversalBlock(l);
         if(!visible||!connected){
             if((block!=null||tickCount%4==0)&&glassBreach(l))return;
             if((block!=null||tickCount%4==0)&&mine(l))return;
@@ -1642,6 +1645,10 @@ public final class Hunter extends Monster {
         boolean confined=underRoof&&body()==LOW;
         if(body()==LOW)speed*=confined?.65:.92;
         else if(underRoof)speed*=.78;
+        if(level().getBlockState(blockPosition()).is(Blocks.COBWEB)||
+            level().getBlockState(blockPosition().above()).is(Blocks.COBWEB)||
+            level().getBlockState(edge.pos()).is(Blocks.COBWEB)||
+            level().getBlockState(edge.pos().above()).is(Blocks.COBWEB))speed*=.24;
         // Start under load. Carry pace across adjacent nodes, but never
         // carry velocity across a stop or push the collision box past a turn.
         if(tickCount-lastWalk>2)momentum=0;
@@ -1850,15 +1857,81 @@ public final class Hunter extends Monster {
     }
     private void stopMining(){
         if(block!=null){entityData.set(CONTACT,new org.joml.Vector3f());level().destroyBlockProgress(getId(),block,-1);block=null;barricade=null;strikes=0;}
+        doorGentle=false;doorInspectUntil=0;
     }
     public void remove(RemovalReason reason){if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
+    private boolean mobGriefing(ServerLevel level){
+        return Vorax.BREAK.get()&&level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)&&
+            ForgeEventFactory.getMobGriefingEvent(level,this);
+    }
+    private boolean nearRouteObstruction(BlockPos pos){
+        return !connected||edge!=null&&edge.pos().distSqr(pos)<=4;
+    }
+    private BlockHitResult obstruction(ServerLevel level){
+        if(goal==null)return null;
+        Vec3 from=position().add(0,.43,0),to=Vec3.atCenterOf(goal);
+        if(from.distanceToSqr(to)<.04)return null;
+        BlockHitResult hit=level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
+        return hit.getType()==HitResult.Type.BLOCK&&hit.getLocation().distanceTo(from)<=1.65?hit:null;
+    }
+    private boolean openTraversalBlock(ServerLevel level){
+        if(!mobGriefing(level)||goal==null)return false;
+        BlockHitResult hit=obstruction(level);
+        if(hit==null||!nearRouteObstruction(hit.getBlockPos()))return false;
+        BlockPos pos=hit.getBlockPos();
+        BlockState state=level.getBlockState(pos);
+        BlockState opened;
+        net.minecraft.sounds.SoundEvent sound;
+        if(state.getBlock() instanceof TrapDoorBlock&&state.is(BlockTags.WOODEN_TRAPDOORS)&&
+            !state.getValue(TrapDoorBlock.OPEN)){
+            opened=state.setValue(TrapDoorBlock.OPEN,true);
+            sound=SoundEvents.WOODEN_TRAPDOOR_OPEN;
+        }else if(state.getBlock() instanceof FenceGateBlock&&state.is(BlockTags.FENCE_GATES)&&
+            !state.getValue(FenceGateBlock.OPEN)){
+            opened=state.setValue(FenceGateBlock.OPEN,true);
+            sound=SoundEvents.FENCE_GATE_OPEN;
+        }else return false;
+        if(!level.setBlock(pos,opened,3))return false;
+        if(!isSilent())level.playSound(null,pos,sound,SoundSource.BLOCKS,.92f,.92f+.08f*random.nextFloat());
+        clearPath();nextPlan=tickCount;connected=false;act(IDLE,0);
+        return true;
+    }
+    private boolean shoulderDoorBreach(ServerLevel level){
+        if(!mobGriefing(level)||phase()!=Phase.HUNT||!visible||prey==null||!prey.isSprinting()||
+            curious()||!upright()||momentum<.20||tickCount<nextDoorBreach||block!=null)return false;
+        BlockHitResult hit=obstruction(level);
+        if(hit==null)return false;
+        BlockPos pos=hit.getBlockPos();
+        if(!nearRouteObstruction(pos))return false;
+        BlockState state=level.getBlockState(pos);
+        if(!(state.getBlock() instanceof DoorBlock)||!state.is(BlockTags.WOODEN_DOORS)||
+            state.getValue(DoorBlock.OPEN)||state.hasBlockEntity()||state.getDestroySpeed(level,pos)<0||
+            !state.canEntityDestroy(level,pos,this)||!ForgeEventFactory.onEntityDestroyBlock(this,pos,state))return false;
+        if(!level.destroyBlock(pos,true,this))return false;
+        Vec3 at=hit.getLocation();
+        if(!isSilent()){
+            level.playSound(null,at.x,at.y,at.z,state.getSoundType(level,pos,this).getBreakSound(),
+                SoundSource.HOSTILE,1.55f,.78f+.08f*random.nextFloat());
+            level.playSound(null,at.x,at.y,at.z,Vorax.CRACK.get(),SoundSource.HOSTILE,1.25f,.86f);
+        }
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),
+            at.x,at.y,at.z,16,.30,.32,.30,.14);
+        Encounter.of(level).plugs.remove(pos);
+        nextDoorBreach=tickCount+12;
+        clearPath();nextPlan=tickCount;
+        // Keep the previous gait momentum; the opening is removed before travel().
+        act(SHOULDER,10);
+        vocal(SNARL);
+        return true;
+    }
     private boolean breakable(ServerLevel l,BlockPos pos,BlockState state){
         if(!Vorax.BREAK.get()||!l.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)||!ForgeEventFactory.getMobGriefingEvent(l,this))return false;
         if(state.isAir()||state.hasBlockEntity()||!state.getFluidState().isEmpty()||state.getDestroySpeed(l,pos)<0||
             state.is(BlockTags.DRAGON_IMMUNE)||state.is(BlockTags.WITHER_IMMUNE)||!state.canEntityDestroy(l,pos,this))return false;
         var record=Encounter.of(l).plugs.get(pos);
-        boolean door=state.getBlock() instanceof DoorBlock&&!state.getValue(DoorBlock.OPEN);
-        return door||record!=null&&record.block().getBlock()==state.getBlock();
+        boolean door=state.getBlock() instanceof DoorBlock&&state.is(BlockTags.WOODEN_DOORS)&&!state.getValue(DoorBlock.OPEN);
+        boolean mechanism=state.getBlock() instanceof TrapDoorBlock||state.getBlock() instanceof FenceGateBlock;
+        return door||!(state.getBlock() instanceof DoorBlock)&&!mechanism&&record!=null&&record.block().getBlock()==state.getBlock();
     }
     // Reuse the existing collision ray and failed route count. A long
     // barricade gets one reaction, never a scream at every strike or cell.
@@ -1875,15 +1948,20 @@ public final class Hunter extends Monster {
     }
     private boolean mine(ServerLevel l){
         if(!Vorax.BREAK.get()||goal==null||connected&&edge!=null)return false;
-        Vec3 from=position().add(0,.43,0),to=Vec3.atCenterOf(goal);
-        if(from.distanceToSqr(to)<.04)return false;
-        var hit=l.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
-        if(hit.getType()!=HitResult.Type.BLOCK||hit.getLocation().distanceTo(from)>1.23)return false;
+        var hit=obstruction(l);
+        if(hit==null||!nearRouteObstruction(hit.getBlockPos()))return false;
         var pos=hit.getBlockPos();var state=l.getBlockState(pos);
         if(!breakable(l,pos,state))return false;
         if(!pos.equals(block)||state!=barricade){
             stopMining();openedUntil=breachSettle=0;
-            block=pos.immutable();barricade=state;nextHit=tickCount+17;clearPath();
+            block=pos.immutable();barricade=state;
+            var record=Encounter.of(l).plugs.get(pos);
+            doorGentle=state.getBlock() instanceof DoorBlock&&state.is(BlockTags.WOODEN_DOORS)&&
+                !state.getValue(DoorBlock.OPEN)&&curious()&&prey!=null&&
+                socialMemory.familiar(prey.getUUID())&&record!=null&&record.owner().equals(prey.getUUID());
+            doorInspectUntil=doorGentle?tickCount+24:0;
+            nextHit=doorGentle?doorInspectUntil+DRAW:tickCount+17;
+            clearPath();
             Vec3 plane=hit.getLocation(),center=Vec3.atCenterOf(pos);
             Direction.Axis axis=hit.getDirection().getAxis();
             Vec3 offset=new Vec3(axis==Direction.Axis.X?plane.x:center.x,
@@ -1893,13 +1971,20 @@ public final class Hunter extends Monster {
             if(frustrated())nextHit+=18;
         }
         face(Vec3.atCenterOf(pos));
-        if(nextHit-tickCount==DRAW){
+        int doorDraw=DRAW;
+        int doorBeat=doorGentle?30:BEAT;
+        int doorBlows=doorGentle?6:BLOWS;
+        if(doorGentle&&tickCount<doorInspectUntil){
+            if(action()!=LISTEN)act(LISTEN,doorInspectUntil-tickCount);
+            return true;
+        }
+        if(nextHit-tickCount==doorDraw){
             entityData.set(STRIKE_TICK,(int)l.getGameTime()+DRAW);
             act(POUND,20);
         }
         if(tickCount>=nextHit){
             if(!ForgeEventFactory.onEntityDestroyBlock(this,pos,state)){stopMining();return false;}
-            nextHit=tickCount+BEAT;strikes++;
+            nextHit=tickCount+doorBeat;strikes++;
             var v=hit.getLocation();
             // Carry the impulse through the face. The last heard clue
             // can be the barricade itself, so use the entry face of the
@@ -1908,13 +1993,13 @@ public final class Hunter extends Monster {
             l.broadcastEntityEvent(this,(byte)(CHIP-6*(strikes-1)-out.get3DDataValue()));
             l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),v.x,v.y,v.z,5+strikes,.19,.18,.19,.10);
             if(!isSilent()){
-                boolean last=strikes==BLOWS;
+                boolean last=strikes==doorBlows;
                 var boom=SoundEvents.ANVIL_LAND;
                 l.playSound(null,v.x,v.y,v.z,boom,SoundSource.HOSTILE,last?2.95f:2.24f,.87f-.046f*strikes);
                 if(!last)l.playSound(null,v.x,v.y,v.z,state.getSoundType(l,pos,this).getBreakSound(),
                     SoundSource.HOSTILE,.68f+.14f*strikes,.72f);
             }
-            if(strikes==BLOWS){
+            if(strikes==doorBlows){
                 stopMining();
                 if(l.getBlockState(pos)==state&&l.destroyBlock(pos,true,this)){
                     Encounter.of(l).plugs.remove(pos);breachUntil=tickCount+26;listen(l);
@@ -1925,7 +2010,7 @@ public final class Hunter extends Monster {
                     }
                 }
                 clearPath();
-            }else l.destroyBlockProgress(getId(),block,(10*strikes-1)/(BLOWS-1));
+            }else l.destroyBlockProgress(getId(),block,(10*strikes-1)/(doorBlows-1));
         }
         return true;
     }
