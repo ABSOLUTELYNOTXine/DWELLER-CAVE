@@ -220,6 +220,12 @@ public final class MultipartProbeGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
     public static void caveEchoTravelsAroundCornerButNotThroughWall(GameTestHelper helper) {
+        ServerLevel testLevel=helper.getLevel();
+        // GameTest structures may begin near a chunk edge. Explicitly load the
+        // entire artificial cave before testing a sound path that must not
+        // force-load chunks in normal gameplay.
+        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
+            testLevel.getChunkAt(helper.absolutePos(new BlockPos(x,3,z)));
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
@@ -239,6 +245,12 @@ public final class MultipartProbeGameTests {
             Vec3 source=helper.absolutePos(new BlockPos(2,3,5)).getCenter();
             BlockPos listener=helper.absolutePos(new BlockPos(10,3,5));
             var openField=CaveAcoustics.flood(level,source,24,8192);
+            BlockPos opening=helper.absolutePos(new BlockPos(6,3,10));
+            LOGGER.info("Acoustic GameTest: source="+BlockPos.containing(source)+
+                ", listener="+listener+", opening="+opening+", visited="+openField.size()+
+                ", chunks="+level.hasChunkAt(BlockPos.containing(source))+"/"+level.hasChunkAt(opening)+
+                "/"+level.hasChunkAt(listener)+", openingState="+level.getBlockState(opening)+
+                ", listenerState="+level.getBlockState(listener));
             require(openField.contains(listener),
                 "A loud cave echo must route around the connected corner within its range.");
 
