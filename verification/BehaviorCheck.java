@@ -1225,6 +1225,40 @@ public final class BehaviorCheck {
 
         java.util.Map<AnatomyRegion,BodyPose.MeshPose> empty=links.interpolate(1.0);
         require(empty.size()==1,"Snapshot interpolation must retain every current solved region.");
+        require(links.interpolate(Double.NaN).get(AnatomyRegion.LEFT_FOREARM)
+                .proximalLocal().distanceTo(linkA.proximalLocal())<1.0e-9,
+            "A non-finite partial tick must resolve deterministically to the previous snapshot.");
+
+        BodyPose.MeshPose point=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(3,0,0),new org.joml.Quaternionf());
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,point),7);
+        BodyPose.MeshPose topology=links.interpolate(.5).get(AnatomyRegion.LEFT_FOREARM);
+        require(topology.resolvedLocalCenter().distanceTo(point.resolvedLocalCenter())<1.0e-9,
+            "A link-to-point topology change must snap to the valid new geometry, not collapse through the origin.");
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA),8);
+        require(links.interpolate(.5).get(AnatomyRegion.LEFT_FOREARM)
+                .proximalLocal().distanceTo(linkA.proximalLocal())<1.0e-9,
+            "A point-to-link topology change must likewise avoid an invalid interpolated span.");
+
+        BodyPose.MeshPose another=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(-2,0,0),new org.joml.Quaternionf());
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA,
+            AnatomyRegion.RIGHT_PALM,another),9);
+        require(links.interpolate(.5).containsKey(AnatomyRegion.RIGHT_PALM),
+            "Newly appearing anatomical regions must be immediately available without a false origin interpolation.");
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA),10);
+        require(!links.interpolate(.5).containsKey(AnatomyRegion.RIGHT_PALM),
+            "Regions removed from the authoritative snapshot must not persist as stale client geometry.");
+
+        java.util.EnumMap<AnatomyRegion,BodyPose.MeshPose> mutable=
+            new java.util.EnumMap<>(AnatomyRegion.class);
+        mutable.put(region,first);
+        BodyPoseSnapshots defensive=new BodyPoseSnapshots();
+        defensive.update(mutable,1);
+        mutable.put(region,third);
+        require(defensive.interpolate(1).get(region).resolvedLocalCenter()
+                .distanceTo(first.resolvedLocalCenter())<1.0e-9,
+            "The interpolation buffer must own its snapshot rather than retaining a mutable caller map.");
     }
 
     private static void checkObstacleJumpTimeline(){
