@@ -48,6 +48,8 @@ final class Skin extends EntityRenderer<Hunter> {
     static final class Motion {
         Quaternionf rotation;
         Vec3 pos;
+        Vec3 poseTorsoOffset=Vec3.ZERO,poseNeckOffset=Vec3.ZERO,poseHeadOffset=Vec3.ZERO;
+        boolean poseOffsetsReady;
         final org.joml.Matrix4f inverse=new org.joml.Matrix4f();
         final org.joml.Vector3f look=new org.joml.Vector3f();
         float feeding,swallow,chewing,mealHeight,stareTime,landedAt=-100;
@@ -304,6 +306,7 @@ final class Skin extends EntityRenderer<Hunter> {
         Vec3 visual=clearance.prepare(h,pos,m.rotation);
         m.clock=t;m.pos=visual;
         attention(h,m,partial,dt,t);
+        updateBodyPoseOffsets(h,m,pos,partial,dt);
 
         outer=stack;buffer=source.getBuffer(RenderType.entitySolid(HIDE));
         posture(h,m,partial,t,initial);
@@ -321,6 +324,20 @@ final class Skin extends EntityRenderer<Hunter> {
         if(visual!=pos)stack.popPose();
         matrix.popPose();buffer=null;outer=null;clearance=null;
         super.render(h,yaw,partial,stack,source,packed);
+    }
+    private void updateBodyPoseOffsets(Hunter hunter,Motion motion,Vec3 position,float partial,float dt){
+        float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
+        BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
+        BodyPose rest=BodyPose.rest(frame,hunter.body());
+        BodyPose tracked=hunter.bodyPose();
+        Vec3 torso=tracked.torso().localCenter().subtract(rest.torso().localCenter());
+        Vec3 neck=tracked.neck().localCenter().subtract(rest.neck().localCenter());
+        Vec3 head=tracked.head().localCenter().subtract(rest.head().localCenter());
+        float blend=motion.poseOffsetsReady?damp(dt,.58f):1;
+        motion.poseTorsoOffset=motion.poseTorsoOffset.lerp(torso,blend);
+        motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);
+        motion.poseHeadOffset=motion.poseHeadOffset.lerp(head,blend);
+        motion.poseOffsetsReady=true;
     }
     static float damp(float dt,float speed){return 1-(float)Math.exp(-speed*dt);}
     // Blend a sequence of load-bearing poses. Fold before reaching a lintel,
@@ -852,6 +869,10 @@ final class Skin extends EntityRenderer<Hunter> {
             neck=neck.lerp(v(0,1.26+.12*clamp,.34+.57*clamp),m.leaping);
             torque*=1-.86*m.leaping;roll*=1-.81*m.leaping;
         }
+        // Add server-authored low-frequency offsets without replacing
+        // the client gait, contact and action layers above.
+        hip=hip.add(m.poseTorsoOffset);
+        neck=neck.add(m.poseNeckOffset);
         hip=clearance.joint(hip,.24);
         float leanIn=Stride.ease(m.stare)*(1-Math.max(m.slot,m.low));
         neck=neck.add(.042*m.restSide*leanIn,-.095*leanIn,.13*leanIn);
@@ -1046,6 +1067,7 @@ final class Skin extends EntityRenderer<Hunter> {
         if(m.action==Hunter.MAUL)
             skull=skull.lerp(neck.add(.16*h.swingSide()*(1-m.follow),.26-.11*m.follow,.26+.20*m.follow),m.force);
         skull=skull.add(0,.087*m.snapOpen*(1-m.slot),.18*m.snapDrive-.08*m.snapOpen);
+        skull=skull.add(m.poseHeadOffset);
         // The stair mesh raises the feet in discrete treads. Carry the
         // head on a short world-space suspension while the shoulders rise.
         // Bound neck travel and reset for teleports, grabs and surface changes.
