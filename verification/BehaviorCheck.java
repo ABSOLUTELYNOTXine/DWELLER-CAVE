@@ -333,19 +333,19 @@ public final class BehaviorCheck {
         HeadSearch search=new HeadSearch();
         require(Math.abs(search.yaw(0))<1.0e-9,
             "head search without a perceived target starts from a neutral bearing");
-        search.remember(1.25,.30);
+        search.remember(1.25f,.30f);
         double heldYaw=search.yaw(0);
         double heldPitch=search.pitch(0);
         require(heldYaw>1.10&&heldPitch>.24,
             "losing a target must retain most of the last head bearing instead of resetting it");
-        require(search.yaw(-.55)<heldYaw&&search.yaw(.55)>heldYaw,
+        require(search.yaw(-.55f)<heldYaw&&search.yaw(.55f)>heldYaw,
             "independent head search must sweep around the remembered bearing");
-        require(search.pitch(-.4)<heldPitch&&search.pitch(.4)>heldPitch,
+        require(search.pitch(-.4f)<heldPitch&&search.pitch(.4f)>heldPitch,
             "vertical search must also remain centred on the remembered look direction");
         require(Math.abs(search.yaw(20))<=2.0943952+1.0e-6&&
                 Math.abs(search.pitch(-20))<=.72+1.0e-6,
             "remembered head search must remain within anatomical rotation limits");
-        search.remember(-.8,-.2);
+        search.remember(-.8f,-.2f);
         require(search.yaw(0)<-.70&&search.pitch(0)<-.16,
             "a newly perceived target must replace the previous remembered bearing");
     }
