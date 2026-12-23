@@ -34,9 +34,11 @@ A separate wildlife path selects adult villagers, cows and sheep in dark, covere
 
 The first targetless sensory loop is now implemented: route legs are separated by short LISTEN / SNIFF pauses; recent audible player events and fresh scent marks are considered without acquiring a player target; scent investigation is limited to a reachable cave route and the next waypoint is biased toward the approximate clue. Remaining work is richer non-player environmental sensing, more deliberate head/ear movement, and live-world tuning.
 
-### 5. Damage-only anatomical hitboxes and arrows
+### 5. Legacy multipart prototype (not accepted final geometry)
 
-The production Hunter now has sixteen independent PartEntity regions: HEAD, NECK, TORSO, WAIST and the upper arm, forearm, palm, thigh, shin and foot on both sides. Their broad-phase bounds come from server-authored geometry transforms, and the server selects the nearest oriented OBB before routing damage. Server two-bone IK supplies limb transforms; the same limb pose is synchronized to the renderer and fitted against cave clearance. CI #200/#204 verifies all sixteen child IDs, packet targets, bounds, damage routes and removal. Muzzle, bridge and jaw remain unresolved; central mesh alignment still needs live calibration. Arrows are not yet embedded or attached to part transforms. The damage regions remain independent of block collision and root movement.
+The branch retains the earlier eighteen-child `PartEntity` implementation and server-side OBB checks. The relevant Forge GameTests pass, but they validate that legacy implementation only. They do not establish the approved model-derived, non-colliding anatomy geometry. The old child-entity path is not the accepted design and must not be treated as release-complete.
+
+Live client presentation, physical wall / ceiling traversal, and the final separation between model geometry and world collision remain open. The dynamic body pose and its renderer synchronization can continue to be improved independently of the legacy multipart prototype.
 
 ### 6. Wall and ceiling movement
 

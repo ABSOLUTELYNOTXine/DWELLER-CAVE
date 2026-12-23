@@ -51,7 +51,7 @@ The head is the only anatomy segment intended to have a hard collider against th
 
 The neck and torso must not behave as rigid blocks that wedge in passages, stop other entities, or make navigation impossible. Their response to walls and floors should be handled through soft constraints and controlled deformation.
 
-The Minecraft entity's broad-phase bounds and target-selection behavior must be treated separately from the anatomy collider. A broad entity bound must not accidentally become a large invisible physical blocker. Multipart child boxes are the preferred candidate for hit selection; they are not a replacement for the root entity's world collider.
+The Minecraft entity's broad-phase bounds and target-selection behavior must be treated separately from the anatomy collider. A broad entity bound must not accidentally become a large invisible physical blocker. The current PartEntity children are legacy prototype code, not part of the accepted anatomy geometry architecture.
 
 The root collider decision is more involved. `Entity.makeBoundingBox()` is protected and can be overridden, but normal entity movement is coupled to the root AABB and derives the entity position from its resulting box. The implementation must define whether the entity position represents the head, body anchor, or another stable reference point, and provide explicit conversion functions for the navigation anchor, root collision box, eye/head location, and segment transforms. Do not offset the root AABB around the head without proving that `move(...)`, `setPos(...)`, `refreshDimensions()`, chunk tracking, and `blockPosition()` continue to behave correctly.
 
@@ -71,26 +71,13 @@ The solver should account for:
 
 Soft constraints must be stable under low frame rates and must not depend on how often the renderer is called.
 
-### Per-model-part damage volumes
+### Per-model-part model geometry
 
-Every independently rendered anatomical part must have a corresponding server-authoritative hit region derived from the exact transform used by the renderer. The required set includes skull/head, muzzle, bridge, jaw, neck, torso/body, waist, each upper arm, each forearm, each palm, each thigh, each shin, and each foot. Tiny decorative meshes may be explicitly grouped with their parent anatomy; do not create arbitrary filler regions for every decorative plane.
+The final anatomy requires geometry derived from the actual rendered model meshes and the shared authoritative body pose. This geometry is non-colliding: it must not block terrain, push entities, alter navigation, or become a second physical body. It remains separate from the root world collider and the soft constraints that keep the articulated body connected.
 
-These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. PartEntity AABBs may identify broad-phase candidates, but the server must refine selection against transformed geometry in the shared authoritative pose. Damage routing must retain the anatomical part identity. The renderer must consume the same transform data rather than calculate a different pose on the client.
+**Current branch status:** the eighteen-child `PartEntity` implementation and its OBB resolver are legacy prototype code. They do not meet the accepted architecture and must not be counted as completed model geometry. The separate `MultipartProbe` is a Forge API regression fixture only. Passing those tests establishes the behavior of that prototype, not acceptance of the creature's final anatomy.
 
-The Forge 1.20.1 source audit confirms the native `IForgeEntity.isMultipartEntity()` / `getParts()` contract and `net.minecraftforge.entity.PartEntity`. Forge's level queries include child parts, and `Player.attack(...)` contains an explicit PartEntity-to-parent path. The isolated multipart probe passed a real Forge 47.4.28 GameTest in CI #75. Production `Hunter` now has three broad proxy parts (HEAD, NECK and TORSO), driven by server BodyPose anchors; CI #791 verifies registration, pose following, packet lookup and exactly-once damage routing. These three broad regions are only an API/architecture prototype, not accurate hitboxes for each model part. CI #805 also verifies floor/wall/ceiling route topology, but not actual wall-crawling movement. Live client tracking, client ray selection, packet-handler dispatch, complete attack targeting, and final per-model-part selection remain to be implemented and tested; see [Forge multipart audit](FORGE-MULTIPART-AUDIT.md).
-
-Forge documents that child parts are not saved or independently tracked: the parent caches, moves, and manages them on both logical sides. Forge's ServerLevel and ClientLevel maintain part-ID maps while the parent is present/tracked. `PartEntity` bounds are axis-aligned broad-phase volumes; use them to identify a candidate region, then refine against a server-side oriented volume if pose accuracy requires it. Each part's `hurt(...)` path should pass a stable region identifier to the parent so health and damage effects remain authoritative. A cached array, deterministic child IDs, and the parent's `recreateFromPacket(...)` path are part of the prototype contract.
-
-Damage multipliers and special effects are not prescribed here. First make region selection reliable, visible, and testable.
-
-Multipart proof-of-concept acceptance checks:
-- a player can select every anatomical model part independently while standing, crouching, turning, climbing, and jumping;
-- each part routes damage exactly once to the parent and shares the intended invulnerability / damage cooldown policy;
-- the renderer and server use the same server-authored part transforms, and transformed narrow-phase tests select the visible anatomical surface;
-- the root entity's hit selection does not hide or overlap the intended part selection;
-- parts do not become world blockers or cause player pushing;
-- a dedicated server and multiple clients agree on the selected region;
-- parent removal, death, unload, and reload leave no orphaned or independently saved parts.
+The model geometry requirement remains open. Keep the root collider, articulated body simulation, and presentation geometry as separate systems. Do not make decorative model pieces into additional physical colliders.
 
 ## Obstacle-clearing jump
 

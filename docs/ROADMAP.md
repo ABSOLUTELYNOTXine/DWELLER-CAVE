@@ -24,6 +24,8 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 2. Personality and environmental interaction
 
+> **Geometry status:** the checked multipart / OBB entries below describe a legacy prototype. They do not mean that the accepted model-derived, non-colliding anatomy geometry is complete.
+
 - [x] Add three same-species profiles: curious, ordinary, and aggressive.
 - [x] Persist and synchronize the profile with each entity; legacy entities without a profile default to ordinary.
 - [x] Add bounded per-player familiarity memory for curious individuals.
@@ -100,6 +102,9 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 5. Collision and regional damage
 
+> **Status correction:** production `PartEntity` children and their tests are legacy prototype work, not the accepted final anatomy geometry. The final model-derived, non-colliding geometry requirement remains open. Keep it separate from the root world collider and movement physics.
+
+- [ ] Replace the legacy entity-part prototype in the final design with model-derived, non-colliding anatomy geometry; do not treat the existing child-entity tests as completion.
 - [ ] Define the logical root anchor, head-only world collider, and damage hit regions as separate systems.
 - [ ] Prove whether a custom head sweep with a non-blocking root can preserve entity tracking, movement, fluids, and multiplayer behavior.
 - [x] Audit Forge 1.20.x `IForgeEntity` / `PartEntity`, server/client part registration, level AABB queries, and player attack redirection.

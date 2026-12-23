@@ -101,7 +101,7 @@ Builds oriented boxes for the rendered anatomy and resolves geometric relationsh
 
 **`Clearance.java`**
 
-Samples nearby block collision shapes and fits oriented body geometry around cave surfaces. It remains separate from the root world collider, but the active branch also reuses its oriented bone fitting on the server when resolving twelve appendage transforms before building damage OBBs. It is not a complete head sweep or a replacement for root movement collision.
+Samples nearby block collision shapes and fits oriented body geometry around cave surfaces. It remains separate from the root world collider, but the branch's current region / OBB path is part of the legacy multipart prototype, not the accepted final anatomy geometry. It is not a complete head sweep or a replacement for root movement collision.
 
 **`Stride.java`**
 

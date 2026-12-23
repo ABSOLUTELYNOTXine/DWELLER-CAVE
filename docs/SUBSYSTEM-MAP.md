@@ -14,9 +14,9 @@ The event flow is:
 
 This division is useful: server lifecycle data is not owned by the renderer, and client presentation hooks are not registered as the source of authoritative gameplay.
 
-## Forge multipart API status
+## Legacy multipart prototype status
 
-The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). The isolated three-part `MultipartProbe` remains as an API regression test. Production `Hunter` now owns sixteen cached `PartEntity` children for central and limb regions; `AnatomyPose` supplies geometry-sized bounds and nearest OBB selection. CI #200/#204 verifies server registration, child packet IDs, damage routing and cleanup. Live client tracking, client selection and full `Player.attack` remain open.
+The branch still contains a Forge `PartEntity` probe and a production child-entity prototype. Both are historical API / regression coverage only; they are not the accepted anatomy geometry architecture. Do not extend them or use their passing tests as proof that the final model geometry is complete.
 
 ## Personality and environmental systems
 
@@ -88,9 +88,8 @@ Hunter synchronized entity state
     └── tunnel-pull marker
           │
           ▼
-BodyPose → AnatomyPose → sixteen server OBB regions
-          │                   │
-          │                   └── Hunter PartEntity broad phase + OBB narrow phase
+BodyPose → synchronized segment / appendage transforms
+          │
           ▼
 VoraxClient → Skin renderer → Motion state
           ├── synchronized limb-transform interpolation
