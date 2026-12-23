@@ -55,10 +55,10 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add the first aggressive rear-flank planner: select only reachable Surface destinations in the player's rear hemisphere and score route cost, distance, block light and occlusion; bound the route by the last confirmed perception memory window (BehaviorCheck; CI #203/#204).
 - [ ] Validate rear-flank timing in a live world; add obscured micro-appearances and the behind-the-player freeze/attack decision.
 - [ ] Add the separate freeze sound once supplied and its redistribution terms are clear.
-- [x] Add the first damage-only anatomical OBB pass for sixteen server regions, independent of the root block collider; nearest-region selection and per-part damage routing pass Forge GameTests (CI #200/#204).
-- [ ] Add separate muzzle and bridge damage regions with renderer-derived local mesh transforms; verify their OBB containment and production PartEntity registration.
-- [ ] Reconstruct nearest server-side anatomy hits for arrows and other Projectile damage sources; verify muzzle-arrow and neck-thrown-projectile routing in Forge GameTests.
-- [ ] Verify the single CriticalHitEvent listener enables fully charged falling criticals on Hunter PartEntity targets and that the parent receives the multiplier exactly once.
+- [x] Expand the damage-only anatomical OBB system to eighteen server regions, independent of the root block collider; nearest-region selection and exactly-once parent damage routing pass Forge GameTests (CI #224).
+- [x] Add separate muzzle and bridge damage regions from renderer-derived local mesh transforms; OBB containment and production PartEntity registration pass Forge GameTests (CI #224).
+- [x] Resolve Arrow and non-arrow Projectile swept segments against the nearest server-side anatomical OBB; muzzle/neck region routing and parent damage delegation pass Forge GameTests (CI #224).
+- [x] Verify native `Player.attack` damage and the single `CriticalHitEvent` listener: a fully charged falling critical reaches the Hunter PartEntity parent with the vanilla 1.5x modifier exactly once (CI #224).
 - [ ] Move the animated jaw hinge into the shared server-authored anatomy pose, then add its independently aligned hit region.
 - [ ] Add persistent arrow embedding that follows the struck body region without changing block collision or movement physics.
 
@@ -108,12 +108,13 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
 - [x] Make CI reject GameTest bootstrap failures and require an explicit completion marker before publishing an artifact (verified by successful marker-gated CI #75).
 - [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
-- [x] Expand production Hunter multipart from the initial three-region prototype to sixteen independent HEAD, NECK, TORSO, WAIST and limb PartEntity children; Forge GameTest verifies registration, unique IDs, packet lookup, pose-driven bounds, damage routing and cleanup (CI #200/#204).
+- [x] Expand production Hunter multipart from the initial three-region prototype to eighteen independent HEAD, MUZZLE, BRIDGE, NECK, TORSO, WAIST and limb PartEntity children; Forge GameTest verifies registration, unique IDs, simulated packet target lookup, pose-driven bounds, damage routing and cleanup (CI #224).
 - [x] Apply torso-to-neck and neck-to-head root-relative rotations hierarchically when deriving authoritative multipart centers and bounds; verify transform order and preserved pivot distances.
-- [x] Replace the initial three broad proxy regions with geometry-sized broad-phase bounds and transformed OBB narrow-phase selection for sixteen central/limb meshes; Forge GameTest covers every child and damage route (CI #200/#204).
-- [x] Extract shared AnatomyPose, AnatomyRegion and AnatomyKinematics representations used by server hit selection and synchronized limb rendering; unresolved facial regions remain absent rather than receiving guessed transforms.
-- [ ] Finish separate muzzle, bridge and jaw transforms, assign decorative planes and teeth to their parent region, and prove exact rendered-vs-hitbox alignment for every posture and transition.
-- [x] Add nearest-hit transformed OBB ray selection after broad-phase PartEntity selection, preserving the anatomical region through server-side damage routing (CI #200/#204).
+- [x] Replace broad proxy regions with geometry-sized broad-phase bounds and transformed OBB narrow-phase selection for eighteen central/facial/limb meshes; Forge GameTest covers every child and damage route (CI #224).
+- [x] Extract shared AnatomyPose, AnatomyRegion and AnatomyKinematics representations used by server hit selection and synchronized limb rendering; all currently implemented facial regions have explicit transforms rather than guessed fallback volumes.
+- [x] Add separate muzzle and bridge transforms and independent hit regions, with OBB containment and registration covered by Forge GameTests (CI #224).
+- [ ] Move the animated lower-jaw hinge into the shared server-authoritative pose, add its independent hit region, and prove exact rendered-vs-hitbox alignment for all postures and transitions.
+- [x] Add nearest-hit transformed OBB ray selection after broad-phase PartEntity selection, preserving the anatomical region through server-side damage routing (CI #224).
 - [ ] Verify child parts do not affect block collision, entity pushing, navigation, or independent world saving.
 - [ ] Validate player attack rays / hit selection on the server.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
