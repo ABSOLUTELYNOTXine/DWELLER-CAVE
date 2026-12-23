@@ -5,6 +5,10 @@ import net.minecraft.core.*;
 import net.minecraft.core.particles.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraftforge.entity.PartEntity;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.*;
@@ -23,6 +27,7 @@ import net.minecraftforge.event.ForgeEventFactory;
 
 public final class Hunter extends Monster {
     public enum Phase { STALK, ROAR, HUNT, BANK, FLEE, STANDOFF, RETREAT }
+    enum HitRegion { HEAD, NECK, TORSO }
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
     public static final int COIL=8,LEAP=9,LAND=10,BITE=11,SNAP=12,FEED=13;
@@ -77,6 +82,7 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> HIT_REGION=data(), HIT_SEQUENCE=data();
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
     int pullMark(){return entityData.get(PULL_MARK);}
     private int nextPullMark;
@@ -344,7 +350,54 @@ public final class Hunter extends Monster {
     private boolean hasNetworkTarget;
     private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
     private Vec3 previousPosePosition;
-    public Hunter(EntityType<? extends Hunter> type,Level level){super(type,level);xpReward=35;}
+    private final HunterPart headPart,neckPart,torsoPart;
+    private final PartEntity<?>[] multipartParts;
+
+    public Hunter(EntityType<? extends Hunter> type,Level level){
+        super(type,level);
+        xpReward=35;
+        headPart=new HunterPart(this,HitRegion.HEAD,.78f);
+        neckPart=new HunterPart(this,HitRegion.NECK,.56f);
+        torsoPart=new HunterPart(this,HitRegion.TORSO,.94f);
+        multipartParts=new PartEntity<?>[]{headPart,neckPart,torsoPart};
+        level.increaseMaxEntityRadius(4.0);
+        updateMultipartParts();
+    }
+
+    @Override public boolean isMultipartEntity(){return true;}
+    @Override public PartEntity<?>[] getParts(){return multipartParts;}
+
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet){
+        super.recreateFromPacket(packet);
+        for(int i=0;i<multipartParts.length;i++)multipartParts[i].setId(i+packet.getId());
+        updateMultipartParts();
+    }
+
+    private void updateMultipartParts(){
+        if(multipartParts==null)return;
+        BodyPose pose=bodyPose();
+        torsoPart.moveToCenter(pose.torsoWorld());
+        neckPart.moveToCenter(pose.neckWorld());
+        headPart.moveToCenter(pose.headWorld());
+    }
+
+    HitRegion lastHitRegion(){
+        int value=entityData.get(HIT_REGION);
+        HitRegion[] regions=HitRegion.values();
+        return value>=0&&value<regions.length?regions[value]:null;
+    }
+
+    int hitSequence(){return entityData.get(HIT_SEQUENCE);}
+
+    private boolean hurtFromPart(HitRegion region,DamageSource source,float amount){
+        boolean accepted=hurt(source,amount);
+        if(accepted&&!level().isClientSide){
+            entityData.set(HIT_REGION,region.ordinal());
+            entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
+        }
+        return accepted;
+    }
     @Override
     protected void defineSynchedData(){
         super.defineSynchedData();
@@ -359,7 +412,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_TORSO_ROT,new org.joml.Vector3f());
         entityData.define(POSE_NECK_ROT,new org.joml.Vector3f());
         entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
-        entityData.define(POSE_READY,false);
+        entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
     public int body(){int posture=entityData.get(BODY);return posture==4?LOOM:posture;}
@@ -429,7 +482,13 @@ public final class Hunter extends Monster {
     public boolean isPushable(){return false;}
     public boolean isPushedByFluid(){return false;}
     public boolean causeFallDamage(float distance,float mult,DamageSource source){return false;}
-    public AABB getBoundingBoxForCulling(){return getBoundingBox().inflate(1.5);}
+    @Override public AABB getBoundingBoxForCulling(){
+        AABB bounds=getBoundingBox().inflate(1.5);
+        if(multipartParts!=null)for(PartEntity<?> part:multipartParts)
+            bounds=bounds.minmax(part.getBoundingBox());
+        return bounds;
+    }
+    @Override public boolean isPickable(){return false;}
     protected SoundEvent getHurtSound(DamageSource s){
         if(!level().isClientSide&&jump==null&&phase()!=Phase.ROAR)vocal(GROWL);
         return null;
@@ -621,7 +680,10 @@ public final class Hunter extends Monster {
     }
     @Override public void tick(){
         super.tick();
-        if(!level().isClientSide&&isAlive())updateBodyPose();
+        if(isAlive()){
+            if(!level().isClientSide)updateBodyPose();
+            updateMultipartParts();
+        }
         if(!level().isClientSide&&isAlive()&&action()==SNIFF){
             int remaining=actionUntil-tickCount;
             if(remaining==BREATH_TICKS||remaining==2*BREATH_TICKS)vocal(SNIFF_CUE);
@@ -2413,5 +2475,43 @@ public final class Hunter extends Monster {
             act(RELEASE,16);vocal(THROW);attackAt=tickCount+58;
             cast(Impact.throwPlayer(this,held,choice));held=null;choice=null;
         }
+    }
+
+    private static final class HunterPart extends PartEntity<Hunter> {
+        private final HitRegion region;
+        private final EntityDimensions size;
+
+        HunterPart(Hunter parent,HitRegion region,float diameter){
+            super(parent);
+            this.region=region;
+            this.size=EntityDimensions.scalable(diameter,diameter);
+            refreshDimensions();
+        }
+
+        void moveToCenter(Vec3 center){
+            xo=getX();yo=getY();zo=getZ();
+            xOld=xo;yOld=yo;zOld=zo;
+            setPos(center.x,center.y-size.height*.5,center.z);
+        }
+
+        @Override protected void defineSynchedData(){}
+        @Override protected void readAdditionalSaveData(CompoundTag tag){}
+        @Override protected void addAdditionalSaveData(CompoundTag tag){}
+        @Override public boolean isPickable(){return true;}
+
+        @Override
+        public boolean hurt(DamageSource source,float amount){
+            return !isInvulnerableTo(source)&&getParent().hurtFromPart(region,source,amount);
+        }
+
+        @Override public boolean is(Entity entity){return this==entity||getParent()==entity;}
+
+        @Override
+        public Packet<ClientGamePacketListener> getAddEntityPacket(){
+            throw new UnsupportedOperationException("Hunter parts are tracked through their parent.");
+        }
+
+        @Override public EntityDimensions getDimensions(Pose pose){return size;}
+        @Override public boolean shouldBeSaved(){return false;}
     }
 }

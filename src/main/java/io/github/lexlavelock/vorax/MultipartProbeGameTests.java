@@ -120,4 +120,89 @@ public final class MultipartProbeGameTests {
             throw new IllegalStateException(message);
         }
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 100)
+    public static void hunterPartsFollowBodyPoseAndRouteDamage(GameTestHelper helper) {
+        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(1, 2, 1));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+
+        helper.runAtTickTime(1, () -> {
+            PartEntity<?>[] parts = hunter.getParts();
+            require(hunter.isMultipartEntity() && parts.length == 3,
+                "Hunter must expose exactly HEAD, NECK and TORSO parts.");
+            require(!hunter.isPickable(),
+                "The broad parent AABB must not compete with anatomical hit regions.");
+            Set<Integer> ids = new HashSet<>();
+            for (PartEntity<?> part : parts) {
+                require(part.isPickable(), "Every Hunter region must be pickable.");
+                require(ids.add(part.getId()), "Hunter child IDs must be unique.");
+                require(part.getId() != hunter.getId(), "A child ID must not collide with the parent.");
+                require(helper.getLevel().getPartEntities().contains(part),
+                    "Every Hunter child must be registered in the server level.");
+                require(helper.getLevel().getEntityOrPart(part.getId()) == part,
+                    "The server must resolve every Hunter child ID to the exact part.");
+            }
+
+            BodyPose pose = hunter.bodyPose();
+            require(parts[0].getBoundingBox().contains(pose.headWorld()),
+                "HEAD hit volume must follow the authoritative head anchor.");
+            require(parts[1].getBoundingBox().contains(pose.neckWorld()),
+                "NECK hit volume must follow the authoritative neck anchor.");
+            require(parts[2].getBoundingBox().contains(pose.torsoWorld()),
+                "TORSO hit volume must follow the authoritative torso anchor.");
+            AABB culling = hunter.getBoundingBoxForCulling();
+            require(culling.contains(pose.headWorld()) && culling.contains(pose.neckWorld()) &&
+                    culling.contains(pose.torsoWorld()),
+                "Renderer culling bounds must include all articulated regions.");
+
+            ServerLevel level = helper.getLevel();
+            assertPacketTarget(level, parts[0], "HUNTER HEAD");
+            assertPacketTarget(level, parts[1], "HUNTER NECK");
+            assertPacketTarget(level, parts[2], "HUNTER TORSO");
+
+            AABB headBounds = parts[0].getBoundingBox();
+            require(level.getEntities(hunter, headBounds.inflate(0.01), entity -> entity == parts[0])
+                    .contains(parts[0]),
+                "AABB queries must find the Hunter head independently of its parent.");
+            require(parts[0].hurt(level.damageSources().generic(), 1.0F),
+                "Hunter HEAD must delegate damage to its parent.");
+            require(hunter.lastHitRegion() == Hunter.HitRegion.HEAD && hunter.hitSequence() == 1,
+                "Hunter must record the HEAD region exactly once.");
+        });
+
+        helper.runAtTickTime(24, () -> {
+            require(hunter.lastHitRegion() == Hunter.HitRegion.HEAD && hunter.hitSequence() == 1,
+                "The accepted HEAD hit record must remain stable until another hit is accepted.");
+            require(hunter.getParts()[1].hurt(helper.getLevel().damageSources().generic(), 1.0F),
+                "Hunter NECK must delegate damage to its parent.");
+            require(hunter.lastHitRegion() == Hunter.HitRegion.NECK && hunter.hitSequence() == 2,
+                "Hunter must record the NECK region exactly once.");
+        });
+
+        helper.runAtTickTime(47, () -> {
+            require(hunter.lastHitRegion() == Hunter.HitRegion.NECK && hunter.hitSequence() == 2,
+                "The accepted NECK hit record must remain stable until another hit is accepted.");
+            require(hunter.getParts()[2].hurt(helper.getLevel().damageSources().generic(), 1.0F),
+                "Hunter TORSO must delegate damage to its parent.");
+            require(hunter.lastHitRegion() == Hunter.HitRegion.TORSO && hunter.hitSequence() == 3,
+                "Hunter must record the TORSO region exactly once.");
+        });
+
+        helper.runAtTickTime(70, () -> {
+            PartEntity<?>[] parts = hunter.getParts();
+            for (PartEntity<?> part : parts) {
+                require(helper.getLevel().getPartEntities().contains(part),
+                    "Hunter child parts must remain registered while the parent exists.");
+            }
+            hunter.discard();
+            for (PartEntity<?> part : parts) {
+                require(!helper.getLevel().getPartEntities().contains(part),
+                    "Removing Hunter must unregister every child part.");
+            }
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage");
+            helper.succeed();
+        });
+    }
 }

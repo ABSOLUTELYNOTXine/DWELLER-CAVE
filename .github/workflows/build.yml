@@ -54,9 +54,14 @@ jobs:
           }
 
           $gameTestLog = Get-Content -LiteralPath $logPath -Raw
-          $successMarker = "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage"
-          if (-not $gameTestLog.Contains($successMarker)) {
-            throw "Forge GameTest server exited without completing multipartProbeRegistersAndRoutesDamage."
+          $successMarkers = @(
+            "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage",
+            "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage"
+          )
+          foreach ($successMarker in $successMarkers) {
+            if (-not $gameTestLog.Contains($successMarker)) {
+              throw "Forge GameTest server exited without completing required test marker: $successMarker"
+            }
           }
 
           $fatalMarkers = @(
