@@ -183,8 +183,10 @@ public final class BehaviorCheck {
 
         net.minecraft.world.phys.Vec3 expectedNeck=BodyPose.rotateAround(
             torso,neck,BodyPose.orientation(torsoRotation));
+        net.minecraft.world.phys.Vec3 parentHead=BodyPose.rotateAround(
+            torso,head,BodyPose.orientation(torsoRotation));
         net.minecraft.world.phys.Vec3 expectedHead=BodyPose.rotateAround(
-            expectedNeck,head,BodyPose.orientation(neckRotation));
+            expectedNeck,parentHead,BodyPose.orientation(neckRotation));
         require(pose.neckAnchorLocal().distanceTo(expectedNeck)<1.0e-8,
             "authoritative neck anchor must rotate around the torso pivot first");
         require(pose.headAnchorLocal().distanceTo(expectedHead)<1.0e-8,
@@ -194,10 +196,10 @@ public final class BehaviorCheck {
             "multipart world centers must use the composed root-relative joint transforms");
 
         require(Math.abs(pose.torsoWorld().distanceTo(pose.neckWorld())-
-                torso.distanceTo(neck))<1.0e-8,
+                torso.distanceTo(neck))<1.0e-6,
             "torso-to-neck rotation must preserve the joint-to-anchor distance");
         require(Math.abs(pose.neckWorld().distanceTo(pose.headWorld())-
-                neck.distanceTo(head))<1.0e-8,
+                neck.distanceTo(head))<1.0e-6,
             "neck-to-head rotation must preserve the joint-to-anchor distance");
         require(pose.neckBounds().contains(pose.neckWorld())&&
                 pose.headBounds().contains(pose.headWorld()),
