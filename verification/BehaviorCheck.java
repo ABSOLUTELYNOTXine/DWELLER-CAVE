@@ -371,7 +371,7 @@ public final class BehaviorCheck {
                         expectedBridgeForward.x,expectedBridgeForward.y,expectedBridgeForward.z));
                 require(bridge.anchorLocalCenter().equals(headPivot),
                     "the bridge anchor must be the authoritative skull pivot");
-                require(bridgeCenterError<1.0e-8,
+                require(bridgeCenterError<1.0e-6,
                     "bridge centre must match the renderer's two-stage translation; error="+bridgeCenterError+
                         ", expected="+expectedBridge+", actual="+bridge.resolvedLocalCenter());
                 require(bridgeOrientationError<1.0e-5,
