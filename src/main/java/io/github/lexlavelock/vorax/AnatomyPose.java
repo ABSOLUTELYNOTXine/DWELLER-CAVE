@@ -97,6 +97,15 @@ final class AnatomyPose {
         addLink(regions,frame,supportRotation,AnatomyRegion.NECK,neckPivot,neckPivot,headPivot,neckJointLocal);
         addPoint(regions,frame,supportRotation,AnatomyRegion.SKULL,
             pose.head().localCenter(),headPivot,skullLocal);
+
+        // Appendage transforms are authored by the same server-side
+        // two-bone kinematics that the procedural renderer uses.
+        for(Map.Entry<AnatomyRegion,BodyPose.MeshPose> entry:pose.appendages().entrySet()){
+            AnatomyRegion region=entry.getKey();
+            BodyPose.MeshPose mesh=entry.getValue();
+            addPoint(regions,frame,supportRotation,region,
+                mesh.anchorLocalCenter(),mesh.resolvedLocalCenter(),mesh.localOrientation());
+        }
         return new AnatomyPose(frame,regions);
     }
 
@@ -105,7 +114,7 @@ final class AnatomyPose {
                                 Vec3 anchorLocal,Vec3 startLocal,Vec3 endLocal,
                                 Quaternionf fallbackOrientation){
         Vec3 delta=endLocal.subtract(startLocal);
-        Quaternionf local=directionOrientation(delta,fallbackOrientation);
+        Quaternionf local=directionOrientation(startLocal,endLocal,fallbackOrientation);
         Vec3 center=startLocal.add(endLocal).scale(.5);
         Quaternionf world=BodyPose.combineOrientation(supportRotation,local);
         regions.put(region,new PartPose(region,anchorLocal,center,
@@ -121,11 +130,8 @@ final class AnatomyPose {
             frame.toWorld(resolvedLocal),local,world,region.geometry()));
     }
 
-    private static Quaternionf directionOrientation(Vec3 delta,Quaternionf fallback){
-        double length=delta.length();
-        if(!Double.isFinite(length)||length<1.0e-8)return copyNormalized(fallback);
-        return new Quaternionf().rotationTo(0,1,0,
-            (float)(delta.x/length),(float)(delta.y/length),(float)(delta.z/length)).normalize();
+    private static Quaternionf directionOrientation(Vec3 start,Vec3 end,Quaternionf fallback){
+        return AnatomyKinematics.orientationAlongY(start,end,fallback);
     }
 
     private static Quaternionf copyNormalized(Quaternionf value){
