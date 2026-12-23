@@ -34,8 +34,25 @@ public final class Encounter {
     final LinkedHashMap<BlockPos,Plug> plugs=new LinkedHashMap<>();
     final Map<UUID,Clock> clocks=new HashMap<>();
     final Set<Hunter> active=new HashSet<>();
-    record Noise(Vec3 point,long time,int range){}
+    static final class Noise {
+        private final Vec3 point;
+        private final long time;
+        private final int range;
+        private CaveAcoustics.Field field;
+        Noise(Vec3 point,long time,int range){this.point=point;this.time=time;this.range=range;}
+        Vec3 point(){return point;}
+        long time(){return time;}
+        int range(){return range;}
+        boolean reaches(ServerLevel level,BlockPos listener){
+            if(field==null)field=CaveAcoustics.flood(level,point,range,8192);
+            return field.contains(listener);
+        }
+    }
     record Scent(Vec3 point,long time){}
+    static int movementNoiseRange(boolean crouching,boolean sprinting,boolean swimming){
+        if(crouching)return 0;
+        return swimming?28:sprinting?44:22;
+    }
     static final class Trail {
         Vec3 prev;
         Noise sound;
@@ -44,24 +61,25 @@ public final class Encounter {
     }
     final Map<UUID,Trail> trails=new HashMap<>();
     static void dig(BlockEvent.BreakEvent e){
-        if(e.getPlayer() instanceof ServerPlayer p&&p.level() instanceof ServerLevel l)noise(l,p,e.getPos(),34);
+        if(e.getPlayer() instanceof ServerPlayer p&&p.level() instanceof ServerLevel l)noise(l,p,e.getPos(),80);
     }
     private static void noise(ServerLevel l,ServerPlayer p,BlockPos pos,int radius){
         Encounter state=LEVELS.get(l);
         if(state==null||state.active.isEmpty()||p.isSpectator()||p.isCreative())return;
-        state.trails.computeIfAbsent(p.getUUID(),k->new Trail()).sound=new Noise(pos.getCenter(),l.getGameTime(),radius);
+        state.trails.computeIfAbsent(p.getUUID(),k->new Trail()).sound=new Noise(p.position().add(0,p.getBbHeight()*.45,0),l.getGameTime(),radius);
     }
     void sample(ServerLevel l){
         if(active.isEmpty()){trails.clear();return;}
         long now=l.getGameTime();
         for(ServerPlayer p:l.players()){
-            if(!eligible(p)||active.stream().noneMatch(h->h.distanceToSqr(p)<62*62))continue;
+            if(!eligible(p)||active.stream().noneMatch(h->h.distanceToSqr(p)<82*82))continue;
             Trail t=trails.computeIfAbsent(p.getUUID(),k->new Trail());
             t.sampled=now;
-            if(t.prev!=null&&!p.isCrouching()&&!p.isSilent()&&(p.onGround()||p.isInWater())){
+            int noiseRange=movementNoiseRange(p.isCrouching(),p.isSprinting(),p.isInWater());
+            if(t.prev!=null&&noiseRange>0&&!p.isSilent()&&(p.onGround()||p.isInWater())){
                 double step=p.position().subtract(t.prev).horizontalDistanceSqr();
-                if(step>.045&&step<16&&(t.sound==null||now-t.sound.time()>=5))
-                    t.sound=new Noise(p.position().add(0,.4,0),now,p.isSprinting()?34:p.isInWater()?25:18);
+                if(step>.045&&step<16&&(t.sound==null||now-t.sound.time()>=8))
+                    t.sound=new Noise(p.position().add(0,.4,0),now,noiseRange);
             }
             t.prev=p.position();
             while(!t.marks.isEmpty()&&now-t.marks.getFirst().time()>160)t.marks.removeFirst();
@@ -84,8 +102,8 @@ public final class Encounter {
         if(e.getEntity() instanceof ServerPlayer p && e.getLevel() instanceof ServerLevel l){
             Encounter state=of(l);
             if(state.active.isEmpty())return;
-            if(state.active.stream().noneMatch(h->h.distanceToSqr(p)<64*64))return;
-            noise(l,p,e.getPos(),24);
+            if(state.active.stream().noneMatch(h->h.distanceToSqr(p)<82*82))return;
+            noise(l,p,e.getPos(),48);
             if(e.getPlacedBlock().getBlock() instanceof DoorBlock&&e.getPlacedBlock().is(BlockTags.WOODEN_DOORS)){
                 boolean upperHalf=e.getPlacedBlock().getValue(DoorBlock.HALF)==
                     net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
