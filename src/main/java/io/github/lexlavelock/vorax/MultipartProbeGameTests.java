@@ -396,7 +396,8 @@ public final class MultipartProbeGameTests {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,4));
         hunter.setYRot(0);
         hunter.setYHeadRot(0);
-        hunter.entityData.set(Hunter.TEMPERAMENT,BehaviorProfile.ORDINARY.id());
+        require(hunter.temperament()==BehaviorProfile.ORDINARY,
+            "A summoned Hunter must default to the ordinary wildlife profile.");
         var cow=helper.spawn(EntityType.COW,new BlockPos(6,2,10));
         cow.setNoAi(true);
         cow.setPersistenceRequired();
