@@ -22,7 +22,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
  * This intentionally tests the isolated probe. It does not claim that Hunter itself
  * has production multipart hit regions or that a live client connection is covered.
  */
-@GameTestHolder(value = Vorax.ID, namespace = Vorax.ID)
+@GameTestHolder(Vorax.ID)
 public final class MultipartProbeGameTests {
     private static final org.slf4j.Logger LOGGER =
         org.slf4j.LoggerFactory.getLogger(MultipartProbeGameTests.class);
@@ -30,7 +30,7 @@ public final class MultipartProbeGameTests {
     private MultipartProbeGameTests() {}
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "empty", timeoutTicks = 90)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
     public static void multipartProbeRegistersAndRoutesDamage(GameTestHelper helper) {
         MultipartProbe probe = helper.spawn(Vorax.MULTIPART_PROBE.get(), new BlockPos(1, 2, 1));
         probe.setNoGravity(true);
