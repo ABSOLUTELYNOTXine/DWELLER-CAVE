@@ -43,7 +43,7 @@ Surface proves route topology, not full locomotion. The root still uses a postur
 ## Verification boundaries
 
 - The deterministic BehaviorCheck covers vision cone angles, movement-noise ranges, strict prey retention and existing pose / navigation geometry.
-- A new Forge GameTest checks that sound reaches around an open cave corner but fails when the divider is sealed. Its result must be confirmed in the current CI run before treating the acoustic implementation as verified.
+- Forge GameTest `caveEchoTravelsAroundCornerButNotThroughWall` passed in CI #130. It carves a closed chamber, leaves one deliberate opening in the divider, confirms the flood reaches that opening and listener, and confirms the solid direct-path cell is excluded. The same test seals the opening and verifies the listener is no longer reachable.
 - The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
 - All three visual profiles must remain identical; only AI decisions may differ.
 - The current three PartEntity regions are prototypes, not final per-model-part hitboxes.

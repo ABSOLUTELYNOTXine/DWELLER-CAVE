@@ -1,7 +1,7 @@
 # Forge 1.20.1 multipart entity API audit
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
-**Status:** The isolated multipart probe is runtime-verified on the pinned Forge 47.4.28 / Java 17 target. CI run [#75](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51351493315), commit `1c33d14`, started one Forge GameTest, logged `VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage`, and reported `All 1 required tests passed`. The test verified server part registration/removal, child-ID lookup, AABB selection outside the parent bounds, exactly-once parent damage delegation, and `ServerboundInteractPacket` serialization/deserialization resolving HEAD, NECK, and TORSO to the exact child objects. CI also passed its fail-fast log-marker gate before checksum and artifact upload. The earlier runs #59, #62, #65, and #66 were false positives caused by the invalid stun modifier UUID; that startup issue is fixed. This result covers the isolated `MultipartProbe`, not production `Hunter`. Live client tracking, client ray selection, network packet-handler dispatch, and the complete player attack path remain unverified.  
+**Status:** The isolated multipart probe and the production Hunter's three-region proxy integration are runtime-verified on the pinned Forge 47.4.28 / Java 17 target. CI run [#130](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51415297241), commit `ae19026db740a3367592b6de23a41ea0cbcf061b`, passed all seven required Forge GameTests. The production test verifies three cached HEAD / NECK / TORSO child parts, unique and resolvable child IDs, parent tracking bounds, independent AABB lookup, packet target round-trips, exactly-once parent damage delegation, and cleanup when the parent is removed. Its centers use server-authored BodyPose data, including hierarchical torso-to-neck and torso-plus-neck transforms for the head, matched by the procedural renderer. CI #130 also passed targetless wandering, obstacle-jump geometry, staged glass impacts, floor/wall/ceiling route topology, and the deliberately opened / sealed cave-echo path. The workflow found every completion marker and uploaded the Forge JAR. These are server-side tests. Live client tracking, client ray selection, network packet-handler dispatch, the complete Player.attack path, and per-mesh anatomical hit regions remain unverified.  
 **Source snapshot inspected:** MinecraftForge `1.20.x`, commit `9bdb05a3ccdf1a2c849013fe3dac646d47083f37`. The pinned Forge build remains the final compatibility check.
 
 ## Parent entity contract
@@ -61,16 +61,17 @@ This is a reference pattern, not proof that Raymond's exact pose and multiplayer
 
 ## Raymond implementation boundary
 
-The current runtime still has one root `Hunter` AABB. The procedural renderer is client-side and does not supply server-authoritative segment positions. Multipart support must wait for a stable body-pose source.
+The runtime still has one posture-sized root `Hunter` AABB for ordinary entity/world collision. The production entity now exposes three cached child parts: HEAD, NECK, and TORSO. Their server-authored centers come from `BodyPose`; neck and head centers apply the shared parent-to-child rotations used by the procedural renderer. CI #130 verifies their registration, ID resolution, AABB query participation, packet target lookup, exactly-once parent damage routing, and parent-removal cleanup.
 
-The planned order is:
+This is not the final anatomy system. The three child AABBs are coarse axis-aligned proxies, not fitted hit volumes for the visible meshes. Limb transforms, client clearance corrections, gaze/jaw secondary motion, and the authoritative selection geometry are not yet represented by one shared server/client anatomy state. The root AABB is also still separate from any future head-only world collider.
 
-1. Define the stable root/navigation anchor and a shared head/neck/torso pose representation.
-2. Derive cached head, neck, and torso part positions from that pose on server and client.
-3. Add the parent multipart contract and deterministic child ID assignment.
-4. Route each part hit through one parent damage entry point with a stable region enum.
-5. Keep parts out of block collision, movement resolution, and independent saving.
-6. Refine broad AABB candidates against oriented hit regions only if in-game tests require it.
+The remaining order is:
+
+1. Extend the authoritative pose from the torso/neck/head chain to every independently rendered major anatomical part, including both arm and leg chains.
+2. Make the renderer consume those same transforms while keeping cosmetic-only animation separate and bounded.
+3. Derive conservative PartEntity broad-phase bounds from those transforms, then perform a transformed narrow-phase selection for the exact visible mesh region.
+4. Preserve the stable part identity through the parent damage entry point, without making parts block movement, collide with terrain, or save independently.
+5. Verify client tracking, ray selection, the complete Player.attack path, and multiplayer latency on a dedicated server/client.
 
 Multipart parts are for hit selection. They are **not** a replacement for the world-block collider, soft body constraints, or a server-authoritative head sweep.
 
