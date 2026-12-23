@@ -238,7 +238,7 @@ final class BodyPose {
                 .27-.22*armSwing);
 
             double strike=attackBlend(action,actionAge);
-            if(Hunter.isStrike(action)&&sign==swingSide){
+            if(isStrikeAction(action)&&sign==swingSide){
                 Vec3 target=switch(action){
                     case Hunter.SWIPE -> new Vec3(sign*1.28,1.24,1.42);
                     case Hunter.HAMMER -> new Vec3(sign*.50,3.38,.18);
@@ -274,9 +274,32 @@ final class BodyPose {
         return result;
     }
 
+    private static boolean isStrikeAction(int action){
+        return action==Hunter.SWIPE||action==Hunter.HAMMER||
+            action==Hunter.REEL||action==Hunter.MAUL;
+    }
+
+    private static int strikeWindup(int action){
+        return switch(action){
+            case Hunter.HAMMER -> 18;
+            case Hunter.REEL -> 10;
+            case Hunter.MAUL -> 14;
+            default -> 11;
+        };
+    }
+
+    private static int strikeRecovery(int action){
+        return switch(action){
+            case Hunter.HAMMER -> 20;
+            case Hunter.REEL -> 12;
+            case Hunter.MAUL -> 16;
+            default -> 13;
+        };
+    }
+
     private static double attackBlend(int action,int age){
-        if(!Hunter.isStrike(action))return 0;
-        int wind=Hunter.windup(action),recovery=Hunter.recovery(action);
+        if(!isStrikeAction(action))return 0;
+        int wind=strikeWindup(action),recovery=strikeRecovery(action);
         double enter=smooth01((age+1.0)/Math.max(1,wind));
         double leave=smooth01((wind+recovery-age)/Math.max(1,recovery*.45));
         return enter*leave;
