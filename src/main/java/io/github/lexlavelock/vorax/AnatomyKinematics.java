@@ -44,10 +44,10 @@ final class AnatomyKinematics {
         Vec3 axis;
         if(!Double.isFinite(span))throw new IllegalArgumentException("Non-finite two-bone span");
         if(span<MIN_SPAN){
-            // Match the renderer's established zero-span fallback: treat the
-            // folded chain as a one-block reference axis, not a near-zero span.
+            // Choose only a stable reference direction here. The requested
+            // span is then clamped to the true minimum reach of both links.
             axis=new Vec3(0,1,0);
-            span=1.0;
+            span=0.0;
         }else{
             axis=delta.scale(1.0/span);
         }
