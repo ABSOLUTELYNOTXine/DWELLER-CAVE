@@ -59,7 +59,8 @@ jobs:
             "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage",
             "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
             "VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise",
-            "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact"
+            "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
+            "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {

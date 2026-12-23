@@ -179,6 +179,44 @@ public final class MultipartProbeGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
+    public static void surfaceRouteTransitionsFloorWallCeiling(GameTestHelper helper) {
+        for(int x=1;x<=5;x++){
+            for(int z=1;z<=9;z++){
+                helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+            }
+        }
+        for(int y=2;y<=5;y++){
+            for(int z=1;z<=9;z++){
+                helper.setBlock(new BlockPos(5,y,z),Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        helper.runAtTickTime(1,()->{
+            Surface surface=new Surface(helper.getLevel());
+            BlockPos start=helper.absolutePos(new BlockPos(2,2,5));
+            BlockPos end=helper.absolutePos(new BlockPos(3,5,5));
+            Surface.Route route=surface.find(start,end,false,512);
+            require(route.reached(),
+                "A supported floor-to-wall-to-ceiling route must reach its target.");
+            boolean floor=false,wall=false,ceiling=false;
+            for(Surface.Step step:route.steps()){
+                int support=surface.support(step.pos());
+                require((support&(1<<step.face().ordinal()))!=0,
+                    "Every route node must retain its declared support face: "+step);
+                floor|=step.face()==net.minecraft.core.Direction.DOWN;
+                wall|=step.face()==net.minecraft.core.Direction.EAST;
+                ceiling|=step.face()==net.minecraft.core.Direction.UP;
+            }
+            require(floor&&wall&&ceiling,
+                "The route must contain floor, east-wall and ceiling contacts.");
+            LOGGER.info("VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling");
+            helper.succeed();
+        });
+    }
+
     private static void assertPacketTarget(ServerLevel level, PartEntity<?> part, String region) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
