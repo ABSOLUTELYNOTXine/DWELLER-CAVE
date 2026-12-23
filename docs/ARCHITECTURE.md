@@ -128,19 +128,11 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ## Important current gaps
 
-### 1. Damage regions exist; facial coverage and live attack integration remain open
+### 1. Final anatomy geometry remains open
 
-The physical root is still one posture-sized `Hunter` AABB. Separate from it, the active branch registers sixteen damage-only `PartEntity` children: HEAD, NECK, TORSO, WAIST, both upper arms, forearms and palms, and both thighs, shins and feet. Their broad-phase boxes are driven by server-authored `AnatomyPose` transforms, and the server performs nearest-hit oriented-OBB selection rather than treating the child AABB as the final shape.
+The branch still contains a legacy `PartEntity` / OBB prototype and automated regression coverage for it. That implementation is not the accepted anatomy geometry architecture and must not be treated as completed. The separate `MultipartProbe` is only a Forge API regression fixture.
 
-The twelve appendage transforms use shared two-bone kinematics, pass through server cave-clearance fitting, and are synchronized in a packed pose payload for client interpolation. The production multipart GameTest verifies all sixteen child IDs, packet target lookup, per-part bounds, ray selection, one accepted parent-damage call per child and cleanup (CI #200/#204). The isolated three-region `MultipartProbe` remains a separate Forge API regression test.
-
-Muzzle, bridge and jaw do not yet have their own solved transforms. The central head/neck/trunk renderer still has additional procedural and clearance stages that need live alignment validation. Real client tracking, latency, packet-handler dispatch, client ray selection and the complete `Player.attack` path remain open; see `docs/FORGE-MULTIPART-AUDIT.md`.
-
-The future design must keep three concepts independent:
-
-- the physical collider that prevents movement through the world;
-- the selectable / damage volumes that determine which body region was hit;
-- the soft anatomical constraints that keep body segments connected without acting as rigid world blockers.
+The final model geometry must remain non-colliding and separate from the root world collider, navigation, entity pushing, and the soft constraints that connect body segments. The current legacy child-entity path does not satisfy this requirement. Live client presentation and the final geometry layer remain unfinished; see `docs/FORGE-MULTIPART-AUDIT.md` for the archived history.
 
 ### 2. Central inertia exists; complete contact-coupled body solving remains open
 
@@ -152,7 +144,7 @@ The server advances a mass-weighted head-to-neck-to-torso spring chain for cente
 
 ### 4. Collision responsibilities are split across incompatible layers
 
-The server owns the root collider and authoritative movement; it remains posture-sized and axis-aligned even when the visible body attaches to a wall or ceiling. `BodyFrame` defines the shared six-face basis. `BodyPose` advances the mass-weighted central head/neck/torso chain and solves twelve appendage transforms with shared two-bone IK. `AnatomyPose` converts solved transforms into sixteen OBB damage regions. `Hunter` fits appendage volumes against cave geometry, synchronizes their packed local endpoints/orientations, and updates the sixteen `PartEntity` children. `VoraxClient` interpolates and consumes synchronized limb transforms when the complete set is present; central head/neck/trunk rendering still has extra procedural and clearance stages. This is a server-authoritative first pass for limb damage, not a final unified visual/physical solver. The root collider, head-led world sweep, complete support-contact constraints and in-game rendered-vs-hitbox calibration remain open.
+The server owns the root collider and authoritative movement; it remains posture-sized and axis-aligned even when the visible body attaches to a wall or ceiling. `BodyFrame` defines the shared six-face basis. `BodyPose` advances the mass-weighted central head/neck/torso chain and solves twelve appendage transforms with shared two-bone IK. `AnatomyPose` and the production `PartEntity` children remain part of the legacy region prototype, not the accepted final geometry. `Hunter` still synchronizes packed appendage transforms, and `VoraxClient` interpolates and consumes them when the complete set is present; central head/neck/trunk rendering still has extra procedural and clearance stages. This is not a final unified visual/physical solver. The root collider, head-led world sweep, complete support-contact constraints and in-game rendered-vs-hitbox calibration remain open.
 
 ### 5. Oversized central classes
 
@@ -173,7 +165,7 @@ The target structure should separate responsibilities without replacing working 
 | Locomotion controller | movement, posture, jump execution | sound asset licensing |
 | Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
 | Collision model | world-blocking collider(s) | body-part damage selection |
-| Hit-region system | sixteen server-side central/limb OBB regions and damage routing | world navigation |
+| Model geometry | legacy region prototype only; final geometry remains open | world collision, entity pushing, navigation |
 | Renderer | client interpolation and mesh presentation | authoritative AI or damage |
 | Audio director | cue selection, cooldowns, subtitles | gait phase calculation |
 

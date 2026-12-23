@@ -30,7 +30,7 @@ The branch still contains a Forge `PartEntity` probe and a production child-enti
 - `AggressiveFlank` derives a horizontal heading from player view/movement and scores only rear-hemisphere candidates. `Hunter` commits only after `Surface` proves a connected route; scoring includes route cost, distance, block light and occlusion. The route is bounded by last-confirmed perception memory.
 - `AnatomyKinematics` is the shared deterministic two-bone joint solver used by server `BodyPose` and client `VoraxClient`. It handles degenerate poles and coincident endpoints without normalizing zero vectors.
 - `BodyPose` defines central posture anchors, the mass-weighted head/neck/torso spring chain, and twelve appendage transforms. Server two-bone IK is driven by traveled-distance gait and action-aware hand targets; `Hunter` fits limb OBBs against cave geometry before publishing them.
-- `AnatomyPose` and `AnatomyRegion` convert server transforms into sixteen OBB regions. Muzzle, bridge and jaw remain unresolved rather than receiving guessed transforms.
+- `AnatomyPose` and `AnatomyRegion` still support the legacy server-region prototype and its regression checks; they do not define the accepted final model geometry.
 - `Hunter` packs the twelve appendage endpoint/orientation transforms into synchronized entity data. `VoraxClient` interpolates and consumes them for limb rendering when the complete set is present. Central head/neck/trunk rendering still has additional procedural and clearance stages, so exact visual alignment requires live calibration.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.
 - `Surface` stores route-search cost by packed block position and a six-slot face array, keeping multiple valid support states distinct without per-node key allocations.
@@ -49,7 +49,7 @@ These are shared behavior / world-interaction systems. They must not create alte
 | `AggressiveFlank` | Pure heading, rear-hemisphere candidate validation and route/light/occlusion scoring. | Called by `Hunter`; the actual route is still validated by `Surface`. |
 | `VisionModel` | Support-frame sight direction with primary/peripheral and elevation limits. | Called by `Hunter` for player and wildlife recognition. |
 | `AnatomyKinematics` | Registry-independent two-bone joint projection and stable segment orientation. | Shared by server `BodyPose` and client `VoraxClient`; deterministic checks cover mirrored and degenerate inputs. |
-| `AnatomyRegion` / `AnatomyPose` | Stable mesh-region catalogue, server OBB transforms and nearest ray selection. | Produced from `BodyPose`; consumed by Hunter multipart children, damage routing and client pose data. |
+| `AnatomyRegion` / `AnatomyPose` | Legacy region prototype and regression checks only. | Not the accepted final model geometry; separate from movement and world collision. |
 | `Forage` | Optional opening-roam detour that seeks eligible adult zombies in dark cave areas, checks a safe lift, and runs the feeding sequence. | Owned by `Hunter`; uses `Surface` and `Encounter.clear`; controlled by server config. |
 
 `Encounter` is not just a spawn timer. Its trail records distinguish recent sound evidence from spaced scent marks, allowing `Hunter` to track a player without continuously knowing the player's exact current location. The records are per player and per dimension, and are cleaned as players leave range or the server stops.
@@ -103,7 +103,7 @@ VoraxClient → Skin renderer → Motion state
                 └── Tremor presentation events
 ```
 
-The renderer still adds client interpolation, jaw/gaze animation, effects and some central-body clearance stages. Limb transforms now come from the synchronized server pose, and the same server-side OBBs are used for damage selection. Central mesh calibration and the final root/head collision solution remain unfinished.
+The renderer still adds client interpolation, jaw/gaze animation, effects and some central-body clearance stages. Limb transforms come from the synchronized server pose. The old server-side OBB / PartEntity path remains legacy prototype code, not the accepted final anatomy geometry. Central mesh calibration and the final root/head collision solution remain unfinished.
 
 ## Refactoring cautions
 
