@@ -14,7 +14,7 @@ import java.util.zip.ZipFile;
 
 /** Verifies that the procedural jaw envelope uses the same 20 Hz timeline as each OGG clip. */
 public final class SoundTimingCheck {
-    private static final Pattern SOUND = Pattern.compile("\\"vorax:([a-zA-Z0-9_]+)\\"");
+    private static final Pattern SOUND = Pattern.compile("vorax:([a-zA-Z0-9_]+)");
     private static final Set<String> NO_ENVELOPE = Set.of("bite0", "blow0", "rattle0", "scrape0");
 
     private SoundTimingCheck() {}
