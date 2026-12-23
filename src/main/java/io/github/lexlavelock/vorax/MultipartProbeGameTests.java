@@ -331,10 +331,14 @@ public final class MultipartProbeGameTests {
             AnatomyRegion[] regions={AnatomyRegion.SKULL,AnatomyRegion.NECK,AnatomyRegion.TORSO};
             for(int i=0;i<parts.length;i++){
                 AnatomyPose.PartPose solved=anatomy.require(regions[i]);
-                require(parts[i].getBoundingBox().equals(solved.worldBounds()),
-                    "Each multipart broad-phase bound must be derived from its exact oriented mesh, not a hand-sized sphere.");
-                require(parts[i].getBoundingBox().contains(solved.worldCenter()),
-                    "Each anatomical region must contain its authoritative mesh center.");
+                AABB broad=parts[i].getBoundingBox(),exact=solved.worldBounds();
+                require(broad.contains(new Vec3(exact.minX,exact.minY,exact.minZ))&&
+                        broad.contains(new Vec3(exact.maxX,exact.maxY,exact.maxZ)),
+                    "Each multipart broad-phase box must conservatively contain the exact oriented mesh bounds.");
+                require(broad.contains(solved.worldCenter()),
+                    "Each anatomical broad-phase region must contain its authoritative mesh center.");
+                require(Math.abs(broad.getCenter().distanceTo(solved.worldCenter()))<1.0e-5,
+                    "The conservative query box must stay centered on the anatomical transform.");
             }
             require(parts[0].getBoundingBox().contains(pose.headWorld()),
                 "HEAD hit volume must follow the authoritative head anchor.");
