@@ -302,7 +302,7 @@ final class Skin extends EntityRenderer<Hunter> {
         if(h.action()!=m.action){m.action=h.action();m.actionStart=t;}
         Quaternionf desired=orientation(h,partial);
         if(m.rotation==null){m.rotation=desired;m.heading=h.getYRot();}
-        else m.rotation.slerp(desired,damp(dt,m.action==Hunter.LEAP?.48f:.25f));
+        else m.rotation.slerp(desired,damp(dt,m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP?.48f:.25f));
         float angle=Mth.rotLerp(partial,h.yRotO,h.getYRot());
         m.heading=Mth.rotLerp(damp(dt,.188f),m.heading,angle);
         m.turn=Mth.lerp(damp(dt,.39f),m.turn,Mth.clamp(-Mth.wrapDegrees(angle-m.heading)*.015f,-.84f,.84f));
@@ -332,7 +332,7 @@ final class Skin extends EntityRenderer<Hunter> {
     // Blend a sequence of load-bearing poses. Fold before reaching a lintel,
     // then let the pelvis clear the exit before bringing the shoulders up.
     private void posture(Hunter h,Motion m,float partial,float t,boolean first){
-        boolean airborne=m.action==Hunter.LEAP||m.action==Hunter.COIL||m.action==Hunter.LAND;
+        boolean airborne=m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP||m.action==Hunter.COIL||m.action==Hunter.LAND;
         boolean floor=clearance.horizontal()&&!airborne;
         float dt=first?20:m.dt;
         // The server commits to a passage along the route, independent of head yaw.
@@ -438,7 +438,7 @@ final class Skin extends EntityRenderer<Hunter> {
     private static void attention(Hunter h,Motion m,float partial,float dt,float t){
         float elapsed=t-m.actionStart;
         m.coil=Mth.lerp(damp(dt,.47f),m.coil,m.action==Hunter.COIL?.17f+.83f*Stride.ease(elapsed/6.8f):0);
-        m.air=Mth.lerp(damp(dt,.59f),m.air,m.action==Hunter.LEAP?1:0);
+        m.air=Mth.lerp(damp(dt,.59f),m.air,m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP?1:0);
         m.impact=Mth.lerp(damp(dt,.55f),m.impact,m.action==Hunter.LAND?Stride.ease((elapsed+1)/2.85f)*Stride.ease((10-elapsed)/7):0);
         m.smell=Mth.lerp(damp(dt,.55f),m.smell,m.action==Hunter.SNIFF?pulse(elapsed,3*Hunter.BREATH_TICKS):0);
         m.hear=Mth.lerp(damp(dt,.55f),m.hear,m.action==Hunter.LISTEN?pulse(elapsed,26):0);

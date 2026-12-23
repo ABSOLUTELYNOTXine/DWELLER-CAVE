@@ -43,6 +43,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 - `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
 - `BehaviorProfile` defines curious, ordinary and aggressive temperaments; `SocialMemory` stores bounded, per-player familiarity for curious individuals.
 - `GlassBreaching` plans a posture-sized opening through tagged glass. Its in-game behavior remains unverified until tested in the port target.
+- `ObstacleJump` is a separate non-combat grounded hop planner and must not be merged into `Pounce`.
 - `HeadMotion` has damped head-motion response; it is not a complete server-authoritative head/neck/torso chain.
 - The server currently uses one posture-dependent whole-entity AABB. There is no dedicated head-only world collider and no independent head, neck, or torso damage hitbox.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material that must not be redistributed without permission.

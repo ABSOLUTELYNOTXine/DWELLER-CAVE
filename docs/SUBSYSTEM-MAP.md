@@ -19,6 +19,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 - `BehaviorProfile` defines the curious, ordinary, and aggressive individual profiles. The value is synchronized and saved on the parent entity.
 - `SocialMemory` keeps a bounded set of player familiarity records for curious individuals. It is not an ownership or taming system.
 - `GlassBreaching` plans a body-sized opening through tagged glass and validates the complete exit volume before removing blocks.
+- `ObstacleJump` plans a non-combat grounded hop over a finite low obstruction; it checks the full tucked-body swept volume and a supported landing.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.
 
 These are shared behavior / world-interaction systems. They must not create alternate render rigs or separate navigation graphs for each profile.

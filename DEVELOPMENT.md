@@ -65,7 +65,7 @@ The Gradle `check` task runs as part of `build`. GitHub Actions runs the build o
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
 
-CI run #23 passed all three checks on the Forge 1.20.1 port baseline. This validates packaging and the existing geometry/audio checks, not live gameplay.
+CI runs #23, #24 and #26 passed these checks on the Forge 1.20.1 port baseline. They validate compilation, atlas packaging, tunnel-pull geometry and audio resources; they do not replace live-game testing of profiles, blocks, jumps or movement. This validates packaging and the existing geometry/audio checks, not live gameplay.
 
 The separate `verification/client/Check.java` harness is still tied to the older NeoForge source and is not part of the Forge 1.20.1 build. Port those tests before using them; do not compile the old harness against the Forge development classpath.
 

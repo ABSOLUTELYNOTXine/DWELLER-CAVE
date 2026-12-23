@@ -32,8 +32,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add chase-speed shoulder breaching for wooden doors.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
 - [x] Slow movement through obstructing cobwebs rather than destroying them.
-- [ ] In-game verify door momentum, curious door inspection, mechanism restrictions and cobweb movement.
-- [ ] Add a dedicated obstacle-jump planner separate from combat pounce.
+- [ ] In-game verify door momentum, curious door inspection, mechanism restrictions, cobweb movement, and obstacle-jump takeoff / landing / recovery.
+- [x] Add a dedicated obstacle-jump planner separate from combat pounce.
 
 ## 3. Refactor without losing the working creature
 

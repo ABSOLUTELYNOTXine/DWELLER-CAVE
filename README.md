@@ -27,6 +27,9 @@ The inherited codebase contains a custom predator AI and movement system, includ
 
 - stalking, hunting, retreat, standoff, and target-selection states;
 - awareness and encounter tracking for player activity;
+- three persistent individual temperaments: curious, ordinary and aggressive;
+- individual familiarity memory for curious encounters;
+- contextual door interaction, wooden mechanism opening, glass breaching and a separate non-combat obstacle jump;
 - a custom support-surface route graph for floors, walls, and ceilings;
 - custom locomotion, climbing, pouncing, and ledge behavior;
 - a procedural creature renderer with fitted model geometry;

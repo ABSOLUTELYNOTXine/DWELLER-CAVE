@@ -62,9 +62,15 @@ These are design requirements, not all completed features:
 - Cobwebs: the current locomotion slows while the body overlaps a cobweb instead of tearing down unrelated webs.
 - Low obstacles: continue to use the existing support-surface step/climb route logic; it still needs more in-game characterization.
 - Low obstacles: step or climb over them when the existing movement system can do so.
-- Obstacle jumps: use a separate planner from combat pounce, and only when ordinary movement and a valid alternate route cannot clear a finite obstruction.
+- Obstacle jumps: a separate `ObstacleJump` planner now considers a grounded hop only after the support-surface route has stalled. It requires a low, finite obstruction and a reachable, supported landing area. The jump is non-combat and has its own cooldown and failure recovery.
 
 All destructive behavior must respect `mobGriefing`, Forge destruction hooks, block entity restrictions, and block-specific protections. The entity must not destroy surrounding wall material simply because it wants to pass through glass.
+
+## Obstacle jump implementation
+
+`ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor, upright, idle, and after repeated incomplete route searches. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
+
+The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
 
 ## Verification still required
 
@@ -75,8 +81,11 @@ A successful build is not in-game proof. Test each profile separately in a dispo
 - that a sudden approach can produce both retreat and defensive reactions;
 - that a curious grab releases gently and does not inherit the ordinary throw;
 - that aggressive recognition does not create a wall-penetrating shortcut;
+- that obstacle jumps only occur over finite low obstacles, never over gaps or through ceilings;
+- that a cancelled / obstructed jump recovers without leaving the creature in an airborne action;
 - that glass openings scale with posture and clear the whole body;
 - that multi-layer glass is handled without destroying stone, wood or other surrounding blocks;
+- that known wooden doors get the slower inspection behavior while iron doors / trapdoors remain untouched;
 - that cancelled destruction events leave the world unchanged and trigger a safe retry.
 
 Do not mark a behavior complete until its failure and cancellation paths have also been exercised in game.
