@@ -217,6 +217,42 @@ public final class MultipartProbeGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
+    public static void caveEchoTravelsAroundCornerButNotThroughWall(GameTestHelper helper) {
+        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+        }
+        for(int y=2;y<=5;y++)for(int i=0;i<=12;i++){
+            helper.setBlock(new BlockPos(0,y,i),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(12,y,i),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(i,y,0),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(i,y,12),Blocks.STONE.defaultBlockState());
+        }
+        // The divider blocks direct travel but has one opening around the corner.
+        for(int y=2;y<=5;y++)for(int z=1;z<=11;z++)if(z!=10)
+            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
+
+        helper.runAtTickTime(1,()->{
+            ServerLevel level=helper.getLevel();
+            Vec3 source=helper.absolutePos(new BlockPos(2,3,5)).getCenter();
+            BlockPos listener=helper.absolutePos(new BlockPos(10,3,5));
+            var openField=CaveAcoustics.flood(level,source,24,8192);
+            require(openField.contains(listener),
+                "A loud cave echo must route around the connected corner within its range.");
+
+            for(int y=2;y<=5;y++)
+                helper.setBlock(new BlockPos(6,y,10),Blocks.STONE.defaultBlockState());
+            var sealedField=CaveAcoustics.flood(level,source,80,8192);
+            require(!sealedField.contains(listener),
+                "A sealed divider must stop the acoustic path instead of transmitting through solid blocks.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall");
+            helper.succeed();
+        });
+    }
+
     private static void assertPacketTarget(ServerLevel level, PartEntity<?> part, String region) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
