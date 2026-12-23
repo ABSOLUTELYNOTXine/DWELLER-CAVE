@@ -57,6 +57,7 @@ final class BodySupport {
         boolean tunnel=low&&hunter.hands()==3&&hunter.side()==Direction.DOWN;
         int mask=0;
         double nominalX=0,nominalZ=0;
+        int nominalCount=0;
         List<Contact> contacts=new ArrayList<>(4);
         for(int index=0;index<4;index++){
             boolean hand=index>=2;
@@ -78,8 +79,9 @@ final class BodySupport {
             double startHeight=hunter.grade()!=0?(hand?1.32:.58):.46;
             double endHeight=hunter.grade()!=0?-2.85:-.38;
             Vec3 expected=new Vec3(x,startHeight,z);
-            nominalX+=x*.25;
-            nominalZ+=z*.25;
+            nominalX+=x;
+            nominalZ+=z;
+            nominalCount++;
             Vec3 start=frame.toWorld(expected);
             Vec3 end=frame.toWorld(new Vec3(x,endHeight,z));
             BlockHitResult hit=hunter.level().clip(new ClipContext(
@@ -92,6 +94,10 @@ final class BodySupport {
             mask|=1<<index;
             contacts.add(new Contact(index,frame.toLocal(hit.getLocation()),
                 start.distanceTo(hit.getLocation())));
+        }
+        if(nominalCount>0){
+            nominalX/=nominalCount;
+            nominalZ/=nominalCount;
         }
         return new Sample(mask,contacts,new Vec3(nominalX,0,nominalZ));
     }
