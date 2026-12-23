@@ -493,6 +493,13 @@ public final class MultipartProbeGameTests {
             }
         }
         for (int y = 121; y < 126; y++) {
+            for (int x = 1; x < 12; x++) {
+                for (int z = 1; z < 12; z++) {
+                    // The shared GameTest ServerLevel is not void; its
+                    // generated ocean can occupy an otherwise "empty" cell.
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+            }
             for (int edge = 0; edge <= 12; edge++) {
                 helper.setBlock(new BlockPos(0, y, edge), Blocks.STONE.defaultBlockState());
                 helper.setBlock(new BlockPos(12, y, edge), Blocks.STONE.defaultBlockState());
