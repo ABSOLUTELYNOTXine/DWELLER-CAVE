@@ -364,11 +364,19 @@ public final class BehaviorCheck {
                     new org.joml.Vector3f(0,0,1));
                 org.joml.Vector3f expectedBridgeForward=expectedBridgeLocal.transform(
                     new org.joml.Vector3f(0,0,1));
-                require(bridge.anchorLocalCenter().equals(headPivot)&&
-                        bridge.resolvedLocalCenter().distanceTo(expectedBridge)<1.0e-8&&
-                        new net.minecraft.world.phys.Vec3(actualBridgeForward.x,actualBridgeForward.y,actualBridgeForward.z)
-                            .distanceTo(new net.minecraft.world.phys.Vec3(expectedBridgeForward.x,expectedBridgeForward.y,expectedBridgeForward.z))<1.0e-5,
-                    "the bridge region must preserve the renderer's slope, joint offset and skull-relative orientation");
+                double bridgeCenterError=bridge.resolvedLocalCenter().distanceTo(expectedBridge);
+                double bridgeOrientationError=new net.minecraft.world.phys.Vec3(
+                    actualBridgeForward.x,actualBridgeForward.y,actualBridgeForward.z).distanceTo(
+                    new net.minecraft.world.phys.Vec3(
+                        expectedBridgeForward.x,expectedBridgeForward.y,expectedBridgeForward.z));
+                require(bridge.anchorLocalCenter().equals(headPivot),
+                    "the bridge anchor must be the authoritative skull pivot");
+                require(bridgeCenterError<1.0e-8,
+                    "bridge centre must match the renderer's two-stage translation; error="+bridgeCenterError+
+                        ", expected="+expectedBridge+", actual="+bridge.resolvedLocalCenter());
+                require(bridgeOrientationError<1.0e-5,
+                    "bridge axis must match the renderer's slope composed with skull orientation; error="+
+                        bridgeOrientationError+", expected="+expectedBridgeForward+", actual="+actualBridgeForward);
 
                 AnatomyPose.PartPose[] central={waist,torso,neck,skull,muzzle,bridge};
                 for(AnatomyPose.PartPose part:central){
