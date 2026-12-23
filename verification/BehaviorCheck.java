@@ -221,10 +221,22 @@ public final class BehaviorCheck {
                     skullForward.x*2,skullForward.y*2,skullForward.z*2);
                 net.minecraft.world.phys.Vec3 rayEnd=skull.worldCenter().add(
                     skullForward.x*2,skullForward.y*2,skullForward.z*2);
+                AnatomyRegion expectedRegion=null;
+                double expectedFraction=Double.POSITIVE_INFINITY;
+                for(AnatomyPose.PartPose candidate:new AnatomyPose.PartPose[]{torso,neck,skull}){
+                    java.util.OptionalDouble fraction=candidate.intersectionFraction(rayStart,rayEnd);
+                    if(fraction.isPresent()&&fraction.getAsDouble()<expectedFraction){
+                        expectedFraction=fraction.getAsDouble();
+                        expectedRegion=candidate.region();
+                    }
+                }
+                require(expectedRegion!=null,
+                    "a ray through the skull anchor must intersect at least one solved body region");
                 AnatomyPose.RayHit rayHit=anatomy.rayPick(rayStart,rayEnd).orElseThrow(
-                    ()->new AssertionError("ray through the skull center must hit a solved anatomy region"));
-                require(rayHit.region()==AnatomyRegion.SKULL&&rayHit.fraction()>=0&&rayHit.fraction()<=1,
-                    "the nearest region on a ray through the skull center must be SKULL");
+                    ()->new AssertionError("ray through the skull anchor must hit a solved anatomy region"));
+                require(rayHit.region()==expectedRegion&&
+                        Math.abs(rayHit.fraction()-expectedFraction)<1.0e-8,
+                    "ray selection must return the nearest intersected region for every posture");
                 net.minecraft.world.phys.Vec3 expectedPoint=rayStart.add(
                     rayEnd.subtract(rayStart).scale(rayHit.fraction()));
                 require(rayHit.point().distanceTo(expectedPoint)<1.0e-8,
