@@ -1211,9 +1211,9 @@ final class Skin extends EntityRenderer<Hunter> {
             drawn=true;
             // Project the perceived player's interpolated eyes into the constrained
             // skull frame. This also works when the creature is inverted.
-            var target=h.gazeId()<0?null:h.level().getEntity(h.gazeId());
+            var gazeEntity=h.gazeId()<0?null:h.level().getEntity(h.gazeId());
             float x=0,y=0;
-            if(target instanceof net.minecraft.world.entity.LivingEntity living&&living.isAlive()){
+            if(gazeEntity instanceof net.minecraft.world.entity.LivingEntity living&&living.isAlive()){
                 Vec3 ray=m.sight!=null?m.sight:living.getEyePosition(partial).subtract(m.pos);
                 var gaze=m.inverse.set(skullMatrix).invert().transformPosition(m.look.set((float)ray.x,(float)ray.y,(float)ray.z));
                 float forward=Math.max(.12f,gaze.z-.3333f);
