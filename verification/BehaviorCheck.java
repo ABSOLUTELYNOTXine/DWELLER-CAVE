@@ -13,12 +13,13 @@ public final class BehaviorCheck {
     public static void main(String[] args){
         checkSurfaceAttachmentStates();
         checkBodyFrames();
+        checkBodyPoseRestAnchors();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, surface route states, door-half normalization, posture-sized glass depth, shelter-door memory, profile distribution and social-memory persistence.");
+        System.out.println("Checked six-way body frames, four posture rest-anchor layouts, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -72,6 +73,27 @@ public final class BehaviorCheck {
                     "body-frame quaternion must map local Y to support normal");
                 require(new net.minecraft.world.phys.Vec3(z.x,z.y,z.z).distanceToSqr(forward)<1.0e-8,
                     "body-frame quaternion must map local Z to forward axis");
+            }
+        }
+    }
+
+    private static void checkBodyPoseRestAnchors(){
+        net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(-32,18,71);
+        for(net.minecraft.core.Direction side:net.minecraft.core.Direction.values()){
+            BodyFrame frame=BodyFrame.of(origin,side,37.5f,0);
+            for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
+                BodyPose pose=BodyPose.rest(frame,posture);
+                net.minecraft.world.phys.Vec3 torso=pose.torsoWorld();
+                net.minecraft.world.phys.Vec3 neck=pose.neckWorld();
+                net.minecraft.world.phys.Vec3 head=pose.headWorld();
+                double torsoToNeck=torso.distanceTo(neck);
+                double neckToHead=neck.distanceTo(head);
+                require(torsoToNeck>.1&&torsoToNeck<1.5,"body-pose torso/neck anchor distance");
+                require(neckToHead>.1&&neckToHead<1.0,"body-pose neck/head anchor distance");
+                require(pose.torsoBounds().contains(torso),"torso bounds contain their anchor");
+                require(pose.neckBounds().contains(neck),"neck bounds contain their anchor");
+                require(pose.headBounds().contains(head),"head bounds contain their anchor");
+                require(Math.abs(pose.headBounds().getXsize()-.78)<1.0e-9,"head broad-phase width");
             }
         }
     }

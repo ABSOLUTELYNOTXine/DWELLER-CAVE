@@ -362,6 +362,10 @@ public final class Hunter extends Monster {
     public BehaviorProfile temperament(){return BehaviorProfile.fromId(entityData.get(TEMPERAMENT));}
     private boolean curious(){return temperament()==BehaviorProfile.CURIOUS;}
     private boolean aggressive(){return temperament()==BehaviorProfile.AGGRESSIVE;}
+    BodyPose bodyPose(){
+        BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
+        return BodyPose.rest(frame,body());
+    }
     public int familiarity(UUID player){return socialMemory.familiarity(player);}
     void rememberPlayerDoor(UUID player,BlockPos pos,long gameTime){
         if(curious())socialMemory.rememberDoor(player,pos,gameTime);
