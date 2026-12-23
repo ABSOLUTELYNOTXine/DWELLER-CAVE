@@ -145,13 +145,25 @@ public final class MultipartProbeGameTests {
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 50)
     public static void glassBreachingRemovesOneBlockPerImpact(GameTestHelper helper) {
         ServerLevel level=helper.getLevel();
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)
+            .set(true,level.getServer());
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(1,2,1));
         BlockPos first=helper.absolutePos(new BlockPos(4,2,2));
         BlockPos second=helper.absolutePos(new BlockPos(4,2,3));
-        helper.setBlock(first,Blocks.GLASS.defaultBlockState());
-        helper.setBlock(second,Blocks.GLASS.defaultBlockState());
+        helper.setBlock(new BlockPos(4,2,2),Blocks.GLASS.defaultBlockState());
+        helper.setBlock(new BlockPos(4,2,3),Blocks.GLASS.defaultBlockState());
         hunter.setNoGravity(true);
         helper.runAtTickTime(1,()->{
+            var state=level.getBlockState(first);
+            require(state.is(GlassBreaching.BREACHABLE_GLASS),
+                "Placed glass must be tagged as breachable: " + state);
+            require(!state.hasBlockEntity()&&state.getFluidState().isEmpty()&&
+                    state.getDestroySpeed(level,first)>=0,
+                "Placed glass must have a valid non-special collision state.");
+            require(state.canEntityDestroy(level,first,hunter),
+                "Forge block state must permit this Hunter to break the glass.");
+            require(net.minecraftforge.event.ForgeEventFactory.onEntityDestroyBlock(hunter,first,state),
+                "Forge entity-destroy event must permit the test impact.");
             require(GlassBreaching.destroyOne(hunter,level,first),
                 "The first valid glass impact must destroy its target block.");
             require(level.getBlockState(first).isAir(),
