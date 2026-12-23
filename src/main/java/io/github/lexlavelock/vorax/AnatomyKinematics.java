@@ -74,6 +74,22 @@ final class AnatomyKinematics {
         return new TwoBoneJoint(pivot.add(bend),axis,bend);
     }
 
+    static org.joml.Quaternionf orientationAlongY(Vec3 start,Vec3 end,
+                                                      org.joml.Quaternionf fallback){
+        if(!finite(start)||!finite(end))
+            throw new IllegalArgumentException("Non-finite segment endpoints");
+        Vec3 delta=end.subtract(start);
+        double length=delta.length();
+        if(!Double.isFinite(length))
+            throw new IllegalArgumentException("Non-finite segment length");
+        if(length<1.0e-8){
+            if(fallback==null)return new org.joml.Quaternionf();
+            return new org.joml.Quaternionf(fallback).normalize();
+        }
+        return new org.joml.Quaternionf().rotationTo(0,1,0,
+            (float)(delta.x/length),(float)(delta.y/length),(float)(delta.z/length)).normalize();
+    }
+
     private static double clamp(double value,double min,double max){
         return Math.max(min,Math.min(max,value));
     }
