@@ -14,6 +14,11 @@ public final class BodySupportCheck {
         BodySupport.Sample balanced=new BodySupport.Sample(15,all,Vec3.ZERO);
         near(BodySupport.balance(balanced),Vec3.ZERO,1.0e-8,
             "Symmetric four-point support must not bias the body.");
+        BodySupport.Load balancedLoad=BodySupport.load(balanced);
+        near(balancedLoad.translation(),Vec3.ZERO,1.0e-8,
+            "Symmetric contacts must not translate the body.");
+        near(balancedLoad.rotation(),Vec3.ZERO,1.0e-8,
+            "Symmetric contacts must not tilt the body.");
 
         BodySupport.Sample leftOnly=new BodySupport.Sample(0b0101,
             List.of(contact(0,-.4,-1.0),contact(2,-.6,1.0)),Vec3.ZERO);
@@ -22,30 +27,41 @@ public final class BodySupportCheck {
             "Asymmetric support must shift the torso toward the planted left side.");
         require(Double.isFinite(left.x)&&Double.isFinite(left.z),
             "The support correction must remain finite.");
+        BodySupport.Load leftLoad=BodySupport.load(leftOnly);
+        require(leftLoad.rotation().z>.01&&leftLoad.rotation().z<=.060,
+            "Left-side support must produce a bounded roll toward the planted side.");
 
         BodySupport.Sample frontOnly=new BodySupport.Sample(0b1100,
             List.of(contact(2,-.6,1.0),contact(3,.6,1.0)),Vec3.ZERO);
         Vec3 front=BodySupport.balance(frontOnly);
         require(front.z>.01&&front.z<=.040,
             "Front-only support must shift the body toward the planted forelimbs.");
+        require(BodySupport.load(frontOnly).rotation().x>.01,
+            "Forelimb-only support must produce a bounded forward pitch.");
 
         BodySupport.Sample rearOnly=new BodySupport.Sample(0b0011,
             List.of(contact(0,-.4,-1.0),contact(1,.4,-1.0)),Vec3.ZERO);
         Vec3 rear=BodySupport.balance(rearOnly);
         require(rear.z<-.01&&rear.z>=-.040,
             "Rear-only support must shift the body toward the planted hindlimbs.");
+        require(BodySupport.load(rearOnly).rotation().x<-.01,
+            "Hindlimb-only support must produce a bounded rearward pitch.");
 
         Vec3 bounded=BodySupport.balance(new BodySupport.Sample(1,
             List.of(contact(0,-20,-20)),Vec3.ZERO));
         require(Math.abs(bounded.x)<=.056&&Math.abs(bounded.z)<=.040,
             "Extreme probe coordinates must never destabilize the body solver.");
+        BodySupport.Load boundedLoad=BodySupport.load(new BodySupport.Sample(1,
+            List.of(contact(0,-20,-20)),Vec3.ZERO));
+        require(Math.abs(boundedLoad.rotation().x)<=.055&&Math.abs(boundedLoad.rotation().z)<=.060,
+            "Extreme contact offsets must not generate unbounded angular corrections.");
 
         Vec3 legacy=BodySupport.balance(0b0101);
         Vec3 empty=BodySupport.balance(BodySupport.Sample.fromMask(0b0101));
         near(empty,legacy,1.0e-8,
             "Legacy mask-only callers must preserve their original support response.");
 
-        System.out.println("Body support solver checks passed: 6 groups.");
+        System.out.println("Body support solver checks passed: 8 groups.");
     }
 
     private static BodySupport.Contact contact(int index,double x,double z){

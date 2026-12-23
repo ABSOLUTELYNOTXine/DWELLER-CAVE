@@ -23,7 +23,9 @@ final class BodySupport {
 
     record Contact(int probe,Vec3 localPoint,double distance){
         Contact{
-            if(probe<0||probe>=4||localPoint==null||!Double.isFinite(distance)||distance<0)
+            if(probe<0||probe>=4||localPoint==null||
+                !Double.isFinite(localPoint.x)||!Double.isFinite(localPoint.y)||!Double.isFinite(localPoint.z)||
+                !Double.isFinite(distance)||distance<0)
                 throw new IllegalArgumentException("Invalid body support contact");
         }
         boolean hand(){return probe>=2;}
@@ -33,7 +35,16 @@ final class BodySupport {
         Sample{
             mask&=15;
             contacts=List.copyOf(contacts);
-            if(nominalCenter==null)throw new IllegalArgumentException("Missing nominal support center");
+            if(nominalCenter==null||!Double.isFinite(nominalCenter.x)||
+                !Double.isFinite(nominalCenter.y)||!Double.isFinite(nominalCenter.z))
+                throw new IllegalArgumentException("Missing or non-finite nominal support center");
+            int seen=0;
+            for(Contact contact:contacts){
+                int bit=1<<contact.probe();
+                if((mask&bit)==0||(seen&bit)!=0)
+                    throw new IllegalArgumentException("Support contacts must be unique and present in the sample mask");
+                seen|=bit;
+            }
         }
         static Sample fromMask(int mask){
             return new Sample(mask,List.of(),Vec3.ZERO);
@@ -114,16 +125,26 @@ final class BodySupport {
         return new Vec3(x,0,z);
     }
 
+    /** A bounded translation and angular correction from planted support. */
+    record Load(Vec3 translation,Vec3 rotation){
+        Load{
+            if(translation==null||rotation==null||
+                !Double.isFinite(translation.x)||!Double.isFinite(translation.y)||!Double.isFinite(translation.z)||
+                !Double.isFinite(rotation.x)||!Double.isFinite(rotation.y)||!Double.isFinite(rotation.z))
+                throw new IllegalArgumentException("Invalid body support load");
+        }
+    }
+
     /**
-     * Continuous centre-of-support correction from the actual planted probes.
-     * The nominal centre is the mean of all four probe locations for the
-     * current gait/posture. Missing or weak contacts therefore shift the
-     * body toward the surviving support group without a discontinuous count
-     * threshold. The correction remains deliberately small and bounded.
+     * Estimate centre-of-support displacement and the small body lean needed
+     * to keep the torso above that support. Contact distance reduces the
+     * contribution of fully extended probes. Both terms are bounded because
+     * four ray contacts are a stabilizing input, not a complete rigid-body or
+     * soft-tissue constraint solver.
      */
-    static Vec3 balance(Sample sample){
+    static Load load(Sample sample){
         if(sample==null||sample.contacts().isEmpty())
-            return balance(sample==null?0:sample.mask());
+            return new Load(balance(sample==null?0:sample.mask()),Vec3.ZERO);
 
         double weightSum=0,centerX=0,centerZ=0;
         for(Contact contact:sample.contacts()){
@@ -133,13 +154,24 @@ final class BodySupport {
             centerX+=contact.localPoint().x*weight;
             centerZ+=contact.localPoint().z*weight;
         }
-        if(weightSum<1.0e-9)return balance(sample.mask());
-        centerX=centerX/weightSum-sample.nominalCenter().x;
-        centerZ=centerZ/weightSum-sample.nominalCenter().z;
-        return new Vec3(
-            clamp(centerX*.12,-.056,.056),
+        if(weightSum<1.0e-9)return new Load(balance(sample.mask()),Vec3.ZERO);
+        double lateral=centerX/weightSum-sample.nominalCenter().x;
+        double longitudinal=centerZ/weightSum-sample.nominalCenter().z;
+        Vec3 translation=new Vec3(
+            clamp(lateral*.12,-.056,.056),
             0,
-            clamp(centerZ*.10,-.040,.040));
+            clamp(longitudinal*.10,-.040,.040));
+        // Positive local X tilts the upper body forward; positive local Z
+        // rolls the upper body toward negative X in the support frame.
+        Vec3 rotation=new Vec3(
+            clamp(longitudinal*.055,-.055,.055),
+            0,
+            clamp(-lateral*.075,-.060,.060));
+        return new Load(translation,rotation);
+    }
+
+    static Vec3 balance(Sample sample){
+        return load(sample).translation();
     }
 
     private static double clamp(double value,double minimum,double maximum){
