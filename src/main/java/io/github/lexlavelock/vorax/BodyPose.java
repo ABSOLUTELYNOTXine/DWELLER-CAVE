@@ -114,12 +114,27 @@ final class BodyPose {
     Segment neck(){return neck;}
     Segment head(){return head;}
 
-    Vec3 torsoWorld(){return torso.worldCenter(frame);}
-    Vec3 neckWorld(){return neck.worldCenter(frame);}
-    Vec3 headWorld(){return head.worldCenter(frame);}
-    AABB torsoBounds(){return torso.worldBounds(frame);}
-    AABB neckBounds(){return neck.worldBounds(frame);}
-    AABB headBounds(){return head.worldBounds(frame);}
+    /** The same torso -> neck -> head pivot order used by the procedural renderer. */
+    Vec3 neckAnchorLocal(){
+        return rotateAround(torso.localCenter,neck.localCenter,torso.localOrientation());
+    }
+
+    Vec3 headAnchorLocal(){
+        Vec3 neckPivot=neckAnchorLocal();
+        return rotateAround(neckPivot,head.localCenter,neck.localOrientation());
+    }
+
+    Vec3 torsoWorld(){return frame.toWorld(torso.localCenter);}
+    Vec3 neckWorld(){return frame.toWorld(neckAnchorLocal());}
+    Vec3 headWorld(){return frame.toWorld(headAnchorLocal());}
+    AABB torsoBounds(){return bounds(torsoWorld(),torso.radius);}
+    AABB neckBounds(){return bounds(neckWorld(),neck.radius);}
+    AABB headBounds(){return bounds(headWorld(),head.radius);}
+
+    private static AABB bounds(Vec3 center,double radius){
+        return new AABB(center.x-radius,center.y-radius,center.z-radius,
+            center.x+radius,center.y+radius,center.z+radius);
+    }
 
     /**
      * Small, server-tick spring offsets over the neutral posture anchors.

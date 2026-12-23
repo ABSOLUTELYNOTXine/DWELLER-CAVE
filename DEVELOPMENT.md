@@ -59,7 +59,7 @@ For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creatu
 
 ## Multipart prototype and final hitbox scope
 
-The production Hunter currently exposes three broad `PartEntity` proxy regions: HEAD, NECK, and TORSO. They follow server-authored BodyPose anchor centers and route damage to the parent exactly once. This is only a Forge integration prototype. The boxes are not fitted to each visible model mesh and must not be treated as final anatomical hitboxes.
+The production Hunter currently exposes three broad `PartEntity` proxy regions: HEAD, NECK, and TORSO. They follow server-authored BodyPose anchors and route damage to the parent exactly once. Neck and head centers now apply the same torso-to-neck and neck-to-head pivot rotations as the procedural renderer. This is still a Forge integration prototype: the regions remain broad proxies, not final per-mesh hitboxes. The boxes are not fitted to each visible model mesh and must not be treated as final anatomical hitboxes.
 
 The accepted design is one server-authoritative transform per independently rendered anatomical part, shared by the client renderer and server hit selection. The final system must cover skull/head, muzzle, bridge, jaw, neck, torso/body, waist, both upper arms, forearms, palms, thighs, shins, and feet. Decorative planes or teeth may be assigned to their parent anatomy where separate hit regions do not provide useful selection. PartEntity AABBs are broad-phase selection only; transformed narrow-phase geometry must use the same pose that renders the part. Do not add arbitrary box clouds or client-authoritative hit detection.
 

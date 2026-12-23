@@ -16,6 +16,7 @@ public final class BehaviorCheck {
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
+        checkBodyPoseArticulatedTransforms();
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
@@ -28,7 +29,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -167,6 +168,43 @@ public final class BehaviorCheck {
                 require(Math.abs(pose.headBounds().getXsize()-.78)<1.0e-9,"head broad-phase width");
             }
         }
+    }
+
+    private static void checkBodyPoseArticulatedTransforms(){
+        BodyFrame frame=BodyFrame.of(
+            net.minecraft.world.phys.Vec3.ZERO,net.minecraft.core.Direction.DOWN,0,0);
+        net.minecraft.world.phys.Vec3 torso=new net.minecraft.world.phys.Vec3(0,1.49,-.22);
+        net.minecraft.world.phys.Vec3 neck=new net.minecraft.world.phys.Vec3(0,2.18,.178);
+        net.minecraft.world.phys.Vec3 head=new net.minecraft.world.phys.Vec3(0,2.447,.532);
+        net.minecraft.world.phys.Vec3 torsoRotation=new net.minecraft.world.phys.Vec3(.35,.18,.11);
+        net.minecraft.world.phys.Vec3 neckRotation=new net.minecraft.world.phys.Vec3(.08,.42,-.07);
+        BodyPose pose=BodyPose.fromLocal(frame,torso,neck,head,
+            torsoRotation,neckRotation,net.minecraft.world.phys.Vec3.ZERO);
+
+        net.minecraft.world.phys.Vec3 expectedNeck=BodyPose.rotateAround(
+            torso,neck,BodyPose.orientation(torsoRotation));
+        net.minecraft.world.phys.Vec3 expectedHead=BodyPose.rotateAround(
+            expectedNeck,head,BodyPose.orientation(neckRotation));
+        require(pose.neckAnchorLocal().distanceTo(expectedNeck)<1.0e-8,
+            "authoritative neck anchor must rotate around the torso pivot first");
+        require(pose.headAnchorLocal().distanceTo(expectedHead)<1.0e-8,
+            "authoritative head anchor must rotate around the transformed neck pivot");
+        require(pose.neckWorld().distanceTo(frame.toWorld(expectedNeck))<1.0e-8&&
+                pose.headWorld().distanceTo(frame.toWorld(expectedHead))<1.0e-8,
+            "multipart world centers must use the composed root-relative joint transforms");
+
+        require(Math.abs(pose.torsoWorld().distanceTo(pose.neckWorld())-
+                torso.distanceTo(neck))<1.0e-8,
+            "torso-to-neck rotation must preserve the joint-to-anchor distance");
+        require(Math.abs(pose.neckWorld().distanceTo(pose.headWorld())-
+                neck.distanceTo(head))<1.0e-8,
+            "neck-to-head rotation must preserve the joint-to-anchor distance");
+        require(pose.neckBounds().contains(pose.neckWorld())&&
+                pose.headBounds().contains(pose.headWorld()),
+            "articulated hit-region bounds must contain their transformed centers");
+        require(pose.neckWorld().distanceTo(frame.toWorld(neck))>.05&&
+                pose.headWorld().distanceTo(frame.toWorld(head))>.05,
+            "non-neutral parent rotations must move the multipart region centers");
     }
 
     private static void checkBodyPoseSimulation(){
