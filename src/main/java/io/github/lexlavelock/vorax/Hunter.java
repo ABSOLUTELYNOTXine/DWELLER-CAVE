@@ -635,32 +635,46 @@ public final class Hunter extends Monster {
             AnatomyRegion region=entry.getKey();
             BodyPose.MeshPose source=entry.getValue();
             AnatomyGeometry.Shape shape=region.geometry();
-            Vec3 localCenter=source.resolvedLocalCenter();
-            // Clearance works in the same root-relative support frame as the
-            // renderer's Rig matrices. Feeding world coordinates here would
-            // compare block-space voxels against local-space mesh bounds.
+            Vec3 pivot=new Vec3(0,.5,0);
+            Vec3 modelCenter=BodyPose.rotateAround(pivot,
+                source.resolvedLocalCenter(),frame.rotation());
+            org.joml.Quaternionf modelOrientation=BodyPose.combineOrientation(
+                frame.rotation(),source.localOrientation());
+            // Rig matrices are already rotated by the support frame around
+            // the renderer's half-block pivot. Clearance compares those
+            // matrices with world-axis voxel shapes relative to the entity root.
             org.joml.Matrix4f transform=new org.joml.Matrix4f()
-                .rotation(source.localOrientation())
-                .setTranslation((float)localCenter.x,(float)localCenter.y,(float)localCenter.z);
+                .rotation(modelOrientation)
+                .setTranslation((float)modelCenter.x,(float)modelCenter.y,(float)modelCenter.z);
+            org.joml.Quaternionf inverseFrame=new org.joml.Quaternionf(frame.rotation()).conjugate();
 
             if(source.proximalLocal().distanceToSqr(source.distalLocal())<1.0e-12){
                 anatomyClearance.beginRigid();
-                anatomyClearance.include(transform,shape.width(),shape.height(),shape.depth());
+                if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM)
+                    anatomyClearance.include(transform,shape.width(),shape.depth(),shape.height());
+                else anatomyClearance.include(transform,shape.width(),shape.height(),shape.depth());
                 anatomyClearance.fitRigid(transform);
-                Vec3 adjustedLocal=new Vec3(transform.m30(),transform.m31(),transform.m32());
-                org.joml.Quaternionf adjustedLocalRotation=transform.getNormalizedRotation(
+                Vec3 adjustedModel=new Vec3(transform.m30(),transform.m31(),transform.m32());
+                Vec3 adjustedLocal=BodyPose.rotateAround(pivot,adjustedModel,inverseFrame);
+                org.joml.Quaternionf adjustedModelRotation=transform.getNormalizedRotation(
                     new org.joml.Quaternionf());
+                org.joml.Quaternionf adjustedLocalRotation=new org.joml.Quaternionf(inverseFrame)
+                    .mul(adjustedModelRotation).normalize();
                 fitted.put(region,BodyPose.MeshPose.point(adjustedLocal,adjustedLocalRotation));
             }else{
                 // Use the same oriented-mesh bone solver as Skin.Rig.Box.fit().
                 // It may slide the bone or rotate it into a free cave axis, but
                 // it never changes the authored mesh length or its pixel density.
-                anatomyClearance.bone(transform,shape.width(),shape.height(),shape.depth());
-                Vec3 adjustedLocal=new Vec3(transform.m30(),transform.m31(),transform.m32());
-                Vec3 localAxis=new Vec3(transform.m10(),transform.m11(),transform.m12()).normalize();
+                if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM)
+                    anatomyClearance.bone(transform,shape.width(),shape.depth(),shape.height());
+                else anatomyClearance.bone(transform,shape.width(),shape.height(),shape.depth());
+                Vec3 adjustedModel=new Vec3(transform.m30(),transform.m31(),transform.m32());
+                Vec3 modelAxis=new Vec3(transform.m10(),transform.m11(),transform.m12()).normalize();
                 double halfLength=(shape.height()-.065)*.5;
-                Vec3 proximal=adjustedLocal.subtract(localAxis.scale(halfLength));
-                Vec3 distal=adjustedLocal.add(localAxis.scale(halfLength));
+                Vec3 modelProximal=adjustedModel.subtract(modelAxis.scale(halfLength));
+                Vec3 modelDistal=adjustedModel.add(modelAxis.scale(halfLength));
+                Vec3 proximal=BodyPose.rotateAround(pivot,modelProximal,inverseFrame);
+                Vec3 distal=BodyPose.rotateAround(pivot,modelDistal,inverseFrame);
                 fitted.put(region,BodyPose.MeshPose.link(proximal,distal));
             }
         }
