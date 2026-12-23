@@ -278,14 +278,10 @@ final class Skin extends EntityRenderer<Hunter> {
     // swivel around the shoulder-wrist axis before tucking the joint.
     private Vec3 joint(Vec3 root,Vec3 tip,Vec3 pole,Part upper,Part lower){
         double a=length(upper),b=length(lower);
-        Vec3 axis=tip.subtract(root);
-        double span=Math.max(.005,axis.length());
-        Vec3 along=axis.scale(1/span);
-        double reach=Mth.clamp((a*a-b*b+span*span)/(2*span),-a,a);
-        Vec3 pivot=root.add(along.scale(reach));
-        double radius=Math.sqrt(Math.max(.001,a*a-reach*reach));
-        Vec3 bend=pole.subtract(along.scale(pole.dot(along))).normalize().scale(radius);
-        Vec3 desired=pivot.add(bend),best=clearance.joint(desired,.19);
+        AnatomyKinematics.TwoBoneJoint solved=
+            AnatomyKinematics.projectTwoBoneJoint(root,tip,pole,a,b);
+        Vec3 along=solved.axis(),bend=solved.bend(),pivot=solved.pivot();
+        Vec3 desired=solved.joint(),best=clearance.joint(desired,.19);
         double error=best.distanceToSqr(desired);
         if(error<.001)return best;
         Vec3 other=along.cross(bend);
