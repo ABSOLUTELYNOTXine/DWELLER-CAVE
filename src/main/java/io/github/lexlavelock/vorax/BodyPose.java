@@ -198,6 +198,4 @@ final class BodyPose {
 
         private record Spring(Vec3 position,Vec3 velocity){}
     }
-
-    }
 }
