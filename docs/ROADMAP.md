@@ -40,8 +40,14 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a dedicated obstacle-jump planner separate from combat pounce.
 - [x] Verify the one-block obstacle arc, landing-side support and every swept collision segment (Forge GameTest #791).
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
-- [ ] Verify the complete Hunter movement controller traverses that route in-world without losing contact, snapping its body frame or wedging its root collider.
+- [ ] Verify the complete Hunter movement controller traverses that route in-world without losing contact, snapping its body frame or wedging its root collider. Surface GameTests cover route topology, not actual locomotion.
+- [ ] Replace the posture-sized axis-aligned root AABB with the agreed head-only world-collision and articulated-body solution; the current root box does not rotate with the wall/ceiling support frame.
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
+- [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
+- [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
+- [ ] Decide whether open stalking may opportunistically switch to another visible/audible player, or should retain one prey until its evidence trail expires.
+- [ ] Define a directional local vision model for installations without Hackers & Slashers; the current fallback has no viewing cone and can recognize ordinary visible players immediately.
+- [ ] Add targetless idle pauses, listening and sniffing between cave-wander waypoints; current targetless fallback mostly walks between dark floor destinations.
 
 ## 3. Refactor without losing the working creature
 
@@ -71,6 +77,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Interpolate server-authored segment orientations with normalized quaternion slerp and apply them around torso, neck and head pivots while preserving client clearance fitting and procedural limb contacts.
 - [x] Preserve the last perceived head yaw/pitch after GAZE is cleared; continue bounded independent head searches around the remembered bearing (BehaviorCheck).
 - [ ] In-game verify that head direction remains natural after sight breaks and during targetless autonomous wandering.
+- [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
+- [ ] Move all gameplay-relevant head, neck, torso and limb transforms into one server-authoritative anatomy pose before treating rendered geometry and hit regions as identical.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
@@ -85,7 +93,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Make CI reject GameTest bootstrap failures and require an explicit completion marker before publishing an artifact (verified by successful marker-gated CI #75).
 - [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
 - [x] Add an initial three-region HEAD / NECK / TORSO PartEntity prototype to `Hunter`, driven by server-authored BodyPose anchors; Forge GameTest verifies registration, pose following, packet lookup and exactly-once damage delegation.
-- [ ] Replace the three broad proxy boxes with accurate hit volumes for every independently rendered anatomical model part. The proxy regions are an integration prototype, not accepted final hitboxes.
+- [ ] Replace the three broad proxy boxes with accurate hit volumes for every independently rendered anatomical model part. The current three PartEntity children are still broad, axis-aligned proxy regions. The proxy regions are an integration prototype, not accepted final hitboxes.
 - [ ] Extract a shared server-authoritative AnatomyPose / transform representation used by both renderer and hit selection; do not add sample boxes by eye or derive authoritative hit regions from client-only IK.
 - [ ] Cover skull, muzzle, bridge, jaw, torso, waist, both upper arms, forearms, palms, thighs, shins and feet with the same part transforms used to render those meshes; explicitly assign tiny decorative planes and teeth to their parent volume where appropriate.
 - [ ] Add transformed narrow-phase hit tests after broad-phase PartEntity selection, preserving the anatomical part identity and damage routing.
@@ -110,6 +118,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [ ] Trace every sound cue to its gameplay emitter.
 - [x] Validate each packaged voice OGG against its 20 Hz jaw envelope: all 31 voice clips match within one tick, and four non-vocal effects correctly have no envelope (CI #791 / #805).
+- [x] Normalize Minecraft sound resource paths before jaw-envelope lookup, and verify bare, sounds/clip and packaged .ogg paths resolve to the same envelope (CI #102).
 - [ ] Verify perceived playback direction, attack-impact alignment, cue overlap, client tick offset, volume and distance attenuation in a live client and multiplayer session.
 - [ ] Design a smaller event vocabulary for breathing, movement, warning, pursuit, impact, attack, and death.
 - [ ] Remove redundant events only after updating subtitles, jaw envelopes, and verification.
