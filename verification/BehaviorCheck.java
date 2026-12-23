@@ -299,6 +299,44 @@ public final class BehaviorCheck {
             }
         }
 
+        for(net.minecraft.core.Direction support:net.minecraft.core.Direction.values()){
+            BodyFrame articulatedFrame=BodyFrame.of(
+                new net.minecraft.world.phys.Vec3(-9,28,41),support,-23,0);
+            net.minecraft.world.phys.Vec3 torsoRotation=new net.minecraft.world.phys.Vec3(.23,-.17,.12);
+            net.minecraft.world.phys.Vec3 neckRotation=new net.minecraft.world.phys.Vec3(-.11,.27,.09);
+            net.minecraft.world.phys.Vec3 headRotation=new net.minecraft.world.phys.Vec3(.07,-.19,.12);
+            BodyPose articulated=BodyPose.fromLocal(articulatedFrame,
+                new net.minecraft.world.phys.Vec3(0,1.4,-.2),
+                new net.minecraft.world.phys.Vec3(0,2.1,.2),
+                new net.minecraft.world.phys.Vec3(0,2.4,.5),
+                torsoRotation,neckRotation,headRotation);
+            AnatomyPose solved=articulated.anatomy();
+
+            org.joml.Quaternionf expectedTorso=BodyPose.orientation(torsoRotation);
+            org.joml.Quaternionf expectedNeck=new org.joml.Quaternionf(expectedTorso)
+                .mul(BodyPose.orientation(neckRotation)).normalize();
+            org.joml.Quaternionf expectedSkull=new org.joml.Quaternionf(expectedNeck)
+                .mul(BodyPose.orientation(headRotation)).normalize();
+            org.joml.Quaternionf supportRotation=articulatedFrame.rotation();
+
+            require(Math.abs(Math.abs(solved.require(AnatomyRegion.TORSO).localOrientation()
+                    .dot(expectedTorso))-1)<1.0e-5,
+                "torso OBB must use its own root-relative rotation");
+            require(Math.abs(Math.abs(solved.require(AnatomyRegion.NECK).localOrientation()
+                    .dot(expectedNeck))-1)<1.0e-5,
+                "neck OBB orientation must include the torso parent rotation");
+            require(Math.abs(Math.abs(solved.require(AnatomyRegion.SKULL).localOrientation()
+                    .dot(expectedSkull))-1)<1.0e-5,
+                "skull OBB orientation must compose torso, neck and head rotations");
+
+            require(Math.abs(Math.abs(solved.require(AnatomyRegion.TORSO).worldOrientation()
+                    .dot(BodyPose.combineOrientation(supportRotation,expectedTorso)))-1)<1.0e-5&&
+                    Math.abs(Math.abs(solved.require(AnatomyRegion.NECK).worldOrientation()
+                    .dot(BodyPose.combineOrientation(supportRotation,expectedNeck)))-1)<1.0e-5&&
+                    Math.abs(Math.abs(solved.require(AnatomyRegion.SKULL).worldOrientation()
+                    .dot(BodyPose.combineOrientation(supportRotation,expectedSkull)))-1)<1.0e-5,
+                "all anatomical OBBs must compose root-relative joints after the support-frame rotation");
+        }
         BodyFrame frame=BodyFrame.of(net.minecraft.world.phys.Vec3.ZERO,
             net.minecraft.core.Direction.DOWN,0,0);
         BodyPose.Simulation simulation=new BodyPose.Simulation();
