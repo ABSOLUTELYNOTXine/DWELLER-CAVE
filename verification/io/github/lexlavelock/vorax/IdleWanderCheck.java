@@ -34,7 +34,8 @@ public final class IdleWanderCheck {
         require(Math.abs(repeated-(base+3.5))<1.0e-9,
             "The immediately repeated waypoint must receive the existing repeat penalty.");
 
-        double stale=IdleWanderPlanner.score(5,0,0,nearPrevious,null,false,origin);
+        BlockPos distantPrevious=new BlockPos(20,4,0);
+        double stale=IdleWanderPlanner.score(5,0,0,nearPrevious,null,false,distantPrevious);
         require(Math.abs(stale-base)<1.0e-9,
             "A distant previous waypoint must not penalize a new destination.");
 
