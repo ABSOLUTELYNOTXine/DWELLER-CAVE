@@ -35,6 +35,10 @@ jobs:
         shell: pwsh
         run: .\gradlew.bat --no-daemon build
 
+      - name: Run Forge multipart GameTests
+        shell: pwsh
+        run: .\gradlew.bat --no-daemon runGameTestServer
+
       - name: Record JAR checksum
         shell: pwsh
         run: |
