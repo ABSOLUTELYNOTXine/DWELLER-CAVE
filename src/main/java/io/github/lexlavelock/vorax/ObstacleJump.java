@@ -45,14 +45,9 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
     }
 
     static Result findDetailed(Hunter hunter,BlockPos target){
+        // This class plans geometry only. Hunter.startObstacleJump owns
+        // movement-state eligibility (support, posture, action and cooldown).
         if(target==null)return new Result(null,"target-null");
-        if(hunter.side()!=Direction.DOWN)return new Result(null,"not-floor-supported: "+hunter.side());
-        if(!hunter.onGround())return new Result(null,"not-on-ground");
-        if(hunter.action()!=Hunter.IDLE)return new Result(null,"not-idle: "+hunter.action());
-        if(hunter.entry()!=0)return new Result(null,"inside-opening: "+hunter.entry());
-        if(hunter.bracing())return new Result(null,"bracing");
-        if(hunter.grade()!=0)return new Result(null,"on-slope: "+hunter.grade());
-        if(hunter.body()==Hunter.LOW||hunter.body()==Hunter.BENT)return new Result(null,"low-posture: "+hunter.body());
 
         Vec3 start=hunter.position();
         Vec3 destination=Vec3.atCenterOf(target);
