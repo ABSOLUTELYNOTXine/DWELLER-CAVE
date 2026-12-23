@@ -68,6 +68,13 @@ public final class MultipartProbe extends Pig {
         torso.placeAtCenter(root.add(forward.scale(-.04)).add(0,.45,0));
         neck.placeAtCenter(root.add(forward.scale(.34)).add(0,.91,0));
         head.placeAtCenter(root.add(forward.scale(.70)).add(0,1.43,0));
+        if(!level().isClientSide){
+            CompoundTag data=getPersistentData();
+            data.putInt("MultipartParentId",getId());
+            data.putInt("MultipartHeadId",head.getId());
+            data.putInt("MultipartNeckId",neck.getId());
+            data.putInt("MultipartTorsoId",torso.getId());
+        }
     }
 
     @Override

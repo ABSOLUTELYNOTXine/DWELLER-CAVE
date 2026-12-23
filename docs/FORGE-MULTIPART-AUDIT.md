@@ -78,7 +78,7 @@ Multipart parts are for hit selection. They are **not** a replacement for the wo
 2. Toggle F3+B and confirm the three child boxes are distinct and follow the parent.
 3. Attack head, neck, and torso separately.
 4. Run `/data get entity @e[type=vorax:multipart_probe,sort=nearest,limit=1] ForgeData`.
-5. Confirm `LastPartHit` matches the selected region and `PartHitCount` increments once per accepted hit.
+5. Inspect the four `Multipart*Id` fields to record the server-side IDs. Then confirm `LastPartHit` matches the selected region and `PartHitCount` increments exactly once per accepted hit. The marker check, rather than numerical ID appearance alone, is the evidence that the network target resolved to the intended part.
 6. Repeat with a dedicated server and remote client to verify server target-ID resolution.
 
 The probe's presence and successful compilation do not establish that the live packet path works. Record the in-game results separately.
