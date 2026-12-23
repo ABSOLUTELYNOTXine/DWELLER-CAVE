@@ -363,12 +363,14 @@ public final class BehaviorCheck {
                     }
                 }
 
-                require(anatomy.require(AnatomyRegion.LEFT_PALM).worldCenter().x*
-                        anatomy.require(AnatomyRegion.RIGHT_PALM).worldCenter().x<0,
-                    "left and right palms must remain on opposite sides of the sagittal plane");
-                require(anatomy.require(AnatomyRegion.LEFT_FOOT).worldCenter().x*
-                        anatomy.require(AnatomyRegion.RIGHT_FOOT).worldCenter().x<0,
-                    "left and right feet must remain on opposite sides of the sagittal plane");
+                double leftPalmX=frame.toLocal(anatomy.require(AnatomyRegion.LEFT_PALM).worldCenter()).x;
+                double rightPalmX=frame.toLocal(anatomy.require(AnatomyRegion.RIGHT_PALM).worldCenter()).x;
+                double leftFootX=frame.toLocal(anatomy.require(AnatomyRegion.LEFT_FOOT).worldCenter()).x;
+                double rightFootX=frame.toLocal(anatomy.require(AnatomyRegion.RIGHT_FOOT).worldCenter()).x;
+                require(leftPalmX*rightPalmX<0,
+                    "left and right palms must remain on opposite sides of the body-local sagittal plane");
+                require(leftFootX*rightFootX<0,
+                    "left and right feet must remain on opposite sides of the body-local sagittal plane");
 
                 org.joml.Vector3f skullForward=skull.worldOrientation().transform(
                     new org.joml.Vector3f(0,0,1));
