@@ -30,7 +30,7 @@ public final class MultipartProbeGameTests {
     private MultipartProbeGameTests() {}
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = "minecraft", template = "empty", timeoutTicks = 90)
+    @GameTest(template = "empty", timeoutTicks = 90)
     public static void multipartProbeRegistersAndRoutesDamage(GameTestHelper helper) {
         MultipartProbe probe = helper.spawn(Vorax.MULTIPART_PROBE.get(), new BlockPos(1, 2, 1));
         probe.setNoGravity(true);
