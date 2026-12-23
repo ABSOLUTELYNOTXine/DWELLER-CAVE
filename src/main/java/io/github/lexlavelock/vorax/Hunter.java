@@ -85,6 +85,8 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_TORSO_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<CompoundTag> POSE_APPENDAGES=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> HIT_REGION=data(), HIT_SEQUENCE=data();
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
@@ -470,6 +472,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_TORSO_ROT,new org.joml.Vector3f());
         entityData.define(POSE_NECK_ROT,new org.joml.Vector3f());
         entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
+        entityData.define(POSE_APPENDAGES,new CompoundTag());
         entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
@@ -495,8 +498,82 @@ public final class Hunter extends Monster {
         if(!entityData.get(POSE_READY))return BodyPose.rest(frame,body());
         return BodyPose.fromLocal(frame,
             readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD),
-            readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT));
+            readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT),
+            readAppendagePoses());
     }
+
+    private Map<AnatomyRegion,BodyPose.MeshPose> readAppendagePoses(){
+        CompoundTag tag=entityData.get(POSE_APPENDAGES);
+        if(!tag.contains("parts",Tag.TAG_INT_ARRAY))return Map.of();
+        int[] data=tag.getIntArray("parts");
+        int stride=7,required=2+AnatomyRegion.all().size()*stride;
+        if(data.length<required)return Map.of();
+        int present=data[0],points=data[1];
+        EnumMap<AnatomyRegion,BodyPose.MeshPose> result=new EnumMap<>(AnatomyRegion.class);
+        for(int i=0;i<AnatomyRegion.all().size();i++){
+            int bit=1<<i;
+            if((present&bit)==0)continue;
+            AnatomyRegion region=AnatomyRegion.all().get(i);
+            int offset=2+i*stride;
+            if((points&bit)!=0){
+                Vec3 center=new Vec3(data[offset]/4096.0,data[offset+1]/4096.0,data[offset+2]/4096.0);
+                org.joml.Quaternionf orientation=new org.joml.Quaternionf(
+                    data[offset+3]/16384.0f,data[offset+4]/16384.0f,
+                    data[offset+5]/16384.0f,data[offset+6]/16384.0f).normalize();
+                result.put(region,BodyPose.MeshPose.point(center,orientation));
+            }else{
+                Vec3 start=new Vec3(data[offset]/4096.0,data[offset+1]/4096.0,data[offset+2]/4096.0);
+                Vec3 end=new Vec3(data[offset+3]/4096.0,data[offset+4]/4096.0,data[offset+5]/4096.0);
+                result.put(region,BodyPose.MeshPose.link(start,end));
+            }
+        }
+        return result;
+    }
+
+    private void writeAppendagePoses(Map<AnatomyRegion,BodyPose.MeshPose> poses){
+        int stride=7;
+        int[] data=new int[2+AnatomyRegion.all().size()*stride];
+        int present=0,points=0;
+        for(int i=0;i<AnatomyRegion.all().size();i++){
+            AnatomyRegion region=AnatomyRegion.all().get(i);
+            BodyPose.MeshPose mesh=poses.get(region);
+            if(mesh==null)continue;
+            int bit=1<<i,offset=2+i*stride;
+            present|=bit;
+            boolean point=mesh.proximalLocal().distanceToSqr(mesh.distalLocal())<1.0e-12;
+            if(point){
+                points|=bit;
+                Vec3 center=mesh.resolvedLocalCenter();
+                data[offset]=quantizePose(center.x,4096);
+                data[offset+1]=quantizePose(center.y,4096);
+                data[offset+2]=quantizePose(center.z,4096);
+                org.joml.Quaternionf q=mesh.localOrientation();
+                data[offset+3]=quantizePose(q.x,16384);
+                data[offset+4]=quantizePose(q.y,16384);
+                data[offset+5]=quantizePose(q.z,16384);
+                data[offset+6]=quantizePose(q.w,16384);
+            }else{
+                Vec3 start=mesh.proximalLocal(),end=mesh.distalLocal();
+                data[offset]=quantizePose(start.x,4096);
+                data[offset+1]=quantizePose(start.y,4096);
+                data[offset+2]=quantizePose(start.z,4096);
+                data[offset+3]=quantizePose(end.x,4096);
+                data[offset+4]=quantizePose(end.y,4096);
+                data[offset+5]=quantizePose(end.z,4096);
+            }
+        }
+        data[0]=present;data[1]=points;
+        CompoundTag packed=new CompoundTag();
+        packed.putIntArray("parts",data);
+        if(!packed.equals(entityData.get(POSE_APPENDAGES)))entityData.set(POSE_APPENDAGES,packed);
+    }
+
+    private static int quantizePose(double value,double scale){
+        if(!Double.isFinite(value))throw new IllegalArgumentException("Non-finite synchronized pose value");
+        double scaled=Math.rint(value*scale);
+        return (int)Math.max(Integer.MIN_VALUE,Math.min(Integer.MAX_VALUE,scaled));
+    }
+
     private Vec3 readPose(EntityDataAccessor<org.joml.Vector3f> accessor){
         org.joml.Vector3f value=entityData.get(accessor);
         return new Vec3(value.x,value.y,value.z);
@@ -515,13 +592,15 @@ public final class Hunter extends Monster {
         Vec3 localMovement=frame.vectorToLocal(movement);
         float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
         int supportMask=BodySupport.sample(this,frame);
-        BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,relativeHeadYaw,getYRot(),action(),supportMask);
+        BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,
+            relativeHeadYaw,getYRot(),action(),supportMask,swingSide());
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
         writePose(POSE_HEAD,pose.head().localCenter());
         writePose(POSE_TORSO_ROT,pose.torso().localRotation());
         writePose(POSE_NECK_ROT,pose.neck().localRotation());
         writePose(POSE_HEAD_ROT,pose.head().localRotation());
+        writeAppendagePoses(pose.appendages());
         if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
     }
     public int familiarity(UUID player){return socialMemory.familiarity(player);}
