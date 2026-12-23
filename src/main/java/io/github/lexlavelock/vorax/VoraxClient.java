@@ -121,6 +121,33 @@ final class Skin extends EntityRenderer<Hunter> {
                 shape.width(),shape.height(),shape.depth());
         }
     }
+    /** Resolve shared geometry identity to the UV-bearing client mesh. */
+    static Part mesh(AnatomyGeometry.Shape shape){
+        if(shape==AnatomyGeometry.HEAD)return HEAD;
+        if(shape==AnatomyGeometry.MUZZLE)return MUZZLE;
+        if(shape==AnatomyGeometry.BRIDGE)return BRIDGE;
+        if(shape==AnatomyGeometry.JAW)return JAW;
+        if(shape==AnatomyGeometry.MOUTH)return MOUTH;
+        if(shape==AnatomyGeometry.FRINGE)return FRINGE;
+        if(shape==AnatomyGeometry.TUFT)return TUFT;
+        if(shape==AnatomyGeometry.WAIST)return WAIST;
+        if(shape==AnatomyGeometry.BODY)return BODY;
+        if(shape==AnatomyGeometry.NECK)return NECK;
+        if(shape==AnatomyGeometry.THIGH)return THIGH;
+        if(shape==AnatomyGeometry.SHIN)return SHIN;
+        if(shape==AnatomyGeometry.ARM)return ARM;
+        if(shape==AnatomyGeometry.FOREARM)return FOREARM;
+        if(shape==AnatomyGeometry.PALM)return PALM;
+        if(shape==AnatomyGeometry.FOOT)return FOOT;
+        if(shape==AnatomyGeometry.CLAW)return CLAW;
+        if(shape==AnatomyGeometry.SHORT_CLAW)return SHORT_CLAW;
+        if(shape==AnatomyGeometry.INNER_TOOTH)return INNER_TOOTH;
+        if(shape==AnatomyGeometry.UPPER_FRONT)return UPPER_FRONT;
+        if(shape==AnatomyGeometry.UPPER_SIDE)return UPPER_SIDE;
+        if(shape==AnatomyGeometry.LOWER_FRONT)return LOWER_FRONT;
+        if(shape==AnatomyGeometry.LOWER_SIDE)return LOWER_SIDE;
+        throw new IllegalArgumentException("Unknown anatomy geometry shape");
+    }
     // The face has two 2x1 texel sockets centred two texels off the
     // midline. Leave 1/4 texel at the sides and 1/8 above and below
     // the gaze even at maximum deflection. The quad has no side faces.
@@ -226,7 +253,6 @@ final class Skin extends EntityRenderer<Hunter> {
     // All solid and cutout UVs are native integer rectangles. The mesh
     // compiler emits sixteenths, so convert units once at submission.
     private void limb(Rig.Box bone,Vec3 a,Vec3 b,float twist){
-        Part part=bone.part;
         Vec3 d=b.subtract(a);float len=(float)d.length();
         if(len<.001f){d=v(0,1,0);len=1;}
         matrix.pushPose();matrix.translate((a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5);
@@ -237,12 +263,13 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     private void draw(Rig.Box bone){
         matrix.pushPose();matrix.last().pose().set(bone.pose);
-        fixed(bone.part,false);matrix.popPose();
+        fixed(mesh(bone.part),false);matrix.popPose();
     }
     private void drawPad(Rig.Box pad,int i){
         matrix.pushPose();matrix.last().pose().set(pad.pose);digits(i,false);matrix.popPose();
     }
     static double length(Part p){return p.h-.065;}
+    static double length(AnatomyGeometry.Shape shape){return shape.height()-.065;}
     private static Vec3 within(Vec3 root,Vec3 goal,double reach){
         Vec3 d=goal.subtract(root);
         return d.lengthSqr()>reach*reach?root.add(d.normalize().scale(reach)):goal;

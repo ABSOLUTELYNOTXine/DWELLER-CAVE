@@ -46,7 +46,7 @@ final class Rig {
     }
     final Box hips=new Box(WAIST),chest=new Box(BODY),neck=new Box(NECK),skull=new Box(HEAD);
     // Include the full upper reach of the lower teeth in the protected volume.
-    final Box jaw=new Box(JAW,new Matrix4f(),JAW.w()+.004,JAW.h()+2*TEXEL,JAW.d()+.004);
+    final Box jaw=new Box(JAW,new Matrix4f(),JAW.width()+.004,JAW.height()+2*TEXEL,JAW.depth()+.004);
     final Box[] thigh={new Box(THIGH),new Box(THIGH)},shin={new Box(SHIN),new Box(SHIN)},
         foot={new Box(FOOT),new Box(FOOT)},upper={new Box(ARM),new Box(ARM)},fore,palm;
     private final Vector3f delta=new Vector3f(),cross=new Vector3f(),normal=new Vector3f();
