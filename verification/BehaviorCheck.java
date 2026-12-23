@@ -32,6 +32,7 @@ public final class BehaviorCheck {
         checkPreyCommitment();
         checkIdleWanderRouteExhaustion();
         checkBodySupportBalance();
+        checkBodyPoseCodec();
         checkObstacleJumpTimeline();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
@@ -1090,6 +1091,85 @@ public final class BehaviorCheck {
         }
         require(result.torso().localCenter().x>balanced.torso().localCenter().x+.002,
             "server body pose must respond to an asymmetric planted-limb support mask");
+    }
+
+    private static void checkBodyPoseCodec(){
+        java.util.EnumMap<AnatomyRegion,BodyPose.MeshPose> source=
+            new java.util.EnumMap<>(AnatomyRegion.class);
+        for(int i=0;i<AnatomyRegion.all().size();i++){
+            AnatomyRegion region=AnatomyRegion.all().get(i);
+            double x=-.75+i*.065,y=.35+i*.025,z=-1.2+i*.09;
+            net.minecraft.world.phys.Vec3 start=new net.minecraft.world.phys.Vec3(x,y,z);
+            if(i%3==0){
+                org.joml.Quaternionf rotation=new org.joml.Quaternionf()
+                    .rotationXYZ(.07f*i,-.035f*i,.022f*i);
+                source.put(region,BodyPose.MeshPose.point(start,rotation));
+            }else{
+                net.minecraft.world.phys.Vec3 end=start.add(.11,.28,.17);
+                source.put(region,BodyPose.MeshPose.link(start,end));
+            }
+        }
+
+        net.minecraft.nbt.CompoundTag encoded=BodyPoseCodec.encode(source);
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> decoded=BodyPoseCodec.decode(encoded);
+        require(decoded.size()==source.size(),
+            "Every supported articulated region must survive a packed pose round trip.");
+        for(var entry:source.entrySet()){
+            BodyPose.MeshPose original=entry.getValue(),actual=decoded.get(entry.getKey());
+            require(actual!=null,"Missing decoded appendage: "+entry.getKey().key());
+            require(actual.proximalLocal().distanceTo(original.proximalLocal())<.0003&&
+                    actual.distalLocal().distanceTo(original.distalLocal())<.0003,
+                "Appendage endpoints must survive 1/4096-block quantization: "+entry.getKey().key());
+            if(original.proximalLocal().distanceToSqr(original.distalLocal())<1.0e-12){
+                require(actual.resolvedLocalCenter().distanceTo(original.resolvedLocalCenter())<.0003,
+                    "Point-part centers must survive pose quantization.");
+                float dot=Math.abs(actual.localOrientation().dot(original.localOrientation()));
+                require(dot>.9999f,"Point-part quaternion must retain its orientation.");
+            }
+        }
+
+        net.minecraft.nbt.CompoundTag missing=new net.minecraft.nbt.CompoundTag();
+        require(BodyPoseCodec.decode(missing).isEmpty(),
+            "A missing packed field must produce an empty pose rather than a stale pose.");
+        net.minecraft.nbt.CompoundTag truncated=new net.minecraft.nbt.CompoundTag();
+        truncated.putIntArray("parts",new int[]{1});
+        require(BodyPoseCodec.decode(truncated).isEmpty(),
+            "A truncated pose packet must be rejected without indexing past its data.");
+
+        int regionCount=AnatomyRegion.all().size();
+        int required=2+regionCount*7;
+        net.minecraft.nbt.CompoundTag zeroQuaternion=new net.minecraft.nbt.CompoundTag();
+        int[] zeroData=new int[required];
+        zeroData[0]=1;zeroData[1]=1;
+        zeroQuaternion.putIntArray("parts",zeroData);
+        require(BodyPoseCodec.decode(zeroQuaternion).isEmpty(),
+            "A zero quaternion must not normalize into NaN mesh transforms.");
+
+        net.minecraft.nbt.CompoundTag outOfBounds=new net.minecraft.nbt.CompoundTag();
+        int[] farData=new int[required];
+        farData[0]=1;
+        farData[2]=17*4096;
+        farData[5]=4096;
+        outOfBounds.putIntArray("parts",farData);
+        require(BodyPoseCodec.decode(outOfBounds).isEmpty(),
+            "An out-of-bounds appendage must be dropped before it can move the rendered model.");
+
+        net.minecraft.nbt.CompoundTag invalidMask=new net.minecraft.nbt.CompoundTag();
+        int[] maskData=new int[required];
+        maskData[0]=1;maskData[1]=2;
+        invalidMask.putIntArray("parts",maskData);
+        require(BodyPoseCodec.decode(invalidMask).isEmpty(),
+            "Point flags that refer to absent regions must invalidate the packed pose.");
+
+        boolean rejected=false;
+        try{
+            BodyPoseCodec.encode(java.util.Map.of(AnatomyRegion.SKULL,
+                BodyPose.MeshPose.point(new net.minecraft.world.phys.Vec3(17,0,0),
+                    new org.joml.Quaternionf())));
+        }catch(IllegalArgumentException expected){
+            rejected=true;
+        }
+        require(rejected,"The encoder must reject local coordinates outside the documented pose bounds.");
     }
 
     private static void checkObstacleJumpTimeline(){

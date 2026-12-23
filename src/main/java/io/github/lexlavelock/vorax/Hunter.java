@@ -4,7 +4,6 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.*;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -607,75 +606,12 @@ public final class Hunter extends Monster {
     }
 
     private Map<AnatomyRegion,BodyPose.MeshPose> readAppendagePoses(){
-        CompoundTag tag=entityData.get(POSE_APPENDAGES);
-        if(!tag.contains("parts",Tag.TAG_INT_ARRAY))return Map.of();
-        int[] data=tag.getIntArray("parts");
-        int stride=7,required=2+AnatomyRegion.all().size()*stride;
-        if(data.length<required)return Map.of();
-        int present=data[0],points=data[1];
-        EnumMap<AnatomyRegion,BodyPose.MeshPose> result=new EnumMap<>(AnatomyRegion.class);
-        for(int i=0;i<AnatomyRegion.all().size();i++){
-            int bit=1<<i;
-            if((present&bit)==0)continue;
-            AnatomyRegion region=AnatomyRegion.all().get(i);
-            int offset=2+i*stride;
-            if((points&bit)!=0){
-                Vec3 center=new Vec3(data[offset]/4096.0,data[offset+1]/4096.0,data[offset+2]/4096.0);
-                org.joml.Quaternionf orientation=new org.joml.Quaternionf(
-                    data[offset+3]/16384.0f,data[offset+4]/16384.0f,
-                    data[offset+5]/16384.0f,data[offset+6]/16384.0f).normalize();
-                result.put(region,BodyPose.MeshPose.point(center,orientation));
-            }else{
-                Vec3 start=new Vec3(data[offset]/4096.0,data[offset+1]/4096.0,data[offset+2]/4096.0);
-                Vec3 end=new Vec3(data[offset+3]/4096.0,data[offset+4]/4096.0,data[offset+5]/4096.0);
-                result.put(region,BodyPose.MeshPose.link(start,end));
-            }
-        }
-        return result;
+        return BodyPoseCodec.decode(entityData.get(POSE_APPENDAGES));
     }
 
     private void writeAppendagePoses(Map<AnatomyRegion,BodyPose.MeshPose> poses){
-        int stride=7;
-        int[] data=new int[2+AnatomyRegion.all().size()*stride];
-        int present=0,points=0;
-        for(int i=0;i<AnatomyRegion.all().size();i++){
-            AnatomyRegion region=AnatomyRegion.all().get(i);
-            BodyPose.MeshPose mesh=poses.get(region);
-            if(mesh==null)continue;
-            int bit=1<<i,offset=2+i*stride;
-            present|=bit;
-            boolean point=mesh.proximalLocal().distanceToSqr(mesh.distalLocal())<1.0e-12;
-            if(point){
-                points|=bit;
-                Vec3 center=mesh.resolvedLocalCenter();
-                data[offset]=quantizePose(center.x,4096);
-                data[offset+1]=quantizePose(center.y,4096);
-                data[offset+2]=quantizePose(center.z,4096);
-                org.joml.Quaternionf q=mesh.localOrientation();
-                data[offset+3]=quantizePose(q.x,16384);
-                data[offset+4]=quantizePose(q.y,16384);
-                data[offset+5]=quantizePose(q.z,16384);
-                data[offset+6]=quantizePose(q.w,16384);
-            }else{
-                Vec3 start=mesh.proximalLocal(),end=mesh.distalLocal();
-                data[offset]=quantizePose(start.x,4096);
-                data[offset+1]=quantizePose(start.y,4096);
-                data[offset+2]=quantizePose(start.z,4096);
-                data[offset+3]=quantizePose(end.x,4096);
-                data[offset+4]=quantizePose(end.y,4096);
-                data[offset+5]=quantizePose(end.z,4096);
-            }
-        }
-        data[0]=present;data[1]=points;
-        CompoundTag packed=new CompoundTag();
-        packed.putIntArray("parts",data);
+        CompoundTag packed=BodyPoseCodec.encode(poses);
         if(!packed.equals(entityData.get(POSE_APPENDAGES)))entityData.set(POSE_APPENDAGES,packed);
-    }
-
-    private static int quantizePose(double value,double scale){
-        if(!Double.isFinite(value))throw new IllegalArgumentException("Non-finite synchronized pose value");
-        double scaled=Math.rint(value*scale);
-        return (int)Math.max(Integer.MIN_VALUE,Math.min(Integer.MAX_VALUE,scaled));
     }
 
     private Vec3 readPose(EntityDataAccessor<org.joml.Vector3f> accessor){
