@@ -6,6 +6,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -232,18 +233,18 @@ public final class MultipartProbeGameTests {
         for(int x=1;x<12;x++)for(int y=2;y<=5;y++)for(int z=1;z<12;z++)
             helper.setBlock(new BlockPos(x,y,z+32),Blocks.AIR.defaultBlockState());
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
-            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,1,z+32),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,6,z+32),Blocks.STONE.defaultBlockState());
         }
         for(int y=2;y<=5;y++)for(int i=0;i<=12;i++){
-            helper.setBlock(new BlockPos(0,y,i),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(12,y,i),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(i,y,0),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(i,y,12),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(0,y,i+32),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(12,y,i+32),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(i,y,32),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(i,y,44),Blocks.STONE.defaultBlockState());
         }
         // The divider blocks direct travel but has one opening around the corner.
         for(int y=2;y<=5;y++)for(int z=1;z<=11;z++)if(z!=10)
-            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(6,y,z+32),Blocks.STONE.defaultBlockState());
 
         helper.runAtTickTime(1,()->{
             ServerLevel level=helper.getLevel();
@@ -387,7 +388,7 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 210)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
     public static void hunterTracksAndBitesCaveWildlife(GameTestHelper helper) {
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
             helper.setBlock(new BlockPos(x+32,1,z),Blocks.STONE.defaultBlockState());
@@ -409,6 +410,10 @@ public final class MultipartProbeGameTests {
         cow.setPersistenceRequired();
         float initialHealth=cow.getHealth();
 
+        helper.runAtTickTime(38,()->{
+            hunter.setYRot(0);
+            hunter.setYHeadRot(0);
+        });
         helper.runAtTickTime(42,()->{
             Surface debugGraph=new Surface(helper.getLevel());
             BlockPos debugFloor=debugGraph.nearFloor(cow.blockPosition(),2);

@@ -481,7 +481,7 @@ public final class Hunter extends Monster {
     void rememberPlayerDoor(UUID player,BlockPos pos,long gameTime){
         if(curious())socialMemory.rememberDoor(player,pos,gameTime);
     }
-    public String report(){return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+(prey==null?"-":prey.getScoreboardName())+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
+    public String report(){String target=prey!=null?prey.getScoreboardName():wildlifeTarget!=null?wildlifeTarget.getName().getString():"-";return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+target+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
     protected EntityDimensions getDefaultDimensions(Pose pose){return SIZE[body()];}
     @Override public float getEyeHeight(Pose pose){return switch(body()){case BENT->1.48f;case LOW->.49f;case LOOM->3.42f;default->2.44f;};}
     Vec3 interpolationTarget(){return hasNetworkTarget?new Vec3(networkTargetX,networkTargetY,networkTargetZ):position();}
