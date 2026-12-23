@@ -1,77 +1,50 @@
 # Base AI and movement audit
 
-**Scope:** static review of the Forge 1.20.1 branch, deterministic checks, and the six server-side GameTests in CI #102. This is not a claim that the behavior has been visually or audibly validated in a live world.
+**Scope:** static review of Forge 1.20.1 source, deterministic checks, and server-side GameTests. A passing CI run does not prove visual or audible behavior in a live client.
 
-## Corrected behavior
+## Implemented in the current perception pass
 
-- **Prey commitment:** a valid prey is no longer replaced by a routine 14-tick scan while Raymond is retreating, holding a stare-down, or committed to a cover/listen position. Reacquisition remains available if the current prey becomes invalid. Open stalking still permits opportunistic reconsideration.
-- **Idle route dead end:** when a targetless Hunter exhausts a partial route without reaching its waypoint, it abandons that waypoint and chooses another instead of retrying the same route forever.
-- **Sound resource path:** the jaw-envelope lookup accepts a bare clip stem, a Minecraft sounds/clip path, or a packaged .ogg resource path. CI checks all forms for all 35 clips.
+- **Directional vision:** a 130-degree primary cone and delayed 220-degree total peripheral cone. Visual recognition always requires a clear block ray. Visual range is capped at 32 blocks. The standalone fallback now responds to block light, movement, sprinting, crouching and distance instead of assigning every ordinary visible player maximum alert.
+- **Cave hearing:** hearing is separate from vision and omnidirectional. Walking uses a 22-block sound range, swimming 28, sprinting 44, block placement 48, and block breaking up to 80. Crouch movement emits no footsteps.
+- **Echo route:** the sound is propagated through loaded, collision-free cells with a bounded flood search. It can travel around a connected corner but cannot cross a sealed solid divider. The resulting point is an approximate sound source, not a live player tracker.
+- **Prey lock:** routine scans no longer replace a valid selected prey. Reacquisition happens only after the existing evidence / wait-for-prey lifecycle releases the old target.
+- **Targetless movement:** low-speed cave waypoint wandering is implemented, and an unreachable waypoint is abandoned instead of being retried forever.
 
-## Open behavior decisions
+## Approved behavior still to implement
 
-### 1. Local vision and field of view
+### 1. Three profiles, identical appearance
 
-The optional Hackers & Slashers perception API is used when available. Without it, Awareness.alert() currently returns 100 for an ordinary visible player (except a crouched player in sufficiently dark conditions), while Hunter.sightLine() checks line of sight but not the Hunter's own forward viewing cone. Consequence: a standing player can be recognized immediately through a clear ray even when behind the creature or near the 62-block validity limit.
+- **Calm (legacy serialized ID 0):** almost friendly by large-animal standards, socially responsive, and reluctant to initiate combat. It is not harmless; it can defend itself dangerously when cornered or threatened.
+- **Ordinary (ID 1):** preserves the current behavior as the compatibility baseline.
+- **Aggressive (ID 2):** stalks more assertively and uses stronger cut-off tactics.
 
-**Recommendation:** use a forward primary cone, delayed peripheral detection, and 360-degree hearing. Keep the HnS adapter optional, but give the standalone fallback its own distance, light, movement, and exposure calculation.
+The three profiles must share the exact same model, texture and animation set. The current enum/configuration still carries the legacy CURIOUS / curiousWeight identifiers for compatibility; a player-facing rename should not renumber saved profile IDs or discard existing server configs.
 
-**Decision needed:** choose the primary and peripheral cone widths and how much movement / light should accelerate recognition.
+### 2. Aggressive stalking
 
-### 2. Opportunistic prey changes during open stalking
+The approved design is to use brief, obscured micro-appearances that make the player feel watched without revealing a stable position. Raymond should use the cave route graph/map to circle behind the player, then either use the existing twitch/freeze pose or immediately attack with a loud cue. The user will provide a separate freeze sound later. The route must stay within connected cave geometry and may not gain wall-penetrating vision.
 
-The current correction keeps the prey stable in cover, retreat, and standoff. Outside those committed states, choose() still re-evaluates the three nearest visible/audible candidates every 14 ticks and can switch to a different player if the distance/evidence score wins.
+### 3. Additional prey
 
-**Recommendation:** keep one prey once an encounter has begun; permit a switch only after the original prey becomes invalid or remains without fresh sight, scent, or sound evidence for a configured interval. An alternative is to allow a nearby high-confidence threat to interrupt.
+The AI currently stores its prey as ServerPlayer. Villagers, cows and sheep are not yet selected as prey. This needs a broader LivingEntity target abstraction, while player-only social memory, grabs, executions, camera effects and capture state remain guarded behind ServerPlayer-specific paths.
 
-**Decision needed:** strict encounter lock or opportunistic prey switching in open stalking.
+### 4. Targetless cave life
 
-### 3. Head-led turning and body follow-through
+The current no-prey fallback mostly walks between dark, reachable floor waypoints. It still needs pauses, head/ear scans, listening, sniffing and environmental investigation between movements.
 
-Hunter.face() turns root/body yaw by 52% of the remaining angle per tick, capped at 13 degrees in STALK and 26 degrees in other phases, while head yaw can approach by 33 degrees per tick. The server BodyPose carries a bounded head-to-neck-to-torso inertia chain, but VoraxClient also applies render-time HeadMotion and procedural clearance/IK. The visible head can therefore have client-side motion that is not represented by the current server hit regions.
+### 5. Damage-only anatomical hitboxes and arrows
 
-**Recommendation:** let the head take the initial turn, let the neck follow with damping, and slow body-yaw follow-through. Keep torso flex small (the current maximum angular offset is around 0.14 radians), while moving authoritative joint transforms into a shared anatomy pose.
+The current three production PartEntity regions are broad HEAD / NECK / TORSO proxies. They are not final hitboxes. The next system must give every major anatomical model part an authoritative damage-only volume derived from shared transforms. Those volumes must not collide with blocks, alter the root collider, or change the existing movement physics. Arrows should remain visibly embedded in the struck part and follow its transform; this is projectile presentation and damage attribution, not a new physical blocker.
 
-**Decision needed:** approve the head-first turn response and the amount of torso follow-through.
+### 6. Wall and ceiling movement
 
-### 4. Close-range pounce and aggressive-profile escalation
-
-The stalking phase has two distinct early-escalation rules:
-
-- An ordinary/curious Hunter that has remained in STALK for 12 ticks (0.6 seconds) and sees prey inside 6 blocks tries a spring-pounce. If no valid spring trajectory exists, it immediately calls challenge() instead of continuing the remaining watch timer.
-- An aggressive Hunter with visible prey inside 25 blocks enters challenge after 10 ticks (0.5 seconds), ahead of the normal watch duration.
-
-These may be intentional species/personality differences, but they make the watch setting less authoritative at close range.
-
-**Recommendation:** retain an early close-range ambush for ordinary individuals, but require a stronger trigger (for example, sustained closing movement or the prey turning away) before the spring-pounce. Keep aggressive escalation, but make its range/time explicit and configurable.
-
-**Decision needed:** should an ordinary individual attempt a near-instant close ambush, or finish most of its configured observation first? Should the aggressive profile keep its current 25-block / 10-tick escalation, or be slowed?
-
-### 4. Wall and ceiling traversal
-
-Surface models support cells and transitions. CI #805 / #102 proves that a route can be found from floor to wall to ceiling with the requested support face preserved. It does **not** prove that the live Hunter can physically traverse that route.
-
-The root entity still uses posture-dependent, axis-aligned EntityDimensions (including the LOW box while crawling on a wall or ceiling). The model and BodyFrame rotate around the support normal, but the root AABB does not rotate with them. travel() and WorldCollision therefore validate a posture-sized world-axis box, not the articulated anatomy.
-
-**Recommendation:** do not tune this with more box offsets. Move toward one server-authoritative anatomy pose and a head-led swept world collider; keep neck and torso as soft constraints, not extra hard blockers. Use exact per-part transforms for damage selection, separate from the root movement collider.
-
-**Decision needed:** confirm the intended logical root anchor (body / centre-of-mass versus head-led anchor) before replacing the current root-collision model.
-
-### 5. Targetless cave life
-
-The no-prey fallback now chooses reachable dark floor waypoints and recovers from failed routes. It does not yet have a complete ambient routine: when no prey exists it mostly walks between waypoints and does not independently alternate between resting, listening, sniffing, and investigating environmental sounds.
-
-**Recommendation:** make targetless behavior a low-priority loop: short wander, pause, head/ear scan, occasional sniff/listen, then another route. Keep it low-intensity and never fabricate a player target.
-
-**Decision needed:** add ambient pause/listen/sniff states now or keep the current minimal waypoint behavior.
+Surface proves route topology, not full locomotion. The root still uses a posture-sized axis-aligned AABB while the visible rig follows the support frame. Live wall/ceiling travel and the final head-led world collider remain unfinished.
 
 ## Verification boundaries
 
-- Six Forge GameTests passed in CI #102: multipart probe routing, the Hunter's current three proxy parts, targetless wandering, one-block jump-plan geometry, one glass block per impact, and floor/wall/ceiling route topology.
-- checkSoundTiming verifies that 31 voice OGG durations match their 20 Hz jaw envelopes within one tick and that path normalization resolves all variants. Four non-vocal effects have no envelope.
-- All 35 OGG resources and sounds.json are byte-identical between main and the Forge port. The attack cue mapping and draw/contact constants also match the original source. The client update hook differs: original per-entity post-tick versus Forge client-tick end. This may affect perceived synchronization, but does not establish reverse playback.
-- The three production PartEntity regions remain broad HEAD / NECK / TORSO proxies. They are not final per-model-part hitboxes. Server-authoritative transforms for skull, muzzle, bridge, jaw, neck, body, waist, arms, forearms, palms, thighs, shins, and feet remain required.
-- **Ragdollified:** the server bridge already reflects the API for starting, querying, and stopping player ragdolls during impacts/throws. The client bridge suppresses or removes duplicate rendered player bodies when the mod's ragdoll is active.
-- **Ragdollified PR:** the current server bridge also checks the optional DownedManager hands-blocked state before allowing another grab/impact.
-- **Ragdollified Amputation:** the existing hook marks the player's HEAD part as lost before the final execution death, but only when the mod is loaded and its death/player/headshot options are all enabled. It does not yet implement arbitrary limb-specific damage or amputations from ordinary strikes.
-- **Simple Blood:** the client currently reflects into the external mod and emits its blood_drip particle at the lower jaw when the mod is loaded and its own global/low-health options allow it. This is not a self-contained Forge implementation. No NeoForge JAR has been inspected or embedded yet; the supplied JAR is still needed to extract only the particle assets and minimal behavior requested.
+- The deterministic BehaviorCheck covers vision cone angles, movement-noise ranges, strict prey retention and existing pose / navigation geometry.
+- A new Forge GameTest checks that sound reaches around an open cave corner but fails when the divider is sealed. Its result must be confirmed in the current CI run before treating the acoustic implementation as verified.
+- The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
+- All three visual profiles must remain identical; only AI decisions may differ.
+- The current three PartEntity regions are prototypes, not final per-model-part hitboxes.
+- Ragdollified, Ragdollified PR, and Ragdollified Amputation have partial reflective integrations. Simple Blood still uses the external mod's client API rather than a self-contained Forge particle implementation.
