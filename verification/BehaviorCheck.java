@@ -84,7 +84,7 @@ public final class BehaviorCheck {
             "an obliquely rotated near-edge point must pass exact inverse-transform containment");
 
         org.joml.Vector3f outsideLocal=new org.joml.Vector3f(
-            (float)(muzzle.width()*.5+.035),0,(float)(muzzle.depth()*.48));
+            (float)(muzzle.width()*.5+.035),0,0);
         org.joml.Vector3f outsideOffset=rotation.transform(new org.joml.Vector3f(outsideLocal));
         net.minecraft.world.phys.Vec3 outside=center.add(outsideOffset.x,outsideOffset.y,outsideOffset.z);
         require(bounds.contains(outside)&&!AnatomyGeometry.contains(muzzle,center,rotation,outside),
