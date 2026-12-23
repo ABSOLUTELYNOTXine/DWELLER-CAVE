@@ -91,7 +91,7 @@ CI #204 passed the historical production sixteen-region GameTest and the separat
 - No child is independently saved, spawned, or ticked.
 - Tracking and interpolation remain correct in multiplayer at different latencies.
 
-Server-side eighteen-region damage selection is implemented and automatically tested. Projectile sweep resolution is covered by marker-gated GameTests; native Player.attack critical forwarding is being verified without reapplying Forge's damage modifier in the child resolver. Regional damage is not release-complete until live client ray selection, network attack routing, facial submeshes, arrow attachment and in-world behavior are verified.
+Server-side eighteen-region damage selection is implemented and automatically tested. Projectile sweep resolution is covered by marker-gated GameTests; native Player.attack critical forwarding uses one CriticalHitEvent listener for PartEntity targets; the child resolver never re-applies Forge's damage modifier. Regional damage is not release-complete until live client ray selection, network attack routing, facial submeshes, arrow attachment and in-world behavior are verified.
 
 ## Source references
 

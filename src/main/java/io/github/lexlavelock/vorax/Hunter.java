@@ -3355,6 +3355,10 @@ public final class Hunter extends Monster {
         }
     }
 
+    static boolean isDamagePart(Entity entity){
+        return entity instanceof HunterPart;
+    }
+
     private static final class HunterPart extends PartEntity<Hunter> {
         private final HitRegion region;
         private EntityDimensions size=EntityDimensions.scalable(.002f,.002f);

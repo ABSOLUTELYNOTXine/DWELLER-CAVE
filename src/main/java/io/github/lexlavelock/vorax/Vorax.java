@@ -3,6 +3,7 @@ package io.github.lexlavelock.vorax;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -10,6 +11,8 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.CriticalHitEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -77,6 +80,7 @@ public final class Vorax {
         bus.addListener(Vorax::attributes);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER,SPEC,ID+"-server.toml");
         var game=MinecraftForge.EVENT_BUS;
+        game.addListener(Vorax::multipartCriticalHit);
         game.addListener(Encounter::tick); game.addListener(Encounter::place);
         game.addListener(Encounter::dig);
         game.addListener(Encounter::join);game.addListener(Encounter::leave);
@@ -86,6 +90,27 @@ public final class Vorax {
         game.addListener(Impact::attack);game.addListener(Impact::use);
         DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,()->VoraxClient::init);
     }
+    private static void multipartCriticalHit(CriticalHitEvent event){
+        if(!Hunter.isDamagePart(event.getTarget()))return;
+        if(event.getResult()!=Event.Result.DEFAULT||event.isVanillaCritical())return;
+
+        Player player=event.getEntity();
+        boolean vanillaEligible=player.getAttackStrengthScale(.5F)>.9F&&
+            player.fallDistance>0.0F&&!player.onGround()&&
+            !player.onClimbable()&&!player.isInWater()&&
+            !player.hasEffect(MobEffects.BLINDNESS)&&!player.isPassenger()&&
+            !player.isSprinting();
+        if(!vanillaEligible)return;
+
+        // PartEntity is not a LivingEntity, so vanilla's target-type gate
+        // declines the default critical. Re-enable the same hit here, on the
+        // one CriticalHitEvent already fired by Player.attack. Preserve a
+        // multiplier supplied by another mod and respect explicit DENY/ALLOW.
+        if(Float.compare(event.getDamageModifier(),event.getOldDamageModifier())==0)
+            event.setDamageModifier(1.5F);
+        event.setResult(Event.Result.ALLOW);
+    }
+
     static void attributes(EntityAttributeCreationEvent event){
         event.put(MULTIPART_PROBE.get(),net.minecraft.world.entity.animal.Pig.createAttributes().build());
         event.put(TYPE.get(),Monster.createMonsterAttributes()
