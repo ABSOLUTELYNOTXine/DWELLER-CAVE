@@ -4,7 +4,7 @@
 
 This document describes the code that was moved into this repository from the earlier Vorax project. It records what the code currently does, what should be preserved, and where the new Raymond design requires additional systems.
 
-The audit is source-based and describes the imported NeoForge 1.21.1 code before the active Forge port. The current working branch targets Forge 47.4.28 / Minecraft 1.20.1 / JDK 17; loader-specific API notes below are historical leads and must be rechecked against that target. A passing port build is not live-game verification.
+This audit combines the inherited Vorax architecture with the active Forge 1.20.1 / Forge 47.4.28 / JDK 17 port. Loader-specific notes refer to the active port unless marked historical. A passing CI build and GameTest suite are not live-game verification.
 
 ## Runtime baseline
 
@@ -101,7 +101,7 @@ Builds oriented boxes for the rendered anatomy and resolves geometric relationsh
 
 **`Clearance.java`**
 
-Samples nearby block collision shapes and fits rendered geometry around cave surfaces. It helps the visual model avoid intersecting the environment. It operates in the client rendering/geometry path and must not be mistaken for authoritative server collision or hit registration.
+Samples nearby block collision shapes and fits oriented body geometry around cave surfaces. It remains separate from the root world collider, but the active branch also reuses its oriented bone fitting on the server when resolving twelve appendage transforms before building damage OBBs. It is not a complete head sweep or a replacement for root movement collision.
 
 **`Stride.java`**
 
@@ -128,11 +128,13 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ## Important current gaps
 
-### 1. No independent authoritative head, neck, and torso hit volumes
+### 1. Damage regions exist; facial coverage and live attack integration remain open
 
-The current server entity is represented by one entity bounding box whose dimensions vary with posture. `Hunter.getDefaultDimensions(...)` selects among TALL (0.90 × 2.94), BENT (0.76 × 1.79), LOW (0.76 × 0.82), and LOOM (0.98 × 3.95) block profiles. The custom `travel(...)` path checks and moves this entity-wide box. It is not a dedicated head collider. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
+The physical root is still one posture-sized `Hunter` AABB. Separate from it, the active branch registers sixteen damage-only `PartEntity` children: HEAD, NECK, TORSO, WAIST, both upper arms, forearms and palms, and both thighs, shins and feet. Their broad-phase boxes are driven by server-authored `AnatomyPose` transforms, and the server performs nearest-hit oriented-OBB selection rather than treating the child AABB as the final shape.
 
-The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, or torso hitboxes in the current implementation. Part damage therefore requires deliberate server-side transforms and hit testing; reusing client-only `Rig.Box` directly would be incorrect. The Forge 1.20.x API audit confirms `IForgeEntity.isMultipartEntity()` / `getParts()`, `PartEntity`, server/client part maps, AABB query support, and a parent-directed player-attack path. The isolated Forge GameTest now round-trips real `ServerboundInteractPacket` instances and verifies `getTarget(ServerLevel)` resolves HEAD, NECK, and TORSO IDs to the exact child parts on Forge 47.4.28. A live client connection, packet-handler dispatch, client ray selection, and full `Player.attack` path remain open; see `docs/FORGE-MULTIPART-AUDIT.md`.
+The twelve appendage transforms use shared two-bone kinematics, pass through server cave-clearance fitting, and are synchronized in a packed pose payload for client interpolation. The production multipart GameTest verifies all sixteen child IDs, packet target lookup, per-part bounds, ray selection, one accepted parent-damage call per child and cleanup (CI #200/#204). The isolated three-region `MultipartProbe` remains a separate Forge API regression test.
+
+Muzzle, bridge and jaw do not yet have their own solved transforms. The central head/neck/trunk renderer still has additional procedural and clearance stages that need live alignment validation. Real client tracking, latency, packet-handler dispatch, client ray selection and the complete `Player.attack` path remain open; see `docs/FORGE-MULTIPART-AUDIT.md`.
 
 The future design must keep three concepts independent:
 
@@ -140,19 +142,17 @@ The future design must keep three concepts independent:
 - the selectable / damage volumes that determine which body region was hit;
 - the soft anatomical constraints that keep body segments connected without acting as rigid world blockers.
 
-### 2. No complete head-to-neck-to-torso inertia chain
+### 2. Central inertia exists; complete contact-coupled body solving remains open
 
-The current code has head smoothing, geometry fitting, and movement-derived body response. Those are useful ingredients, but they do not yet form one coherent multi-link system in which head motion leads, the neck follows with delay, and the torso responds more slowly with mass and damping.
+The server advances a mass-weighted head-to-neck-to-torso spring chain for centers and root-relative rotations, with bounded velocity/displacement, braking and impact response, and support-frame rebasing. The renderer interpolates those central transforms. Shared `AnatomyKinematics` now supplies deterministic two-bone joints for server and renderer limb poses. This is not yet a complete coupled solver: planted contacts, central mesh clearance, all attack transitions and live visual calibration still need work.
 
-The chain needs stable simulation state, sensible limits, and deterministic update ownership. It should not be advanced independently from the render frame rate.
+### 3. Obstacle-jump planning exists; full locomotion execution is unverified
 
-### 3. No general-purpose obstacle jump
-
-The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver; that is now handled separately by `ObstacleJump`. Both `Pounce.spring(...)` and `Pounce.find(...)` validate the compact body sweep and extended head/neck clearance for every trajectory segment. Keep combat pounce, elevated drop-leap, and ordinary obstacle traversal as separate decisions.
+`ObstacleJump` is separate from combat pounce and elevated drop-leap. Its planner classifies finite obstructions, checks the tucked-body swept volume and landing support, and commits only to a validated arc. CI GameTests verify one-block jump geometry and collision sweep. Actual launch, traversal, landing and recovery by the live Hunter controller still need in-world testing.
 
 ### 4. Collision responsibilities are split across incompatible layers
 
-The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. `BodyFrame` now provides the same six-direction coordinate basis to shared code and the renderer. `BodyPose` derives posture-dependent torso, neck, and head anchors. `Hunter` advances bounded spring offsets on the server tick from root displacement, relative head yaw, and major action state, then synchronizes the local segment centers. The server pose now includes traveled-distance gait phase, body/head turning inertia, braking and impact response, a four-point support-balance input, support-frame rebase, and mass-weighted head-to-neck-to-torso chains for both centers and root-relative rotation vectors. All three segment orientations are synchronized as rotation vectors and convert to normalized quaternions. The renderer currently interpolates and blends server centers over its existing procedural gait/contact result; orientation interpolation and application to the rig are the next client-side step. Detailed planted-limb constraints, head/world collision, and final collision fitting remain future work. The next anatomy stage must move gameplay-relevant segment motion into a server-tick solver; client-only geometry cannot make gameplay decisions.
+The server owns the root collider and authoritative movement; it remains posture-sized and axis-aligned even when the visible body attaches to a wall or ceiling. `BodyFrame` defines the shared six-face basis. `BodyPose` advances the mass-weighted central head/neck/torso chain and solves twelve appendage transforms with shared two-bone IK. `AnatomyPose` converts solved transforms into sixteen OBB damage regions. `Hunter` fits appendage volumes against cave geometry, synchronizes their packed local endpoints/orientations, and updates the sixteen `PartEntity` children. `VoraxClient` interpolates and consumes synchronized limb transforms when the complete set is present; central head/neck/trunk rendering still has extra procedural and clearance stages. This is a server-authoritative first pass for limb damage, not a final unified visual/physical solver. The root collider, head-led world sweep, complete support-contact constraints and in-game rendered-vs-hitbox calibration remain open.
 
 ### 5. Oversized central classes
 
@@ -173,7 +173,7 @@ The target structure should separate responsibilities without replacing working 
 | Locomotion controller | movement, posture, jump execution | sound asset licensing |
 | Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
 | Collision model | world-blocking collider(s) | body-part damage selection |
-| Hit-region system | server-side head/neck/torso hit tests | world navigation |
+| Hit-region system | sixteen server-side central/limb OBB regions and damage routing | world navigation |
 | Renderer | client interpolation and mesh presentation | authoritative AI or damage |
 | Audio director | cue selection, cooldowns, subtitles | gait phase calculation |
 
@@ -197,4 +197,4 @@ The repository contains:
 - JVM-flagged pursuit and registry trials described in `DEVELOPMENT.md`.
 - a separate client verification mod in `verification/client/`.
 
-These checks are useful starting coverage. Their presence is not evidence that they passed in this session. A clean build and an in-game regression run still need to be recorded against the current repository revision.
+GitHub Actions run #204 passed the Windows/JDK 17 Forge build, `checkBehavior`, ten marker-gated Forge GameTests, checksum generation and JAR upload on the active branch. The tests cover server-side multipart registration/routing, support-frame vision, aggressive flank policy geometry, wildlife acquisition/damage, targetless wandering, obstacle-jump geometry, glass breaching, floor/wall/ceiling route topology and cave-echo occlusion. They do not replace live client, dedicated multiplayer, rendered mesh alignment or full physical wall/ceiling traversal checks.

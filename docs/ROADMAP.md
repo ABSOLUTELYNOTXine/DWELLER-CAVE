@@ -47,13 +47,16 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
 - [x] Lock a selected prey until it becomes invalid; open stalking no longer changes to a different visible/audible player during a routine scan.
 - [ ] Decide how close-range spring-pounce overrides the watch timer for ordinary individuals and whether aggressive escalation should retain its 25-block / 10-tick trigger.
-- [x] Add a 130-degree primary and delayed 220-degree peripheral vision cone with mandatory block line-of-sight; separate the optional HnS suspicion meter from local fallback perception.
+- [x] Add support-frame vision with a 130-degree primary / 220-degree peripheral horizontal sector, a ±70-degree elevation band relative to the active support plane, and mandatory block line-of-sight; BehaviorCheck covers floor, wall, ceiling and vertical exclusions (CI #202).
 - [x] Add connected-cave acoustic routing for noise events, with separate movement / sprint / placement / digging ranges and no direct sound transmission through sealed solid walls. Forge GameTest #104 covers connected-corner versus sealed-divider propagation.
 - [x] Add targetless sensory pauses between cave-wander waypoints: listen for recent connected-cave noise, inspect fresh connected-cave scent marks, and bias the next waypoint toward the approximate clue without acquiring prey (BehaviorCheck + GameTest; CI #118).
 - [x] Add a separate wildlife prey path for adult villagers, cows, and sheep: directional recognition, reachable cave routing, committed target selection, curious observe / ordinary-aggressive attack response, and ordinary LivingEntity damage. Preserve player-only grabs and social memory (BehaviorCheck + cow GameTest; CI #133).
 - [ ] Finalize calm (legacy profile ID 0), ordinary (ID 1), and aggressive (ID 2) behavior with identical appearance and animation.
-- [ ] Implement aggressive micro-appearances, cave-map flank routing, behind-the-player freeze/attack decisions, and the separate freeze sound once supplied.
-- [ ] Add damage-only anatomical hit volumes and arrow embedding that follows the struck part without changing block collision or movement physics.
+- [x] Add the first aggressive rear-flank planner: select only reachable Surface destinations in the player's rear hemisphere and score route cost, distance, block light and occlusion; bound the route by the last confirmed perception memory window (BehaviorCheck; CI #203/#204).
+- [ ] Validate rear-flank timing in a live world; add obscured micro-appearances and the behind-the-player freeze/attack decision.
+- [ ] Add the separate freeze sound once supplied and its redistribution terms are clear.
+- [x] Add the first damage-only anatomical OBB pass for sixteen server regions, independent of the root block collider; nearest-region selection and per-part damage routing pass Forge GameTests (CI #200/#204).
+- [ ] Add separate muzzle, bridge and jaw regions, then implement arrow embedding that follows the struck part without changing block collision or movement physics.
 
 ## 3. Refactor without losing the working creature
 
@@ -71,6 +74,9 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
 - [x] Extend the server pose driver with traveled-distance gait phase, independent head/body turn inertia, braking response, and landing / impact compression.
 - [x] Interpolate and blend the synchronized torso/neck/head offsets over the existing procedural renderer without removing gait/contact animation.
+- [x] Add a shared deterministic two-bone kinematics solver for the server anatomy and procedural renderer, including mirrored poles and degenerate inputs (BehaviorCheck; CI #203).
+- [x] Solve twelve arm/leg mesh transforms on the server, fit their oriented volumes against cave clearance, publish them through AnatomyPose, and synchronize packed transforms for client interpolation (GameTests; CI #200/#204).
+- [ ] Calibrate synchronized limb meshes against the complete rendered rig in a live client across gait, attacks, crawling, climbing and ceiling transitions.
 - [x] Smooth posture-dependent torso, neck and head anchors across posture changes with bounded server-tick movement.
 - [ ] Replace the coarse spring driver with support-surface contact constraints and a complete coupled body solver.
 - [x] Extend the authoritative root-relative body pose from segment centers to bounded, root-relative segment rotation vectors and normalized quaternions; synchronize torso, neck and head orientations.
@@ -98,12 +104,12 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
 - [x] Make CI reject GameTest bootstrap failures and require an explicit completion marker before publishing an artifact (verified by successful marker-gated CI #75).
 - [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
-- [x] Add an initial three-region HEAD / NECK / TORSO PartEntity prototype to `Hunter`, driven by server-authored BodyPose anchors; Forge GameTest verifies registration, pose following, packet lookup and exactly-once damage delegation.
+- [x] Expand production Hunter multipart from the initial three-region prototype to sixteen independent HEAD, NECK, TORSO, WAIST and limb PartEntity children; Forge GameTest verifies registration, unique IDs, packet lookup, pose-driven bounds, damage routing and cleanup (CI #200/#204).
 - [x] Apply torso-to-neck and neck-to-head root-relative rotations hierarchically when deriving authoritative multipart centers and bounds; verify transform order and preserved pivot distances.
-- [ ] Replace the three broad proxy boxes with accurate hit volumes for every independently rendered anatomical model part. The current three PartEntity children are still broad, axis-aligned proxy regions. The proxy regions are an integration prototype, not accepted final hitboxes.
-- [ ] Extract a shared server-authoritative AnatomyPose / transform representation used by both renderer and hit selection; do not add sample boxes by eye or derive authoritative hit regions from client-only IK.
-- [ ] Cover skull, muzzle, bridge, jaw, torso, waist, both upper arms, forearms, palms, thighs, shins and feet with the same part transforms used to render those meshes; explicitly assign tiny decorative planes and teeth to their parent volume where appropriate.
-- [ ] Add transformed narrow-phase hit tests after broad-phase PartEntity selection, preserving the anatomical part identity and damage routing.
+- [x] Replace the initial three broad proxy regions with geometry-sized broad-phase bounds and transformed OBB narrow-phase selection for sixteen central/limb meshes; Forge GameTest covers every child and damage route (CI #200/#204).
+- [x] Extract shared AnatomyPose, AnatomyRegion and AnatomyKinematics representations used by server hit selection and synchronized limb rendering; unresolved facial regions remain absent rather than receiving guessed transforms.
+- [ ] Finish separate muzzle, bridge and jaw transforms, assign decorative planes and teeth to their parent region, and prove exact rendered-vs-hitbox alignment for every posture and transition.
+- [x] Add nearest-hit transformed OBB ray selection after broad-phase PartEntity selection, preserving the anatomical region through server-side damage routing (CI #200/#204).
 - [ ] Verify child parts do not affect block collision, entity pushing, navigation, or independent world saving.
 - [ ] Validate player attack rays / hit selection on the server.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.

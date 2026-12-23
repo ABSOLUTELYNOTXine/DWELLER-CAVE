@@ -4,7 +4,7 @@
 
 ## Implemented in the current perception pass
 
-- **Directional vision:** a 130-degree primary cone and delayed 220-degree total peripheral cone. Visual recognition always requires a clear block ray. Visual range is capped at 32 blocks. The standalone fallback now responds to block light, movement, sprinting, crouching and distance instead of assigning every ordinary visible player maximum alert.
+- **Directional vision:** a 130-degree primary / 220-degree peripheral horizontal sector with a ±70-degree elevation limit relative to the active support plane. The cone rotates with floor, wall and ceiling attachment; vertical directions along the support normal are not misclassified as peripheral vision. Recognition still requires block line-of-sight and visual range remains capped at 32 blocks. BehaviorCheck covers all three support orientations (CI #202).
 - **Cave hearing:** hearing is separate from vision and omnidirectional. Walking uses a 22-block sound range, swimming 28, sprinting 44, block placement 48, and block breaking up to 80. Crouch movement emits no footsteps.
 - **Echo route:** the sound is propagated through loaded, collision-free cells with a bounded flood search. It can travel around a connected corner but cannot cross a sealed solid divider. The resulting point is an approximate sound source, not a live player tracker.
 - **Prey lock:** routine scans no longer replace a valid selected prey. Reacquisition happens only after the existing evidence / wait-for-prey lifecycle releases the old target.
@@ -22,11 +22,13 @@ The three profiles must share the exact same model, texture and animation set. T
 
 ### 2. Aggressive stalking
 
-The approved design is to use brief, obscured micro-appearances that make the player feel watched without revealing a stable position. Raymond should use the cave route graph/map to circle behind the player, then either use the existing twitch/freeze pose or immediately attack with a loud cue. The user will provide a separate freeze sound later. The route must stay within connected cave geometry and may not gain wall-penetrating vision.
+The first rear-flank stage is now implemented. The aggressive profile samples positions behind the player's facing, requires each candidate to be reachable through Surface, and scores route cost, distance, block light and occlusion. The player-facing estimate blends view and compatible movement direction. The committed route is bounded by last-confirmed perception memory; it does not use a hidden player's current location as a radar. On arrival Raymond pauses briefly in LISTEN before returning to the existing challenge flow. Deterministic policy checks and the full Forge suite pass on CI #203/#204.
+
+Still missing: obscured micro-appearances, a complete behind-the-player freeze/attack decision, natural-world tuning, and the dedicated freeze sound that the user will supply. This is a first strategy stage, not a finished aggressive personality.
 
 ### 3. Additional prey
 
-A separate wildlife path selects adult villagers, cows and sheep in dark, covered cave space. It uses directional vision and the support-surface route graph, commits to one animal until it dies, leaves the cave or stays unseen beyond bounded memory, and bites through ordinary LivingEntity damage. Forge GameTests exercise acquisition, commitment, synchronized gaze and damage independently for all three species (CI #133/#next). Player selection still has priority. Wildlife does not enter the ServerPlayer field, player-only social memory, grabs, executions, camera effects or capture state. The dedicated adult-zombie feeding detour remains separate.
+A separate wildlife path selects adult villagers, cows and sheep in dark, covered cave space. It uses directional vision and the support-surface route graph, commits to one animal until it dies, leaves the cave or stays unseen beyond bounded memory, and bites through ordinary LivingEntity damage. Dedicated Forge GameTests cover acquisition, commitment, synchronized gaze and damage for all three species (CI #204). Player selection still has priority. Wildlife does not enter the ServerPlayer field, player-only social memory, grabs, executions, camera effects or capture state. The dedicated adult-zombie feeding detour remains separate.
 
 ### 4. Targetless cave life
 
@@ -34,7 +36,7 @@ The first targetless sensory loop is now implemented: route legs are separated b
 
 ### 5. Damage-only anatomical hitboxes and arrows
 
-The current three production PartEntity regions are broad HEAD / NECK / TORSO proxies. They are not final hitboxes. The next system must give every major anatomical model part an authoritative damage-only volume derived from shared transforms. Those volumes must not collide with blocks, alter the root collider, or change the existing movement physics. Arrows should remain visibly embedded in the struck part and follow its transform; this is projectile presentation and damage attribution, not a new physical blocker.
+The production Hunter now has sixteen independent PartEntity regions: HEAD, NECK, TORSO, WAIST and the upper arm, forearm, palm, thigh, shin and foot on both sides. Their broad-phase bounds come from server-authored geometry transforms, and the server selects the nearest oriented OBB before routing damage. Server two-bone IK supplies limb transforms; the same limb pose is synchronized to the renderer and fitted against cave clearance. CI #200/#204 verifies all sixteen child IDs, packet targets, bounds, damage routes and removal. Muzzle, bridge and jaw remain unresolved; central mesh alignment still needs live calibration. Arrows are not yet embedded or attached to part transforms. The damage regions remain independent of block collision and root movement.
 
 ### 6. Wall and ceiling movement
 
@@ -42,9 +44,9 @@ Surface proves route topology, not full locomotion. The root still uses a postur
 
 ## Verification boundaries
 
-- The deterministic BehaviorCheck covers vision cone angles, movement-noise ranges, strict prey retention and existing pose / navigation geometry.
-- Forge GameTests verify sound reaches around an open cave corner but fails when the divider is sealed (CI #133). Separate cave-hunt GameTests verify that an ordinary Hunter acquires and damages an adult cow, sheep and villager while keeping wildlife out of the player-only target/capture path (CI #133 for cow; next CI validates the expanded species matrix). Live client animation and natural-world behavior remain unverified.
+- The deterministic BehaviorCheck covers support-frame 3D vision and elevation limits, aggressive rear-flank heading/candidate/scoring rules, movement-noise ranges, strict prey retention, two-bone IK degeneracies and anatomy pose geometry.
+- Forge GameTests verify sound reaches around an open cave corner but fails when the divider is sealed; all sixteen Hunter parts register and route damage; the targetless-wander room is clear; obstacle-jump geometry and glass impacts work; and Surface routes connect floor/wall/ceiling. Separate cave-hunt GameTests verify acquisition and ordinary damage for adult cows, sheep and villagers without entering player capture state. CI #204 passed the full required suite. Live client animation and natural-world behavior remain unverified.
 - The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
 - All three visual profiles must remain identical; only AI decisions may differ.
-- The current three PartEntity regions are prototypes, not final per-model-part hitboxes.
+- The sixteen production PartEntity regions are an automated server-side implementation milestone, not yet live-client acceptance. Three facial submeshes and arrow embedding remain open.
 - Ragdollified, Ragdollified PR, and Ragdollified Amputation have partial reflective integrations. Simple Blood still uses the external mod's client API rather than a self-contained Forge particle implementation.

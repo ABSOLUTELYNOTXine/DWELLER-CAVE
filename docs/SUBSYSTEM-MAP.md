@@ -16,7 +16,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 
 ## Forge multipart API status
 
-The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). A separate `MultipartProbe` now exercises cached head/neck/torso `PartEntity` children without changing `Hunter`. Forge provides server/client registration and part-aware AABB queries. Live packet target-ID, add/remove, and dedicated multiplayer hit-routing tests remain open.
+The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). The isolated three-part `MultipartProbe` remains as an API regression test. Production `Hunter` now owns sixteen cached `PartEntity` children for central and limb regions; `AnatomyPose` supplies geometry-sized bounds and nearest OBB selection. CI #200/#204 verifies server registration, child packet IDs, damage routing and cleanup. Live client tracking, client selection and full `Player.attack` remain open.
 
 ## Personality and environmental systems
 
@@ -25,9 +25,13 @@ The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-A
 - `GlassBreaching` plans a body-sized opening through tagged glass in all six axis-aligned travel directions and validates the complete exit volume before removing blocks.
 - `ObstacleJump` plans a non-combat grounded hop over a finite low obstruction; it checks the full tucked-body swept volume and a supported landing.
 - `TraversalGeometry` contains pure, registry-independent helpers for two-block door position normalization, body-scaled glass opening depth, and diagonal-axis travel projection. The same helpers are exercised by `checkBehavior`.
-- `BodyFrame` provides the shared six-direction local basis (lateral, support normal, forward), world/local coordinate transforms, and quaternion orientation. The renderer uses it.
-- `BodyPose` defines posture-dependent torso, neck, and head anchors plus broad-phase bounds. `Hunter` advances small server-tick spring offsets from root displacement, relative head yaw, and major actions, then synchronizes the three local centers through `SynchedEntityData`. When the support normal changes, spring displacements and velocities are rebased through world space into the new support frame; previous local movement and turn deltas are reset to avoid false braking/turn impulses. `VoraxClient` interpolates these offsets and adds them over the existing gait/contact pose. The server solves the head first, feeds its acceleration/load into the neck, then feeds neck acceleration/load into the heavier torso. The same mass-weighted chain now exists for root-relative segment rotation vectors. `Hunter` synchronizes center and rotation state for all three segments; each segment has its own damping, response rate, velocity cap and displacement bound. Rotation vectors convert to normalized quaternions for shared pose consumers. `checkBehavior` verifies angular propagation and bounded offsets. `VoraxClient` interpolates the synchronized segment orientations with normalized quaternion slerp and applies torso/neck rotations around their pivots plus the head root-relative rotation before gaze/jaw pose. Clearance fitting remains the final constraint. Visual calibration in tunnels and across wall/ceiling transitions is still open. This is a coupled articulated pose prototype, not yet the full gait/contact solver or final collision geometry.
-- `BodyFrame` provides the shared six-direction local basis (lateral, support normal, forward), local/world coordinate transforms, and quaternion orientation. The renderer now uses it; server-authoritative segment pose remains future work.
+- `BodyFrame` provides the shared six-direction local basis (lateral, support normal, forward), world/local transforms and support-frame orientation. Both vision and anatomy use it, so wall/ceiling logic is not tied to world-up.
+- `VisionModel` evaluates a primary/peripheral horizontal sector with a support-plane elevation limit. Player and wildlife recognition share the same world-space cone and still require block line-of-sight.
+- `AggressiveFlank` derives a horizontal heading from player view/movement and scores only rear-hemisphere candidates. `Hunter` commits only after `Surface` proves a connected route; scoring includes route cost, distance, block light and occlusion. The route is bounded by last-confirmed perception memory.
+- `AnatomyKinematics` is the shared deterministic two-bone joint solver used by server `BodyPose` and client `VoraxClient`. It handles degenerate poles and coincident endpoints without normalizing zero vectors.
+- `BodyPose` defines central posture anchors, the mass-weighted head/neck/torso spring chain, and twelve appendage transforms. Server two-bone IK is driven by traveled-distance gait and action-aware hand targets; `Hunter` fits limb OBBs against cave geometry before publishing them.
+- `AnatomyPose` and `AnatomyRegion` convert server transforms into sixteen OBB regions. Muzzle, bridge and jaw remain unresolved rather than receiving guessed transforms.
+- `Hunter` packs the twelve appendage endpoint/orientation transforms into synchronized entity data. `VoraxClient` interpolates and consumes them for limb rendering when the complete set is present. Central head/neck/trunk rendering still has additional procedural and clearance stages, so exact visual alignment requires live calibration.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.
 - `Surface` stores route-search cost by packed block position and a six-slot face array, keeping multiple valid support states distinct without per-node key allocations.
 
@@ -42,6 +46,10 @@ These are shared behavior / world-interaction systems. They must not create alte
 | `Awareness` | Reads the optional Hackers & Slashers stealth/sight meter through reflection; otherwise uses a local fallback based on invisibility, crouching, distance, and block light. | Called by `Hunter`; optional dependency on Hackers & Slashers. |
 | `Encounter` | Per-dimension encounter state, player clocks, active hunters, player trails, noise evidence, scent marks, and player-built barricade records. Also owns encounter commands and lifecycle events. | `Hunter` reads trails/plugs; NeoForge events feed the state; `Vorax` registers listeners. |
 | `Corner` | Searches for a screened stalking position around a return wall while preserving a sight line from a candidate eye position. | Uses cached geometry from `Surface` and line-of-sight checks from `Encounter`; selected by `Hunter`. |
+| `AggressiveFlank` | Pure heading, rear-hemisphere candidate validation and route/light/occlusion scoring. | Called by `Hunter`; the actual route is still validated by `Surface`. |
+| `VisionModel` | Support-frame sight direction with primary/peripheral and elevation limits. | Called by `Hunter` for player and wildlife recognition. |
+| `AnatomyKinematics` | Registry-independent two-bone joint projection and stable segment orientation. | Shared by server `BodyPose` and client `VoraxClient`; deterministic checks cover mirrored and degenerate inputs. |
+| `AnatomyRegion` / `AnatomyPose` | Stable mesh-region catalogue, server OBB transforms and nearest ray selection. | Produced from `BodyPose`; consumed by Hunter multipart children, damage routing and client pose data. |
 | `Forage` | Optional opening-roam detour that seeks eligible adult zombies in dark cave areas, checks a safe lift, and runs the feeding sequence. | Owned by `Hunter`; uses `Surface` and `Encounter.clear`; controlled by server config. |
 
 `Encounter` is not just a spawn timer. Its trail records distinguish recent sound evidence from spaced scent marks, allowing `Hunter` to track a player without continuously knowing the player's exact current location. The records are per player and per dimension, and are cleaned as players leave range or the server stops.
@@ -76,12 +84,17 @@ The current relationship is approximately:
 Hunter synchronized entity state
     ├── posture / surface / action / gaze / contact markers
     ├── capture / strike / voice cue markers
+    ├── packed server limb transforms (12 mesh regions)
     └── tunnel-pull marker
           │
           ▼
+BodyPose → AnatomyPose → sixteen server OBB regions
+          │                   │
+          │                   └── Hunter PartEntity broad phase + OBB narrow phase
+          ▼
 VoraxClient → Skin renderer → Motion state
-          ├── HeadMotion
-          ├── Rig
+          ├── synchronized limb-transform interpolation
+          ├── Rig / AnatomyKinematics
           ├── Clearance
           └── Stride
                 ├── gait phase and contacts
@@ -91,7 +104,7 @@ VoraxClient → Skin renderer → Motion state
                 └── Tremor presentation events
 ```
 
-This is a presentation pipeline, not an authoritative simulation pipeline. The renderer samples synchronized entity state and adds client-side interpolation, geometry fitting, gait and effects. The new Raymond body simulation must introduce an authoritative server-owned transform/state that the renderer can consume, rather than trying to infer the gameplay pose from client render state.
+The renderer still adds client interpolation, jaw/gaze animation, effects and some central-body clearance stages. Limb transforms now come from the synchronized server pose, and the same server-side OBBs are used for damage selection. Central mesh calibration and the final root/head collision solution remain unfinished.
 
 ## Refactoring cautions
 
