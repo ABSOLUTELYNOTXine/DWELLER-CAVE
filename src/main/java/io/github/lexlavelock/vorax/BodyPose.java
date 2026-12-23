@@ -267,9 +267,10 @@ final class BodyPose {
             result.put(upperArm,MeshPose.link(shoulder,elbow));
             MeshPose forePose=MeshPose.link(elbow,hand);
             result.put(forearm,forePose);
-            Quaternionf palmOrientation=new Quaternionf(forePose.localOrientation())
-                .rotateX((float)(Math.PI*.5)).normalize();
-            result.put(palm,MeshPose.point(hand,palmOrientation));
+            // Store the rendered palm mesh orientation. The client wrist pad
+            // frame applies its own +90 degree basis change before digits()
+            // turns the mesh back by -90 degrees.
+            result.put(palm,MeshPose.point(hand,forePose.localOrientation()));
         }
         return result;
     }

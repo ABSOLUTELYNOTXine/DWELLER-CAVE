@@ -65,6 +65,11 @@ final class Skin extends EntityRenderer<Hunter> {
         Direction gripFront;
         boolean wrap;
         final Matrix4f[] pad={new Matrix4f(),new Matrix4f()},fore={new Matrix4f(),new Matrix4f()};
+        final EnumMap<AnatomyRegion,BodyPose.MeshPose> previousAppendages=new EnumMap<>(AnatomyRegion.class);
+        final EnumMap<AnatomyRegion,BodyPose.MeshPose> currentAppendages=new EnumMap<>(AnatomyRegion.class);
+        final EnumMap<AnatomyRegion,BodyPose.MeshPose> renderedAppendages=new EnumMap<>(AnatomyRegion.class);
+        int appendagePoseTick=Integer.MIN_VALUE;
+        boolean appendagePoseReady;
         final Vec3[] loose=new Vec3[2];
         final boolean[] fitted=new boolean[2];
         final Rig rig=new Rig(fore,pad);
@@ -361,7 +366,9 @@ final class Skin extends EntityRenderer<Hunter> {
         float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
         BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
         AnatomyPose rest=BodyPose.rest(frame,hunter.body()).anatomy();
-        AnatomyPose tracked=hunter.bodyPose().anatomy();
+        BodyPose trackedBodyPose=hunter.bodyPose();
+        AnatomyPose tracked=trackedBodyPose.anatomy();
+        updateAppendageSnapshots(motion,trackedBodyPose.appendages(),hunter.tickCount,partial);
         AnatomyPose.PartPose restTorso=rest.require(AnatomyRegion.TORSO);
         AnatomyPose.PartPose restNeck=rest.require(AnatomyRegion.NECK);
         AnatomyPose.PartPose restHead=rest.require(AnatomyRegion.SKULL);
@@ -394,6 +401,110 @@ final class Skin extends EntityRenderer<Hunter> {
         }
         motion.poseOffsetsReady=true;
     }
+    private void updateAppendageSnapshots(Motion motion,
+            Map<AnatomyRegion,BodyPose.MeshPose> incoming,int tick,float partial){
+        if(motion.appendagePoseTick!=tick){
+            if(!motion.appendagePoseReady){
+                motion.previousAppendages.clear();
+                motion.previousAppendages.putAll(incoming);
+                motion.appendagePoseReady=true;
+            }else{
+                motion.previousAppendages.clear();
+                motion.previousAppendages.putAll(motion.currentAppendages);
+            }
+            motion.currentAppendages.clear();
+            motion.currentAppendages.putAll(incoming);
+            motion.appendagePoseTick=tick;
+        }
+
+        motion.renderedAppendages.clear();
+        double alpha=Mth.clamp(partial,0,1);
+        for(Map.Entry<AnatomyRegion,BodyPose.MeshPose> entry:motion.currentAppendages.entrySet()){
+            AnatomyRegion region=entry.getKey();
+            BodyPose.MeshPose current=entry.getValue();
+            BodyPose.MeshPose previous=motion.previousAppendages.getOrDefault(region,current);
+            motion.renderedAppendages.put(region,interpolateMeshPose(previous,current,alpha));
+        }
+    }
+
+    private static BodyPose.MeshPose interpolateMeshPose(
+            BodyPose.MeshPose previous,BodyPose.MeshPose current,double amount){
+        boolean previousPoint=previous.proximalLocal().distanceToSqr(previous.distalLocal())<1.0e-12;
+        boolean currentPoint=current.proximalLocal().distanceToSqr(current.distalLocal())<1.0e-12;
+        if(previousPoint!=currentPoint)return current;
+        double t=Mth.clamp(amount,0,1);
+        if(currentPoint){
+            Quaternionf orientation=BodyPose.interpolateOrientation(
+                previous.localOrientation(),current.localOrientation(),t);
+            Vec3 center=previous.resolvedLocalCenter().lerp(current.resolvedLocalCenter(),t);
+            return BodyPose.MeshPose.point(center,orientation);
+        }
+        Vec3 proximal=previous.proximalLocal().lerp(current.proximalLocal(),t);
+        Vec3 distal=previous.distalLocal().lerp(current.distalLocal(),t);
+        return BodyPose.MeshPose.link(proximal,distal);
+    }
+
+    private static boolean hasCompleteAppendagePose(Motion motion){
+        return motion.renderedAppendages.size()==12&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_UPPER_ARM)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_FOREARM)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_PALM)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.RIGHT_UPPER_ARM)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.RIGHT_FOREARM)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.RIGHT_PALM)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_THIGH)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_SHIN)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_FOOT)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.RIGHT_THIGH)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.RIGHT_SHIN)&&
+            motion.renderedAppendages.containsKey(AnatomyRegion.RIGHT_FOOT);
+    }
+
+    private static void setAuthoritativePart(Rig.Box box,BodyPose.MeshPose pose,
+                                             Motion motion,boolean wristPad){
+        Vec3 pivot=new Vec3(0,.5,0);
+        Vec3 center=BodyPose.rotateAround(pivot,pose.resolvedLocalCenter(),motion.rotation);
+        Quaternionf local=pose.localOrientation();
+        if(wristPad)local.rotateX(Mth.HALF_PI);
+        Quaternionf orientation=BodyPose.combineOrientation(motion.rotation,local);
+        Matrix4f transform=new Matrix4f().rotation(orientation)
+            .setTranslation((float)center.x,(float)center.y,(float)center.z);
+        box.set(transform);
+    }
+
+    private static void applyAuthoritativeAppendages(Motion motion,Rig rig){
+        BodyPose.MeshPose leftThigh=motion.renderedAppendages.get(AnatomyRegion.LEFT_THIGH);
+        BodyPose.MeshPose rightThigh=motion.renderedAppendages.get(AnatomyRegion.RIGHT_THIGH);
+        BodyPose.MeshPose leftShin=motion.renderedAppendages.get(AnatomyRegion.LEFT_SHIN);
+        BodyPose.MeshPose rightShin=motion.renderedAppendages.get(AnatomyRegion.RIGHT_SHIN);
+        BodyPose.MeshPose leftFoot=motion.renderedAppendages.get(AnatomyRegion.LEFT_FOOT);
+        BodyPose.MeshPose rightFoot=motion.renderedAppendages.get(AnatomyRegion.RIGHT_FOOT);
+        BodyPose.MeshPose leftArm=motion.renderedAppendages.get(AnatomyRegion.LEFT_UPPER_ARM);
+        BodyPose.MeshPose rightArm=motion.renderedAppendages.get(AnatomyRegion.RIGHT_UPPER_ARM);
+        BodyPose.MeshPose leftFore=motion.renderedAppendages.get(AnatomyRegion.LEFT_FOREARM);
+        BodyPose.MeshPose rightFore=motion.renderedAppendages.get(AnatomyRegion.RIGHT_FOREARM);
+        BodyPose.MeshPose leftPalm=motion.renderedAppendages.get(AnatomyRegion.LEFT_PALM);
+        BodyPose.MeshPose rightPalm=motion.renderedAppendages.get(AnatomyRegion.RIGHT_PALM);
+
+        setAuthoritativePart(rig.thigh[0],leftThigh,motion,false);
+        setAuthoritativePart(rig.thigh[1],rightThigh,motion,false);
+        setAuthoritativePart(rig.shin[0],leftShin,motion,false);
+        setAuthoritativePart(rig.shin[1],rightShin,motion,false);
+        setAuthoritativePart(rig.foot[0],leftFoot,motion,false);
+        setAuthoritativePart(rig.foot[1],rightFoot,motion,false);
+        setAuthoritativePart(rig.upper[0],leftArm,motion,false);
+        setAuthoritativePart(rig.upper[1],rightArm,motion,false);
+        setAuthoritativePart(rig.fore[0],leftFore,motion,false);
+        setAuthoritativePart(rig.fore[1],rightFore,motion,false);
+        setAuthoritativePart(rig.palm[0],leftPalm,motion,true);
+        setAuthoritativePart(rig.palm[1],rightPalm,motion,true);
+
+        motion.palms[0]=leftPalm.resolvedLocalCenter();
+        motion.palms[1]=rightPalm.resolvedLocalCenter();
+        motion.elbows[0]=leftFore.proximalLocal();
+        motion.elbows[1]=rightFore.proximalLocal();
+    }
+
     static float damp(float dt,float speed){return 1-(float)Math.exp(-speed*dt);}
     // Blend a sequence of load-bearing poses. Fold before reaching a lintel,
     // then let the pelvis clear the exit before bringing the shoulders up.
@@ -1280,11 +1391,15 @@ final class Skin extends EntityRenderer<Hunter> {
         rig.throat(clearance);
         buffer=source.getBuffer(RenderType.entitySolid(HIDE));
         draw(rig.hips);draw(rig.chest);if(rig.braceNeck)draw(rig.collar);if(rig.extended)draw(rig.nape);draw(rig.neck);
+        boolean authoritativeAppendages=hasCompleteAppendagePose(m);
+        if(authoritativeAppendages)applyAuthoritativeAppendages(m,rig);
         for(int i=0;i<2;i++){
-            rig.chain(rig.hips,rig.thigh[i],rig.shin[i],rig.foot[i],clearance);
-            rig.chain(rig.chest,rig.upper[i],rig.fore[i],rig.palm[i],clearance);
-            attachPad(m,rig.shin[i],rig.foot[i],i);
-            attachPad(m,rig.fore[i],rig.palm[i],i+2);
+            if(!authoritativeAppendages){
+                rig.chain(rig.hips,rig.thigh[i],rig.shin[i],rig.foot[i],clearance);
+                rig.chain(rig.chest,rig.upper[i],rig.fore[i],rig.palm[i],clearance);
+                attachPad(m,rig.shin[i],rig.foot[i],i);
+                attachPad(m,rig.fore[i],rig.palm[i],i+2);
+            }
             draw(rig.thigh[i]);draw(rig.shin[i]);draw(rig.upper[i]);draw(rig.fore[i]);
         }
         buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
