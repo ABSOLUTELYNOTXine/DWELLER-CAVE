@@ -149,6 +149,9 @@ public final class BehaviorCheck {
                 require(pose.torsoBounds().contains(torso),"torso bounds contain their anchor");
                 require(pose.neckBounds().contains(neck),"neck bounds contain their anchor");
                 require(pose.headBounds().contains(head),"head bounds contain their anchor");
+                require(pose.torso().localRotation().lengthSqr()==0&&
+                    pose.neck().localRotation().lengthSqr()==0&&pose.head().localRotation().lengthSqr()==0,
+                    "rest segment orientations must be neutral");
                 require(Math.abs(pose.headBounds().getXsize()-.78)<1.0e-9,"head broad-phase width");
             }
         }
@@ -210,17 +213,25 @@ public final class BehaviorCheck {
         BodyPose.Simulation headChainSimulation=new BodyPose.Simulation();
         headChainSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
         BodyPose headChain=base;
+        double maxHeadAngle=0,maxNeckAngle=0,maxTorsoAngle=0;
         for(int tick=0;tick<18;tick++){
             headChain=headChainSimulation.advance(frame,Hunter.TALL,
                 net.minecraft.world.phys.Vec3.ZERO,55,0,Hunter.IDLE);
+            maxHeadAngle=Math.max(maxHeadAngle,headChain.head().localRotation().length());
+            maxNeckAngle=Math.max(maxNeckAngle,headChain.neck().localRotation().length());
+            maxTorsoAngle=Math.max(maxTorsoAngle,headChain.torso().localRotation().length());
         }
         double headChainHead=Math.abs(headChain.head().localCenter().x-base.head().localCenter().x);
         double headChainNeck=Math.abs(headChain.neck().localCenter().x-base.neck().localCenter().x);
         double headChainTorso=Math.abs(headChain.torso().localCenter().x-base.torso().localCenter().x);
         require(headChainHead>headChainNeck&&headChainNeck>headChainTorso,
-            "head inertia must propagate through the neck into a more massive torso");
+            "head translation inertia must propagate through the neck into the torso");
         require(headChainTorso>.001,
             "a sustained independent head turn must eventually load the torso");
+        require(maxHeadAngle>maxNeckAngle&&maxNeckAngle>maxTorsoAngle&&maxTorsoAngle>.0001,
+            "peak segment angular inertia must diminish from head to neck to heavier torso");
+        require(Math.abs(headChain.head().localOrientation().lengthSquared()-1)<1.0e-5,
+            "head orientation quaternion must remain normalized");
 
         BodyPose.Simulation impactSimulation=new BodyPose.Simulation();
         impactSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
@@ -269,6 +280,12 @@ public final class BehaviorCheck {
                 "neck spring displacement must remain bounded");
             require(stressed.torso().localCenter().distanceTo(rest.torso().localCenter())<.15,
                 "torso spring displacement must remain bounded");
+            require(stressed.head().localRotation().length()<.31,
+                "head segment orientation must remain bounded");
+            require(stressed.neck().localRotation().length()<.22,
+                "neck segment orientation must remain bounded");
+            require(stressed.torso().localRotation().length()<.14,
+                "torso segment orientation must remain bounded");
         }
     }
 

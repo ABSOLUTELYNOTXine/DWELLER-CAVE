@@ -55,7 +55,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Interpolate and blend the synchronized torso/neck/head offsets over the existing procedural renderer without removing gait/contact animation.
 - [x] Smooth posture-dependent torso, neck and head anchors across posture changes with bounded server-tick movement.
 - [ ] Replace the coarse spring driver with support-surface contact constraints and a complete coupled body solver.
-- [ ] Extend the authoritative root-relative body pose from segment centers to stable per-segment orientations.
+- [x] Extend the authoritative root-relative body pose from segment centers to bounded, root-relative segment rotation vectors and normalized quaternions; synchronize torso, neck and head orientations.
 - [x] Implement tick-based mass-weighted inertia from head to neck to torso, with separate response rates, damping, velocity limits and segment displacement bounds.
 - [ ] Validate head/neck/torso spring coupling against the in-game procedural rig across attack, braking, jumps, wall/ceiling transitions and tight tunnels.
 - [x] Sample four server-side hand / foot support rays against sturdy collision faces on floor, wall and ceiling surfaces; feed contact imbalance into the pose solver.

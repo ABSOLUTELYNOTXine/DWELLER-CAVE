@@ -73,6 +73,9 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_TORSO=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3f> POSE_TORSO_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
     int pullMark(){return entityData.get(PULL_MARK);}
@@ -353,6 +356,9 @@ public final class Hunter extends Monster {
         entityData.define(POSE_TORSO,new org.joml.Vector3f());
         entityData.define(POSE_NECK,new org.joml.Vector3f());
         entityData.define(POSE_HEAD,new org.joml.Vector3f());
+        entityData.define(POSE_TORSO_ROT,new org.joml.Vector3f());
+        entityData.define(POSE_NECK_ROT,new org.joml.Vector3f());
+        entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
         entityData.define(POSE_READY,false);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
@@ -372,11 +378,13 @@ public final class Hunter extends Monster {
     public BehaviorProfile temperament(){return BehaviorProfile.fromId(entityData.get(TEMPERAMENT));}
     private boolean curious(){return temperament()==BehaviorProfile.CURIOUS;}
     private boolean aggressive(){return temperament()==BehaviorProfile.AGGRESSIVE;}
-    /** Latest server-authored local segment anchors, expressed in the current support frame. */
+    /** Latest server-authored segment centers and rotation vectors in the current support frame. */
     BodyPose bodyPose(){
         BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
         if(!entityData.get(POSE_READY))return BodyPose.rest(frame,body());
-        return BodyPose.fromLocal(frame,readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD));
+        return BodyPose.fromLocal(frame,
+            readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD),
+            readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT));
     }
     private Vec3 readPose(EntityDataAccessor<org.joml.Vector3f> accessor){
         org.joml.Vector3f value=entityData.get(accessor);
@@ -400,6 +408,9 @@ public final class Hunter extends Monster {
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
         writePose(POSE_HEAD,pose.head().localCenter());
+        writePose(POSE_TORSO_ROT,pose.torso().localRotation());
+        writePose(POSE_NECK_ROT,pose.neck().localRotation());
+        writePose(POSE_HEAD_ROT,pose.head().localRotation());
         if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
     }
     public int familiarity(UUID player){return socialMemory.familiarity(player);}

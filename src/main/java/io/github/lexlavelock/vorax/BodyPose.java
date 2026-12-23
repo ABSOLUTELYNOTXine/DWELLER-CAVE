@@ -2,15 +2,20 @@ package io.github.lexlavelock.vorax;
 
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 
 /**
- * Posture-dependent anatomical anchors in a shared support frame.
+ * Posture-dependent anatomical anchors and root-relative orientations in a shared support frame.
  * The server advances bounded posture transitions, gait, turning and impact response,
- * then synchronizes local centers. This is not yet the full support-contact solver
+ * then synchronizes centers and rotation vectors. This is not yet the full support-contact solver
  * or final collision volume.
  */
 final class BodyPose {
-    record Segment(Vec3 localCenter,double radius){
+    record Segment(Vec3 localCenter,double radius,Vec3 localRotation){
+        Quaternionf localOrientation(){
+            return orientation(localRotation);
+        }
+
         Vec3 worldCenter(BodyFrame frame){
             return frame.toWorld(localCenter);
         }
@@ -36,7 +41,22 @@ final class BodyPose {
     }
 
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head){
-        return new BodyPose(frame,new Segment(torso,.47),new Segment(neck,.28),new Segment(head,.39));
+        return fromLocal(frame,torso,neck,head,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO);
+    }
+
+    static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
+                              Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation){
+        return new BodyPose(frame,
+            new Segment(torso,.47,torsoRotation),
+            new Segment(neck,.28,neckRotation),
+            new Segment(head,.39,headRotation));
+    }
+
+    static Quaternionf orientation(Vec3 rotationVector){
+        double angle=rotationVector.length();
+        if(!Double.isFinite(angle)||angle<1.0e-8)return new Quaternionf();
+        return new Quaternionf().rotationAxis((float)angle,
+            (float)(rotationVector.x/angle),(float)(rotationVector.y/angle),(float)(rotationVector.z/angle));
     }
 
     static BodyPose rest(BodyFrame frame,int posture){
@@ -66,9 +86,9 @@ final class BodyPose {
             }
         }
         return new BodyPose(frame,
-            new Segment(torso,.47),
-            new Segment(neck,.28),
-            new Segment(head,.39));
+            new Segment(torso,.47,Vec3.ZERO),
+            new Segment(neck,.28,Vec3.ZERO),
+            new Segment(head,.39,Vec3.ZERO));
     }
 
     BodyFrame frame(){return frame;}
@@ -94,6 +114,8 @@ final class BodyPose {
         private static final double NECK_TO_TORSO=NECK_MASS/(NECK_MASS+TORSO_MASS)*.80;
         private Vec3 torsoOffset=Vec3.ZERO,neckOffset=Vec3.ZERO,headOffset=Vec3.ZERO;
         private Vec3 torsoVelocity=Vec3.ZERO,neckVelocity=Vec3.ZERO,headVelocity=Vec3.ZERO;
+        private Vec3 torsoRotation=Vec3.ZERO,neckRotation=Vec3.ZERO,headRotation=Vec3.ZERO;
+        private Vec3 torsoRotationVelocity=Vec3.ZERO,neckRotationVelocity=Vec3.ZERO,headRotationVelocity=Vec3.ZERO;
         private Vec3 postureTorso,postureNeck,postureHead;
         private boolean postureAnchorsInitialized;
         private BodyFrame previousFrame;
@@ -120,6 +142,12 @@ final class BodyPose {
                 torsoVelocity=previousFrame.rebaseVectorTo(frame,torsoVelocity);
                 neckVelocity=previousFrame.rebaseVectorTo(frame,neckVelocity);
                 headVelocity=previousFrame.rebaseVectorTo(frame,headVelocity);
+                torsoRotation=previousFrame.rebaseVectorTo(frame,torsoRotation);
+                neckRotation=previousFrame.rebaseVectorTo(frame,neckRotation);
+                headRotation=previousFrame.rebaseVectorTo(frame,headRotation);
+                torsoRotationVelocity=previousFrame.rebaseVectorTo(frame,torsoRotationVelocity);
+                neckRotationVelocity=previousFrame.rebaseVectorTo(frame,neckRotationVelocity);
+                headRotationVelocity=previousFrame.rebaseVectorTo(frame,headRotationVelocity);
                 previousMovement=Vec3.ZERO;
                 previousYaw=bodyYaw;
                 previousHeadYaw=relativeHeadYaw;
@@ -222,6 +250,40 @@ final class BodyPose {
             Spring torso=spring(torsoOffset,torsoVelocity,torsoTarget.add(neckLoad),.20,.76,.06,.14);
             torsoOffset=torso.position;torsoVelocity=torso.velocity;
 
+            // Root-relative angular state uses the same distal-to-proximal
+            // mass chain as segment centers, but has tighter angular limits.
+            Vec3 headRotationTarget=new Vec3(
+                clamp(-forward*.026+reach*.16,-.12,.12),
+                clamp(headTurnMomentum*.11,-.18,.18),
+                clamp(-turnMomentum*.05-lateral*.025,-.11,.11));
+            Vec3 neckRotationTarget=new Vec3(
+                -forward*.014+reach*.045,
+                turnMomentum*.052+headTurnMomentum*.035,
+                -lateral*.022+supportBalance.x*.035);
+            Vec3 torsoRotationTarget=new Vec3(
+                -braking*.018,
+                turnMomentum*.032,
+                -lateralShift*.032+supportBalance.x*.06);
+
+            Spring headRot=spring(headRotation,headRotationVelocity,headRotationTarget,.25,.69,.12,.30);
+            Vec3 headAngularAcceleration=headRot.velocity.subtract(headRotationVelocity);
+            headRotation=headRot.position;headRotationVelocity=headRot.velocity;
+
+            Vec3 neckAngularLoad=limit(
+                headRotation.scale(HEAD_TO_NECK*.55)
+                    .subtract(headAngularAcceleration.scale(HEAD_TO_NECK)),.10);
+            Spring neckRot=spring(neckRotation,neckRotationVelocity,
+                neckRotationTarget.add(neckAngularLoad),.23,.72,.08,.21);
+            Vec3 neckAngularAcceleration=neckRot.velocity.subtract(neckRotationVelocity);
+            neckRotation=neckRot.position;neckRotationVelocity=neckRot.velocity;
+
+            Vec3 torsoAngularLoad=limit(
+                neckRotation.scale(NECK_TO_TORSO*.55)
+                    .subtract(neckAngularAcceleration.scale(NECK_TO_TORSO)),.07);
+            Spring torsoRot=spring(torsoRotation,torsoRotationVelocity,
+                torsoRotationTarget.add(torsoAngularLoad),.20,.76,.05,.13);
+            torsoRotation=torsoRot.position;torsoRotationVelocity=torsoRot.velocity;
+
             previousMovement=localMovement;
             previousYaw=bodyYaw;
             previousHeadYaw=relativeHeadYaw;
@@ -232,7 +294,8 @@ final class BodyPose {
             return fromLocal(frame,
                 base.torso.localCenter.add(torsoOffset),
                 base.neck.localCenter.add(neckOffset),
-                base.head.localCenter.add(headOffset));
+                base.head.localCenter.add(headOffset),
+                torsoRotation,neckRotation,headRotation);
         }
 
         private static double wrapDegrees(double angle){
