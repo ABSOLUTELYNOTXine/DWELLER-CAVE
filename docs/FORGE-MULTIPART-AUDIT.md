@@ -1,7 +1,7 @@
 # Forge 1.20.1 multipart entity API audit
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
-**Status:** Both the isolated multipart probe and production Hunter multipart are runtime-tested on Forge 47.4.28 / Java 17. CI run [#204](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51440004864), commit `f77a1b6`, passed `checkBehavior`, all ten required Forge GameTests, checksum generation and JAR upload. Production Hunter now exposes eighteen independent `PartEntity` children; the current region test checks unique IDs, server registration, packet target lookup, OBB bounds, nearest-region ray selection, one accepted parent-damage route per child and full child cleanup. The isolated `MultipartProbe` remains a separate three-part API regression test. Live client tracking, client ray selection, network packet-handler dispatch and the full player attack path remain unverified.  
+**Status:** Production Hunter's eighteen-part multipart implementation passed CI [#224](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51457930955), commit `c5b985c`, on Windows/JDK 17 / Forge 47.4.28. All eleven required Forge GameTests passed; checksum generation and JAR upload also succeeded. The suite verifies unique child IDs, server registration, simulated packet target lookup, geometry-derived OBB bounds, nearest-region selection, one accepted parent-damage route per child, normal `Player.attack` damage, a fully charged falling critical at 1.5x exactly once, Arrow/Snowball swept-segment selection and child cleanup. The isolated `MultipartProbe` remains a separate three-part Forge API regression test. This is server-side automated coverage, not live client or multiplayer acceptance.  
 **Source snapshot inspected:** MinecraftForge `1.20.x`, commit `9bdb05a3ccdf1a2c849013fe3dac646d47083f37`. The pinned Forge build remains the final compatibility check.
 
 ## Parent entity contract
@@ -38,9 +38,9 @@ The intended route is:
 4. The part delegates damage once to the parent.
 5. The parent applies the authoritative region identifier and decides damage effects.
 
-**Runtime-verified:** the isolated probe round-trips HEAD, NECK and TORSO packet targets. The production Hunter test performs the same child-ID lookup for all eighteen regions, checks nearest OBB ray selection, and verifies that every child delegates one accepted damage call to the parent. CI #200/#204 passed the marker-gated production multipart test.
+**Runtime-verified:** the isolated probe and production Hunter GameTests resolve child IDs for their selected parts. The production test checks all eighteen registered children, their geometry-derived bounds, nearest-hit OBB selection and one accepted parent-damage delegation per child. The combat test calls the actual `Player.attack` method: an ordinary fully charged hit is delivered once, and a fully charged falling hit receives the vanilla 1.5x critical modifier once. Arrow and Snowball tests exercise the standard swept AABB query and verify that the server resolver records the nearest transformed region. CI #224 passed all eleven required Forge GameTests on Windows/JDK 17.
 
-**Still open:** these server tests do not run a real network connection, `ServerGamePacketListenerImpl` dispatch, client ray selection or the complete `Player.attack` path. Dedicated-server/client coverage must prove the client selects the intended child and the network attack applies damage exactly once.
+**Still open:** the tests do not run a real client/server connection or the `ServerGamePacketListenerImpl` dispatch path. The simulated packet target lookup is not a substitute for live client ray selection and network attack routing. Actual in-tick projectile collisions, multiplayer tracking/interpolation and live client alignment also remain acceptance tests.
 
 ## Part construction and packet IDs
 
@@ -76,7 +76,7 @@ Multipart parts are for hit selection. They are **not** a replacement for the wo
 5. Inspect the four `Multipart*Id` fields to record the server-side IDs. Then confirm `LastPartHit` matches the selected region and `PartHitCount` increments exactly once per accepted hit. CI additionally round-trips `ServerboundInteractPacket` for every part and verifies `getTarget(ServerLevel)` returns that exact child object. The in-game attack still validates client ray selection and complete packet-handler / `Player.attack` behavior.
 6. Repeat with a dedicated server and remote client to verify server target-ID resolution.
 
-CI #204 passed the historical production sixteen-region GameTest and the separate isolated probe. The eighteen-region extension is pending the current marker-gated CI run. Record live dedicated-server/client results separately; they are not covered by these server GameTests.
+CI #224 passed the production eighteen-region GameTest, critical-hit GameTest, projectile-region checks and the separate isolated probe. The workflow completed all eleven required markers, generated the JAR checksum and uploaded the artifact. Record live dedicated-server/client results separately; they are not covered by these server GameTests.
 
 ## Required acceptance tests
 
@@ -91,7 +91,7 @@ CI #204 passed the historical production sixteen-region GameTest and the separat
 - No child is independently saved, spawned, or ticked.
 - Tracking and interpolation remain correct in multiplayer at different latencies.
 
-Server-side eighteen-region damage selection is implemented and automatically tested. Projectile sweep resolution is covered by marker-gated GameTests; native Player.attack critical forwarding uses one CriticalHitEvent listener for PartEntity targets; the child resolver never re-applies Forge's damage modifier. Regional damage is not release-complete until live client ray selection, network attack routing, facial submeshes, arrow attachment and in-world behavior are verified.
+Server-side eighteen-region damage selection is implemented and automatically tested. Arrow and non-arrow projectile swept-segment region resolution passed the marker-gated GameTests. Native `Player.attack` critical forwarding uses one `CriticalHitEvent` listener for Hunter `PartEntity` targets; the child resolver never re-applies enchantment or critical modifiers. The dynamic lower jaw is still grouped with SKULL because its hinge pose is client-derived. Regional hit selection is not release-complete until live client ray selection, actual network attack routing, live projectile collision, jaw alignment, arrow attachment and in-world behavior are verified.
 
 ## Source references
 
