@@ -64,7 +64,7 @@ The Gradle `check` task runs as part of `build`. GitHub Actions runs the build o
 - `checkAtlas` reads the skin from the finished JAR and checks coverage, tooth length, eye sockets and nail placement.
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
-- `checkBehavior` checks profile weighting, legacy-profile fallback, familiarity thresholds, threat reduction, NBT round-trip, and the eight-player memory bound.
+- `checkBehavior` checks six-way route-state cost isolation, upper/lower door-half normalization, posture-scaled glass depth, profile weighting, legacy-profile fallback, familiarity thresholds, threat reduction, NBT round-trip, and the eight-player memory bound.
 - `checkModMetadata` checks the packaged Forge loader metadata, rejects NeoForge metadata in the release JAR, and checks the default glass tag.
 
 Successful GitHub Actions runs upload the built JAR as `dweller-cave-forge-1.20.1` for 14 days. The run summary includes its SHA-256 checksum.

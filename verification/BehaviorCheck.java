@@ -12,10 +12,11 @@ public final class BehaviorCheck {
 
     public static void main(String[] args){
         checkSurfaceAttachmentStates();
+        checkBlockInteractionGeometry();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked compact six-way surface costs, behavior profile distribution, fallback and social-memory persistence.");
+        System.out.println("Checked surface state costs, door-half normalization, posture-sized glass depth, profile distribution and social-memory persistence.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -36,6 +37,28 @@ public final class BehaviorCheck {
             "face cost update");
         require(costs.get(position,net.minecraft.core.Direction.UP)==net.minecraft.core.Direction.UP.ordinal()+1.0,
             "up attachment cost must survive down update");
+    }
+
+    private static void checkBlockInteractionGeometry(){
+        net.minecraft.core.BlockPos upper=new net.minecraft.core.BlockPos(4,72,-2);
+        net.minecraft.world.level.block.state.BlockState upperDoor=
+            net.minecraft.world.level.block.Blocks.OAK_DOOR.defaultBlockState().setValue(
+                net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+        net.minecraft.world.level.block.state.BlockState lowerDoor=
+            upperDoor.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+        require(Hunter.doorBottom(upper,upperDoor).equals(upper.below()),
+            "upper door half must resolve to the shared lower-half record");
+        require(Hunter.doorBottom(upper,lowerDoor).equals(upper),
+            "lower door half must retain its own block position");
+
+        net.minecraft.world.phys.AABB tallBody=new net.minecraft.world.phys.AABB(0,0,0,.98,3.95,.98);
+        net.minecraft.world.phys.AABB lowBody=new net.minecraft.world.phys.AABB(0,0,0,.76,.82,.76);
+        require(GlassBreaching.depthLayers(lowBody,net.minecraft.core.Direction.Axis.X)==2,
+            "low posture glass depth must cover the complete body length");
+        require(GlassBreaching.depthLayers(tallBody,net.minecraft.core.Direction.Axis.Y)==5,
+            "loom posture glass depth must scale with its full body length");
     }
 
     private static void checkProfiles(){

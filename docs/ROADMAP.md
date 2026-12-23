@@ -16,7 +16,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Run the Windows Gradle build with JDK 17 on Forge 47.4.28.
 - [x] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build` (CI run #23).
 - [ ] Run registry, pursuit, and client checks adapted to Forge 1.20.1.
-- [x] Key `Surface` route costs by block position and attachment face; `checkBehavior` verifies six distinct states at one coordinate.
+- [x] Key `Surface` route costs by block position and attachment face using compact six-slot arrays; `checkBehavior` verifies independent costs for all faces and positions.
 - [ ] Port and run the former registry, pursuit, and client trials against Forge 1.20.1.
 - [ ] Test a disposable single-player world and a dedicated-server / multiplayer world.
 - [ ] Capture current behavior for stalking, sound tracking, wall / ceiling traversal, attacks, grabs, feeding, and remains.
@@ -34,7 +34,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add chase-speed shoulder breaching for wooden doors.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
 - [x] Slow movement through obstructing cobwebs rather than destroying them.
-- [ ] In-game verify door momentum, curious door inspection, mechanism restrictions, cobweb movement, and obstacle-jump takeoff / landing / recovery.
+- [ ] In-game verify door momentum and upper/lower-half memory, curious door inspection, mechanism restrictions, cobweb movement, posture-sized glass depth, and obstacle-jump takeoff / landing / recovery.
 - [x] Add a dedicated obstacle-jump planner separate from combat pounce.
 
 ## 3. Refactor without losing the working creature

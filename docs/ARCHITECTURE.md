@@ -73,7 +73,7 @@ Implements a custom A*-like graph over supported cells. A node has a block posit
 
 This is a valuable part of the inherited design. It is not equivalent to ordinary ground navigation, because the creature can use non-floor support surfaces.
 
-The inherited implementation keyed route costs only by `BlockPos` even though each search node also carried an attachment face. This allowed floor, wall, and roof states at the same coordinates to compete for one stored cost. The active Forge 1.20.1 port now keys the cache by `(BlockPos, attachment face)` using `Surface.StateKey`. `checkBehavior` verifies that all six faces of one position remain distinct. In-game characterization of floor-to-wall-to-roof routes is still required.
+The inherited implementation keyed route costs only by `BlockPos` even though each search node also carried an attachment face. This allowed floor, wall, and roof states at the same coordinates to compete for one stored cost. The active Forge 1.20.1 port now uses `Surface.StateCosts`: a primitive map keyed by packed block position, with a six-slot cost array indexed by attachment face. This avoids allocating a separate key object for every node while keeping each support state independent. `checkBehavior` verifies all six slots, independent positions, and updates to one face without overwriting another. In-game characterization of floor-to-wall-to-roof routes is still required.
 
 **`Hunter.walk(...)` and `Hunter.travel(...)`**
 

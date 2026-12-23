@@ -21,7 +21,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 - `GlassBreaching` plans a body-sized opening through tagged glass in all six axis-aligned travel directions and validates the complete exit volume before removing blocks.
 - `ObstacleJump` plans a non-combat grounded hop over a finite low obstruction; it checks the full tucked-body swept volume and a supported landing.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.
-- `Surface` now stores route-search cost by `StateKey(position, attachmentFace)`, keeping multiple valid support states at the same block position distinct.
+- `Surface` stores route-search cost by packed block position and a six-slot face array, keeping multiple valid support states distinct without per-node key allocations.
 
 These are shared behavior / world-interaction systems. They must not create alternate render rigs or separate navigation graphs for each profile.
 

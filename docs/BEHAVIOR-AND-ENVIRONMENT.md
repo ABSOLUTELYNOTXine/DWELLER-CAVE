@@ -45,7 +45,7 @@ Glass is a weak obstruction, not a narrow doorway. The creature should make an o
 The dedicated `GlassBreaching` planner:
 1. checks that glass is the immediate route obstruction;
 2. derives the opening width and height from the current body AABB;
-3. scans contiguous glass layers along the travel direction;
+3. scans contiguous glass layers along the travel direction, with depth derived from the current body's AABB length along that axis (bounded to a safe maximum);
 4. refuses to destroy non-glass blocks or protected blocks;
 5. checks that the complete body can occupy the space beyond the opening;
 6. destroys only the glass blocks selected by the plan.
@@ -56,7 +56,7 @@ The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stai
 
 These are design requirements, not all completed features:
 
-- Doors: implemented first pass. A running chase can shoulder-breach a closed wooden door while retaining movement momentum. A curious individual near a remembered, player-placed familiar door pauses to listen, then uses a slower hand-strike sequence. Iron doors are excluded from the door-breaking path.
+- Doors: implemented first pass. A running chase can shoulder-breach a closed wooden door while retaining movement momentum. A curious individual near a remembered, player-placed familiar door pauses to listen, then uses a slower hand-strike sequence. Both halves of a door are normalized to the lower-half position so the placement memory and destruction target refer to the same door. Iron doors are excluded from the door-breaking path.
 - Trapdoors: implemented first pass. Wooden trapdoors are opened instead of destroyed; iron trapdoors are neither opened nor treated as ordinary barricades.
 - Fence gates: implemented first pass. Closed gates are opened rather than destroyed.
 - Cobwebs: the current locomotion slows while the body overlaps a cobweb instead of tearing down unrelated webs.
@@ -83,9 +83,9 @@ A successful build is not in-game proof. Test each profile separately in a dispo
 - that aggressive recognition does not create a wall-penetrating shortcut;
 - that obstacle jumps only occur over finite low obstacles, never over gaps or through ceilings;
 - that a cancelled / obstructed jump recovers without leaving the creature in an airborne action;
-- that glass openings scale with posture and clear the whole body for floor, wall and ceiling travel directions;
+- that glass openings scale in both cross-section and depth with posture, clearing the whole body for floor, wall and ceiling travel directions;
 - that multi-layer glass is handled without destroying stone, wood or other surrounding blocks;
-- that known wooden doors get the slower inspection behavior while iron doors / trapdoors remain untouched;
+- that known wooden doors get the slower inspection behavior whether the ray hits their upper or lower half, while iron doors / trapdoors remain untouched;
 - that cancelled destruction events leave the world unchanged and trigger a safe retry.
 
 Do not mark a behavior complete until its failure and cancellation paths have also been exercised in game.

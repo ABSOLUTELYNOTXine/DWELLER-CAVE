@@ -1936,6 +1936,14 @@ public final class Hunter extends Monster {
         doorGentle=false;doorInspectUntil=0;
     }
     public void remove(RemovalReason reason){if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
+    static BlockPos doorBottom(BlockPos pos,BlockState state){
+        return state.getBlock() instanceof DoorBlock&&
+            state.getValue(DoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
+            ?pos.below():pos;
+    }
+    private BlockPos doorBase(ServerLevel level,BlockPos pos){
+        return doorBottom(pos,level.getBlockState(pos));
+    }
     private boolean mobGriefing(ServerLevel level){
         return Vorax.BREAK.get()&&level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)&&
             ForgeEventFactory.getMobGriefingEvent(level,this);
@@ -1977,7 +1985,7 @@ public final class Hunter extends Monster {
             curious()||!upright()||momentum<.20||tickCount<nextDoorBreach||block!=null)return false;
         BlockHitResult hit=obstruction(level);
         if(hit==null)return false;
-        BlockPos pos=hit.getBlockPos();
+        BlockPos pos=doorBase(level,hit.getBlockPos());
         if(!nearRouteObstruction(pos))return false;
         BlockState state=level.getBlockState(pos);
         if(!(state.getBlock() instanceof DoorBlock)||!state.is(BlockTags.WOODEN_DOORS)||
@@ -2027,7 +2035,7 @@ public final class Hunter extends Monster {
         if(!Vorax.BREAK.get()||goal==null||connected&&edge!=null)return false;
         var hit=obstruction(l);
         if(hit==null||!nearRouteObstruction(hit.getBlockPos()))return false;
-        var pos=hit.getBlockPos();var state=l.getBlockState(pos);
+        var pos=doorBase(l,hit.getBlockPos());var state=l.getBlockState(pos);
         if(!breakable(l,pos,state))return false;
         if(!pos.equals(block)||state!=barricade){
             stopMining();openedUntil=breachSettle=0;
