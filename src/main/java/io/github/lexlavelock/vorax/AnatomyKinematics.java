@@ -8,9 +8,9 @@ import net.minecraft.world.phys.Vec3;
  * handled here; callers apply their own world-contact constraints afterward.
  */
 final class AnatomyKinematics {
-    record TwoBoneJoint(Vec3 joint,Vec3 axis,Vec3 bend){
+    record TwoBoneJoint(Vec3 joint,Vec3 target,Vec3 axis,Vec3 bend){
         TwoBoneJoint {
-            if(!finite(joint)||!finite(axis)||!finite(bend))
+            if(!finite(joint)||!finite(target)||!finite(axis)||!finite(bend))
                 throw new IllegalArgumentException("Non-finite two-bone solution");
         }
 
@@ -24,8 +24,9 @@ final class AnatomyKinematics {
 
     /**
      * Projects the proximal joint of a two-link chain onto the circle implied
-     * by the root, tip and preferred pole. The requested end point is retained;
-     * callers separately decide how to handle targets outside total reach.
+     * by the root, reachable tip and preferred pole. The returned target is
+     * clamped to the annulus between the two link lengths, so neither segment
+     * can stretch past its authored mesh length or collapse through the root.
      *
      * A pole parallel to the chain is not a valid bend plane. In that case a
      * stable axis-dependent perpendicular is selected instead of normalizing
@@ -44,18 +45,23 @@ final class AnatomyKinematics {
         if(!Double.isFinite(span))throw new IllegalArgumentException("Non-finite two-bone span");
         if(span<MIN_SPAN){
             // Match the renderer's established zero-span fallback: treat the
-            // folded chain as a one-block reference axis, not a near-zero span
-            // that would clamp the knee to the end of the upper bone.
+            // folded chain as a one-block reference axis, not a near-zero span.
             axis=new Vec3(0,1,0);
             span=1.0;
         }else{
             axis=delta.scale(1.0/span);
         }
 
-        double along=clamp(
-            (upperLength*upperLength-lowerLength*lowerLength+span*span)/(2.0*span),
-            -upperLength,upperLength);
-        double radius=Math.sqrt(Math.max(.001,
+        double minimumSpan=Math.abs(upperLength-lowerLength)+MIN_SPAN;
+        double maximumSpan=upperLength+lowerLength-MIN_SPAN;
+        if(maximumSpan<minimumSpan)
+            throw new IllegalArgumentException("Two-bone links are too short to form a stable chain");
+        double solvedSpan=clamp(span,minimumSpan,maximumSpan);
+        Vec3 solvedTarget=root.add(axis.scale(solvedSpan));
+
+        double along=(upperLength*upperLength-lowerLength*lowerLength+
+            solvedSpan*solvedSpan)/(2.0*solvedSpan);
+        double radius=Math.sqrt(Math.max(0,
             upperLength*upperLength-along*along));
         Vec3 pivot=root.add(axis.scale(along));
 
@@ -71,7 +77,7 @@ final class AnatomyKinematics {
         if(!Double.isFinite(bendLength)||bendLength<1.0e-9)
             throw new IllegalStateException("Could not construct a perpendicular joint pole");
         bend=bend.scale(radius/bendLength);
-        return new TwoBoneJoint(pivot.add(bend),axis,bend);
+        return new TwoBoneJoint(pivot.add(bend),solvedTarget,axis,bend);
     }
 
     static org.joml.Quaternionf orientationAlongY(Vec3 start,Vec3 end,

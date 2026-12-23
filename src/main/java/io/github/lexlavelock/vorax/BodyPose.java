@@ -217,8 +217,10 @@ final class BodyPose {
             }
 
             Vec3 kneePole=legRoot.add(sign*.30,-.36,.55+.12*legSwing);
-            Vec3 knee=AnatomyKinematics.projectTwoBoneJoint(
-                legRoot,foot,kneePole,thighLength,shinLength).joint();
+            AnatomyKinematics.TwoBoneJoint leg=AnatomyKinematics.projectTwoBoneJoint(
+                legRoot,foot,kneePole,thighLength,shinLength);
+            Vec3 knee=leg.joint();
+            foot=leg.target();
             AnatomyRegion thigh=sign<0?AnatomyRegion.LEFT_THIGH:AnatomyRegion.RIGHT_THIGH;
             AnatomyRegion shin=sign<0?AnatomyRegion.LEFT_SHIN:AnatomyRegion.RIGHT_SHIN;
             AnatomyRegion footRegion=sign<0?AnatomyRegion.LEFT_FOOT:AnatomyRegion.RIGHT_FOOT;
@@ -259,8 +261,10 @@ final class BodyPose {
             }
 
             Vec3 elbowPole=shoulder.add(sign*.28,-.48,.46+.08*armSwing);
-            Vec3 elbow=AnatomyKinematics.projectTwoBoneJoint(
-                shoulder,hand,elbowPole,upperArmLength,forearmLength).joint();
+            AnatomyKinematics.TwoBoneJoint arm=AnatomyKinematics.projectTwoBoneJoint(
+                shoulder,hand,elbowPole,upperArmLength,forearmLength);
+            Vec3 elbow=arm.joint();
+            hand=arm.target();
             AnatomyRegion upperArm=sign<0?AnatomyRegion.LEFT_UPPER_ARM:AnatomyRegion.RIGHT_UPPER_ARM;
             AnatomyRegion forearm=sign<0?AnatomyRegion.LEFT_FOREARM:AnatomyRegion.RIGHT_FOREARM;
             AnatomyRegion palm=sign<0?AnatomyRegion.LEFT_PALM:AnatomyRegion.RIGHT_PALM;

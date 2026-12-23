@@ -146,6 +146,25 @@ public final class BehaviorCheck {
             net.minecraft.world.phys.Vec3.ZERO,.9,.9);
         require(finite(zeroSpan.joint())&&Math.abs(zeroSpan.axis().length()-1)<1.0e-6,
             "a coincident root and tip must resolve to a finite deterministic fallback axis");
+        require(Math.abs(zeroSpan.joint().distanceTo(net.minecraft.world.phys.Vec3.ZERO)-.9)<1.0e-6&&
+                Math.abs(zeroSpan.target().distanceTo(zeroSpan.joint())-.9)<1.0e-6,
+            "a coincident endpoint must still produce two links at their authored lengths");
+
+        var overReach=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,10),
+            new net.minecraft.world.phys.Vec3(1,0,0),.8,.9);
+        require(Math.abs(overReach.joint().distanceTo(net.minecraft.world.phys.Vec3.ZERO)-.8)<1.0e-6&&
+                Math.abs(overReach.target().distanceTo(overReach.joint())-.9)<1.0e-6,
+            "an unreachable endpoint must clamp to the sum of both authored link lengths");
+        require(Math.abs(overReach.target().length()-(.8+.9-.005))<1.0e-6,
+            "the maximum extension must retain a small stable bend reserve");
+
+        var folded=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,.001),
+            new net.minecraft.world.phys.Vec3(0,0,1),.8,1.1);
+        require(Math.abs(folded.joint().length()-.8)<1.0e-6&&
+                Math.abs(folded.target().distanceTo(folded.joint())-1.1)<1.0e-6,
+            "a target inside the chain's minimum span must clamp to the valid folded annulus");
 
         boolean rejected=false;
         try{
