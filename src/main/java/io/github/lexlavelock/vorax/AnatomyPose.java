@@ -76,20 +76,26 @@ final class AnatomyPose {
     static AnatomyPose fromBodyPose(BodyPose pose){
         BodyFrame frame=pose.frame();
         Quaternionf supportRotation=frame.rotation();
+        Quaternionf torsoLocal=pose.torso().localOrientation();
+        Quaternionf neckLocal=new Quaternionf(torsoLocal)
+            .mul(pose.neck().localOrientation()).normalize();
+        Quaternionf skullLocal=new Quaternionf(neckLocal)
+            .mul(pose.head().localOrientation()).normalize();
         EnumMap<AnatomyRegion,PartPose> regions=new EnumMap<>(AnatomyRegion.class);
         add(regions,frame,supportRotation,AnatomyRegion.TORSO,
-            pose.torso(),pose.torso().localCenter());
+            pose.torso(),pose.torso().localCenter(),torsoLocal);
         add(regions,frame,supportRotation,AnatomyRegion.NECK,
-            pose.neck(),pose.neckAnchorLocal());
+            pose.neck(),pose.neckAnchorLocal(),neckLocal);
         add(regions,frame,supportRotation,AnatomyRegion.SKULL,
-            pose.head(),pose.headAnchorLocal());
+            pose.head(),pose.headAnchorLocal(),skullLocal);
         return new AnatomyPose(frame,regions);
     }
 
     private static void add(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
                             Quaternionf supportRotation,AnatomyRegion region,
-                            BodyPose.Segment segment,Vec3 resolvedLocalCenter){
-        Quaternionf local=segment.localOrientation();
+                            BodyPose.Segment segment,Vec3 resolvedLocalCenter,
+                            Quaternionf resolvedLocalOrientation){
+        Quaternionf local=copyNormalized(resolvedLocalOrientation);
         Quaternionf world=BodyPose.combineOrientation(supportRotation,local);
         regions.put(region,new PartPose(region,segment.localCenter(),resolvedLocalCenter,
             frame.toWorld(resolvedLocalCenter),local,world,region.geometry()));
