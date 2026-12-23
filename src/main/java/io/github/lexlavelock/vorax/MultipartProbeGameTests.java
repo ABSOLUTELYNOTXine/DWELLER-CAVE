@@ -393,6 +393,12 @@ public final class MultipartProbeGameTests {
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
         }
+        for(int y=2;y<7;y++)for(int edge=0;edge<=12;edge++){
+            helper.setBlock(new BlockPos(0,y,edge),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(12,y,edge),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(edge,y,0),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(edge,y,12),Blocks.STONE.defaultBlockState());
+        }
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,4));
         hunter.setYRot(0);
         hunter.setYHeadRot(0);
