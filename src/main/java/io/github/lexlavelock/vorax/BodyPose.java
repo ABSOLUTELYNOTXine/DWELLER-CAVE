@@ -360,6 +360,13 @@ final class BodyPose {
 
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action,int supportMask,int swingSide){
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,
+                BodySupport.Sample.fromMask(supportMask),swingSide);
+        }
+
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action,
+                         BodySupport.Sample support,int swingSide){
             BodyPose base=restSkeleton(frame,posture);
             if(previousFrame!=null&&previousFrame.up().dot(frame.up())<.9999){
                 // Preserve the world-space spring displacement and velocity when
@@ -383,7 +390,7 @@ final class BodyPose {
                 headTurnMomentum*=.35;
             }
             previousFrame=frame;
-            Vec3 supportBalance=BodySupport.balance(supportMask);
+            Vec3 supportBalance=BodySupport.balance(support);
             if(!postureAnchorsInitialized){
                 postureTorso=base.torso.localCenter;
                 postureNeck=base.neck.localCenter;

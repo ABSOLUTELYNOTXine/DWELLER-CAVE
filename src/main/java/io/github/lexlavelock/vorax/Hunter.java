@@ -785,9 +785,9 @@ public final class Hunter extends Monster {
         BodyFrame frame=BodyFrame.of(current,side(),getYRot(),aim());
         Vec3 localMovement=frame.vectorToLocal(movement);
         float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
-        int supportMask=BodySupport.sample(this,frame);
+        BodySupport.Sample support=BodySupport.sampleContacts(this,frame);
         BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,
-            relativeHeadYaw,getYRot(),action(),supportMask,swingSide());
+            relativeHeadYaw,getYRot(),action(),support,swingSide());
         pose=fitAppendageClearance(pose,frame);
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
