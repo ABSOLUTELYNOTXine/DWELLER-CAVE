@@ -403,7 +403,10 @@ public final class BehaviorCheck {
                 require(rayHit.point().distanceTo(expectedPoint)<1.0e-8,
                     "ray hit point must match the earliest normalized segment parameter");
 
-                double outside=AnatomyGeometry.HEAD.width()*.5+.12;
+                // Keep the negative ray outside the whole articulated body,
+                // not merely outside the skull: the expanded pose now includes
+                // arms and legs that can legitimately occupy the old offset.
+                double outside=AnatomyGeometry.HEAD.width()*.5+2.5;
                 net.minecraft.world.phys.Vec3 missCenter=skull.worldCenter().add(
                     skullRight.x*outside,skullRight.y*outside,skullRight.z*outside);
                 net.minecraft.world.phys.Vec3 missStart=missCenter.subtract(
