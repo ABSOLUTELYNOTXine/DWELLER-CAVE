@@ -31,7 +31,7 @@ import net.minecraftforge.event.ForgeEventFactory;
 
 public final class Hunter extends Monster {
     public enum Phase { STALK, ROAR, HUNT, BANK, FLEE, STANDOFF, RETREAT }
-    enum HitRegion { HEAD, NECK, TORSO }
+    enum HitRegion { HEAD, NECK, TORSO, WAIST }
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
     public static final int COIL=8,LEAP=9,LAND=10,BITE=11,SNAP=12,FEED=13;
@@ -362,7 +362,7 @@ public final class Hunter extends Monster {
     private Vec3 wildlifeLastKnown,wildlifeCommitment;
     private int nextWildlifeScan,wildlifeLost,wildlifeHitAt,wildlifeNextAttack,wildlifeObserveUntil;
     private Vec3 previousPosePosition;
-    private final HunterPart headPart,neckPart,torsoPart;
+    private final HunterPart headPart,neckPart,torsoPart,waistPart;
     private final PartEntity<?>[] multipartParts;
 
     public Hunter(EntityType<? extends Hunter> type,Level level){
@@ -371,7 +371,8 @@ public final class Hunter extends Monster {
         headPart=new HunterPart(this,HitRegion.HEAD);
         neckPart=new HunterPart(this,HitRegion.NECK);
         torsoPart=new HunterPart(this,HitRegion.TORSO);
-        multipartParts=new PartEntity<?>[]{headPart,neckPart,torsoPart};
+        waistPart=new HunterPart(this,HitRegion.WAIST);
+        multipartParts=new PartEntity<?>[]{headPart,neckPart,torsoPart,waistPart};
         level.increaseMaxEntityRadius(4.0);
         updateMultipartParts();
     }
@@ -397,6 +398,7 @@ public final class Hunter extends Monster {
         torsoPart.moveToBounds(pose.require(AnatomyRegion.TORSO).worldBounds());
         neckPart.moveToBounds(pose.require(AnatomyRegion.NECK).worldBounds());
         headPart.moveToBounds(pose.require(AnatomyRegion.SKULL).worldBounds());
+        waistPart.moveToBounds(pose.require(AnatomyRegion.WAIST).worldBounds());
     }
 
     HitRegion lastHitRegion(){
@@ -412,6 +414,7 @@ public final class Hunter extends Monster {
             case HEAD -> AnatomyRegion.SKULL;
             case NECK -> AnatomyRegion.NECK;
             case TORSO -> AnatomyRegion.TORSO;
+            case WAIST -> AnatomyRegion.WAIST;
         };
     }
 
@@ -420,6 +423,7 @@ public final class Hunter extends Monster {
             case SKULL -> HitRegion.HEAD;
             case NECK -> HitRegion.NECK;
             case TORSO -> HitRegion.TORSO;
+            case WAIST -> HitRegion.WAIST;
             default -> null;
         };
     }
