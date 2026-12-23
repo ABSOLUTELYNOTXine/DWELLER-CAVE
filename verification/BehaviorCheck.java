@@ -105,7 +105,7 @@ public final class BehaviorCheck {
         BodyPose base=BodyPose.rest(frame,Hunter.TALL);
         BodyPose.Simulation simulation=new BodyPose.Simulation();
         BodyPose moving=simulation.advance(frame,Hunter.TALL,
-            new net.minecraft.world.phys.Vec3(.12,0,.28),42,Hunter.LEAP);
+            new net.minecraft.world.phys.Vec3(.12,0,.28),42,0,Hunter.LEAP);
         require(moving.head().localCenter().distanceTo(base.head().localCenter())>.001,
             "head pose must respond to server movement / look input");
         require(moving.neck().localCenter().distanceTo(base.neck().localCenter())>.001,
@@ -127,6 +127,40 @@ public final class BehaviorCheck {
             "neck pose must return close to its rest anchor");
         require(recovered.torso().localCenter().distanceTo(base.torso().localCenter())<.02,
             "torso pose must return close to its rest anchor");
+
+        BodyPose.Simulation gaitSimulation=new BodyPose.Simulation();
+        double minimumGaitZ=Double.POSITIVE_INFINITY,maximumGaitZ=Double.NEGATIVE_INFINITY;
+        for(int tick=0;tick<24;tick++){
+            BodyPose gait=gaitSimulation.advance(frame,Hunter.TALL,
+                new net.minecraft.world.phys.Vec3(0,0,.24),0,0,Hunter.IDLE);
+            double offset=gait.torso().localCenter().z-base.torso().localCenter().z;
+            minimumGaitZ=Math.min(minimumGaitZ,offset);
+            maximumGaitZ=Math.max(maximumGaitZ,offset);
+        }
+        require(maximumGaitZ-minimumGaitZ>.012,
+            "server body pose must carry a continuous gait phase during repeated movement");
+
+        BodyPose.Simulation turnSimulation=new BodyPose.Simulation();
+        turnSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose turned=base;
+        for(int tick=0;tick<4;tick++){
+            turned=turnSimulation.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,15,70,Hunter.IDLE);
+        }
+        require(Math.abs(turned.neck().localCenter().x-base.neck().localCenter().x)>.005,
+            "neck pose must respond to body turning inertia");
+        require(Math.abs(turned.head().localCenter().x-base.head().localCenter().x)>.02,
+            "head pose must respond to independent head and body turning");
+
+        BodyPose.Simulation impactSimulation=new BodyPose.Simulation();
+        impactSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose impactPose=base;
+        for(int tick=0;tick<8;tick++){
+            impactPose=impactSimulation.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.LAND);
+        }
+        require(impactPose.torso().localCenter().y<base.torso().localCenter().y-.01,
+            "landing impact must compress the server-authoritative torso pose");
     }
 
     private static void checkBlockInteractionGeometry(){
