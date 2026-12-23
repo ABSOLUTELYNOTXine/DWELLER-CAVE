@@ -32,7 +32,13 @@ import net.minecraftforge.event.ForgeEventFactory;
 
 public final class Hunter extends Monster {
     public enum Phase { STALK, ROAR, HUNT, BANK, FLEE, STANDOFF, RETREAT }
-    enum HitRegion { HEAD, NECK, TORSO, WAIST }
+    enum HitRegion {
+        HEAD, NECK, TORSO, WAIST,
+        LEFT_UPPER_ARM, LEFT_FOREARM, LEFT_PALM,
+        RIGHT_UPPER_ARM, RIGHT_FOREARM, RIGHT_PALM,
+        LEFT_THIGH, LEFT_SHIN, LEFT_FOOT,
+        RIGHT_THIGH, RIGHT_SHIN, RIGHT_FOOT
+    }
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
     public static final int COIL=8,LEAP=9,LAND=10,BITE=11,SNAP=12,FEED=13;
@@ -365,17 +371,20 @@ public final class Hunter extends Monster {
     private Vec3 wildlifeLastKnown,wildlifeCommitment;
     private int nextWildlifeScan,wildlifeLost,wildlifeHitAt,wildlifeNextAttack,wildlifeObserveUntil;
     private Vec3 previousPosePosition;
-    private final HunterPart headPart,neckPart,torsoPart,waistPart;
+    private final HunterPart[] anatomyParts;
     private final PartEntity<?>[] multipartParts;
 
     public Hunter(EntityType<? extends Hunter> type,Level level){
         super(type,level);
         xpReward=35;
-        headPart=new HunterPart(this,HitRegion.HEAD);
-        neckPart=new HunterPart(this,HitRegion.NECK);
-        torsoPart=new HunterPart(this,HitRegion.TORSO);
-        waistPart=new HunterPart(this,HitRegion.WAIST);
-        multipartParts=new PartEntity<?>[]{headPart,neckPart,torsoPart,waistPart};
+        HitRegion[] regions=HitRegion.values();
+        anatomyParts=new HunterPart[regions.length];
+        multipartParts=new PartEntity<?>[regions.length];
+        for(int i=0;i<regions.length;i++){
+            HunterPart part=new HunterPart(this,regions[i]);
+            anatomyParts[i]=part;
+            multipartParts[i]=part;
+        }
         level.increaseMaxEntityRadius(4.0);
         updateMultipartParts();
     }
@@ -398,10 +407,20 @@ public final class Hunter extends Monster {
     private void updateMultipartParts(){
         if(multipartParts==null)return;
         AnatomyPose pose=anatomyPose();
-        torsoPart.moveToBounds(pose.require(AnatomyRegion.TORSO).worldBounds());
-        neckPart.moveToBounds(pose.require(AnatomyRegion.NECK).worldBounds());
-        headPart.moveToBounds(pose.require(AnatomyRegion.SKULL).worldBounds());
-        waistPart.moveToBounds(pose.require(AnatomyRegion.WAIST).worldBounds());
+        HitRegion[] regions=HitRegion.values();
+        for(int i=0;i<anatomyParts.length;i++){
+            AnatomyRegion region=anatomyRegion(regions[i]);
+            AnatomyPose.PartPose solved=pose.region(region).orElse(null);
+            if(solved==null){
+                // A child must never retain a stale broad-phase volume when
+                // its pose is unresolved or absent from the current snapshot.
+                anatomyParts[i].moveToBounds(new AABB(position(),position().add(.002,.002,.002)));
+                anatomyParts[i].setPickable(false);
+            }else{
+                anatomyParts[i].setPickable(true);
+                anatomyParts[i].moveToBounds(solved.worldBounds());
+            }
+        }
     }
 
     HitRegion lastHitRegion(){
@@ -412,21 +431,45 @@ public final class Hunter extends Monster {
 
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
 
-    private static AnatomyRegion anatomyRegion(HitRegion region){
+    static AnatomyRegion anatomyRegion(HitRegion region){
         return switch(region){
             case HEAD -> AnatomyRegion.SKULL;
             case NECK -> AnatomyRegion.NECK;
             case TORSO -> AnatomyRegion.TORSO;
             case WAIST -> AnatomyRegion.WAIST;
+            case LEFT_UPPER_ARM -> AnatomyRegion.LEFT_UPPER_ARM;
+            case LEFT_FOREARM -> AnatomyRegion.LEFT_FOREARM;
+            case LEFT_PALM -> AnatomyRegion.LEFT_PALM;
+            case RIGHT_UPPER_ARM -> AnatomyRegion.RIGHT_UPPER_ARM;
+            case RIGHT_FOREARM -> AnatomyRegion.RIGHT_FOREARM;
+            case RIGHT_PALM -> AnatomyRegion.RIGHT_PALM;
+            case LEFT_THIGH -> AnatomyRegion.LEFT_THIGH;
+            case LEFT_SHIN -> AnatomyRegion.LEFT_SHIN;
+            case LEFT_FOOT -> AnatomyRegion.LEFT_FOOT;
+            case RIGHT_THIGH -> AnatomyRegion.RIGHT_THIGH;
+            case RIGHT_SHIN -> AnatomyRegion.RIGHT_SHIN;
+            case RIGHT_FOOT -> AnatomyRegion.RIGHT_FOOT;
         };
     }
 
-    private static HitRegion hitRegion(AnatomyRegion region){
+    static HitRegion hitRegion(AnatomyRegion region){
         return switch(region){
             case SKULL -> HitRegion.HEAD;
             case NECK -> HitRegion.NECK;
             case TORSO -> HitRegion.TORSO;
             case WAIST -> HitRegion.WAIST;
+            case LEFT_UPPER_ARM -> HitRegion.LEFT_UPPER_ARM;
+            case LEFT_FOREARM -> HitRegion.LEFT_FOREARM;
+            case LEFT_PALM -> HitRegion.LEFT_PALM;
+            case RIGHT_UPPER_ARM -> HitRegion.RIGHT_UPPER_ARM;
+            case RIGHT_FOREARM -> HitRegion.RIGHT_FOREARM;
+            case RIGHT_PALM -> HitRegion.RIGHT_PALM;
+            case LEFT_THIGH -> HitRegion.LEFT_THIGH;
+            case LEFT_SHIN -> HitRegion.LEFT_SHIN;
+            case LEFT_FOOT -> HitRegion.LEFT_FOOT;
+            case RIGHT_THIGH -> HitRegion.RIGHT_THIGH;
+            case RIGHT_SHIN -> HitRegion.RIGHT_SHIN;
+            case RIGHT_FOOT -> HitRegion.RIGHT_FOOT;
             default -> null;
         };
     }
