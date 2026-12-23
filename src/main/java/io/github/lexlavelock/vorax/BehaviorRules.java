@@ -39,8 +39,9 @@ final class BehaviorRules {
     static double horizontalLookAngle(double lookX,double lookZ,double yawDegrees){
         if(Double.isFinite(lookX)&&Double.isFinite(lookZ)&&lookX*lookX+lookZ*lookZ>1.0e-12)
             return Math.atan2(lookZ,lookX);
-        return Double.isFinite(yawDegrees)?
-            Math.PI*.5+Math.toRadians(yawDegrees):0;
+        if(!Double.isFinite(yawDegrees))return 0;
+        double angle=Math.PI*.5+Math.toRadians(yawDegrees);
+        return Math.atan2(Math.sin(angle),Math.cos(angle));
     }
 
     static double watchMultiplier(BehaviorProfile profile){
