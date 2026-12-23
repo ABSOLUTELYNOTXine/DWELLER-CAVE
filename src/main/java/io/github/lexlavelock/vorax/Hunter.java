@@ -70,6 +70,10 @@ public final class Hunter extends Monster {
     static final EntityDataAccessor<Integer> BODY=data(), SIDE=data(), MOOD=data(), ACT=data(), HANDS=data(), AIM=data(), EAR=data(), GAZE=data(), GRADE=data(), CAPTIVE=data(), ARM=data(),ENTRY=data(),ENTRY_TIME=data(),TEMPERAMENT=data();
     // Relative coordinates preserve the hit plane even far from world spawn.
     static final EntityDataAccessor<org.joml.Vector3f> CONTACT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3f> POSE_TORSO=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
     int pullMark(){return entityData.get(PULL_MARK);}
     private int nextPullMark;
@@ -335,6 +339,8 @@ public final class Hunter extends Monster {
     public int searches,visited;
     private double networkTargetX,networkTargetY,networkTargetZ;
     private boolean hasNetworkTarget;
+    private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
+    private Vec3 previousPosePosition;
     public Hunter(EntityType<? extends Hunter> type,Level level){super(type,level);xpReward=35;}
     @Override
     protected void defineSynchedData(){
@@ -344,6 +350,10 @@ public final class Hunter extends Monster {
         entityData.define(PLUG,BlockPos.ZERO);entityData.define(CONTACT,new org.joml.Vector3f());entityData.define(STRIKE_TICK,0);entityData.define(ENTRY,0);entityData.define(ENTRY_TIME,0);entityData.define(CAST,new org.joml.Vector3f());
         entityData.define(BODY,TALL);entityData.define(SIDE,0);entityData.define(MOOD,0);entityData.define(ACT,0);entityData.define(HANDS,0);entityData.define(AIM,0);
         entityData.define(TEMPERAMENT,BehaviorProfile.ORDINARY.id());
+        entityData.define(POSE_TORSO,new org.joml.Vector3f());
+        entityData.define(POSE_NECK,new org.joml.Vector3f());
+        entityData.define(POSE_HEAD,new org.joml.Vector3f());
+        entityData.define(POSE_READY,false);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
     public int body(){int posture=entityData.get(BODY);return posture==4?LOOM:posture;}
@@ -362,9 +372,34 @@ public final class Hunter extends Monster {
     public BehaviorProfile temperament(){return BehaviorProfile.fromId(entityData.get(TEMPERAMENT));}
     private boolean curious(){return temperament()==BehaviorProfile.CURIOUS;}
     private boolean aggressive(){return temperament()==BehaviorProfile.AGGRESSIVE;}
+    /** Latest server-authored local segment anchors, expressed in the current support frame. */
     BodyPose bodyPose(){
         BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
-        return BodyPose.rest(frame,body());
+        if(!entityData.get(POSE_READY))return BodyPose.rest(frame,body());
+        return BodyPose.fromLocal(frame,readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD));
+    }
+    private Vec3 readPose(EntityDataAccessor<org.joml.Vector3f> accessor){
+        org.joml.Vector3f value=entityData.get(accessor);
+        return new Vec3(value.x,value.y,value.z);
+    }
+    private void writePose(EntityDataAccessor<org.joml.Vector3f> accessor,Vec3 local){
+        org.joml.Vector3f old=entityData.get(accessor);
+        if(Math.abs(old.x-local.x)>.001||Math.abs(old.y-local.y)>.001||Math.abs(old.z-local.z)>.001)
+            entityData.set(accessor,new org.joml.Vector3f((float)local.x,(float)local.y,(float)local.z));
+    }
+    private void updateBodyPose(){
+        Vec3 current=position();
+        Vec3 movement=previousPosePosition==null||current.distanceToSqr(previousPosePosition)>64
+            ?Vec3.ZERO:current.subtract(previousPosePosition);
+        previousPosePosition=current;
+        BodyFrame frame=BodyFrame.of(current,side(),getYRot(),aim());
+        Vec3 localMovement=frame.vectorToLocal(movement);
+        float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
+        BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,relativeHeadYaw,action());
+        writePose(POSE_TORSO,pose.torso().localCenter());
+        writePose(POSE_NECK,pose.neck().localCenter());
+        writePose(POSE_HEAD,pose.head().localCenter());
+        if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
     }
     public int familiarity(UUID player){return socialMemory.familiarity(player);}
     void rememberPlayerDoor(UUID player,BlockPos pos,long gameTime){
@@ -574,6 +609,7 @@ public final class Hunter extends Monster {
     }
     @Override public void tick(){
         super.tick();
+        if(!level().isClientSide&&isAlive())updateBodyPose();
         if(!level().isClientSide&&isAlive()&&action()==SNIFF){
             int remaining=actionUntil-tickCount;
             if(remaining==BREATH_TICKS||remaining==2*BREATH_TICKS)vocal(SNIFF_CUE);

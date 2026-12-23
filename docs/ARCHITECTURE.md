@@ -152,7 +152,7 @@ The current pounce system covers attack lunges and certain elevated drops. It do
 
 ### 4. Collision responsibilities are split across incompatible layers
 
-The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. `BodyFrame` now provides the same six-direction coordinate basis to shared code and the renderer. `BodyPose` derives posture-dependent torso, neck, and head rest anchors from synchronized root state and exposes broad-phase bounds. It is not yet the dynamic server pose: gait, head inertia, and client contact fitting are not part of it. The next anatomy stage must move gameplay-relevant segment motion into a server-tick solver; client-only geometry cannot make gameplay decisions.
+The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. `BodyFrame` now provides the same six-direction coordinate basis to shared code and the renderer. `BodyPose` derives posture-dependent torso, neck, and head anchors. `Hunter` advances bounded spring offsets on the server tick from root displacement, relative head yaw, and major action state, then synchronizes the local segment centers. This is a first dynamic pose state, not yet the complete solver: gait phase, planted contacts, independent head spring, and renderer contact fitting remain separate. The next anatomy stage must move gameplay-relevant segment motion into a server-tick solver; client-only geometry cannot make gameplay decisions.
 
 ### 5. Oversized central classes
 

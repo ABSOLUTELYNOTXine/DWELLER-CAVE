@@ -47,8 +47,11 @@ final class BodyFrame {
     }
 
     Vec3 toLocal(Vec3 world){
-        Vec3 relative=world.subtract(origin);
-        return new Vec3(relative.dot(right),relative.dot(up),relative.dot(forward));
+        return vectorToLocal(world.subtract(origin));
+    }
+
+    Vec3 vectorToLocal(Vec3 worldVector){
+        return new Vec3(worldVector.dot(right),worldVector.dot(up),worldVector.dot(forward));
     }
 
     Quaternionf rotation(){

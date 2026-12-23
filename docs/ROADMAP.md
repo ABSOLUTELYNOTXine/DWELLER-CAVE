@@ -51,9 +51,11 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
+- [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
+- [ ] Replace the initial coarse spring driver with a complete server pose solver that incorporates posture transitions, locomotion phase, contact state, and impacts.
 - [ ] Define one authoritative animated body-pose state with head, neck, and torso transforms derived from the stable root/navigation anchor.
 - [ ] Implement tick-based inertia from head to neck to torso, with separate response rates, damping, limits, and mass weighting.
-- [ ] Move gameplay-relevant head/neck/torso pose drivers into a server-tick simulation; keep client-only smoothing and decorative motion separate.
+- [ ] Extend the server-tick pose driver with gait phase, planted contacts, turning inertia, and impact response; keep cosmetic smoothing separate.
 - [ ] Make body posture, turning, acceleration, braking, jumps, and impacts feed the same simulation.
 - [ ] Interpolate the animated server pose on the client without making the renderer authoritative.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.

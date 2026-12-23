@@ -14,12 +14,13 @@ public final class BehaviorCheck {
         checkSurfaceAttachmentStates();
         checkBodyFrames();
         checkBodyPoseRestAnchors();
+        checkBodyPoseSimulation();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, four posture rest-anchor layouts, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked six-way body frames, four posture rest-anchor layouts, server-pose spring response and recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -96,6 +97,36 @@ public final class BehaviorCheck {
                 require(Math.abs(pose.headBounds().getXsize()-.78)<1.0e-9,"head broad-phase width");
             }
         }
+    }
+
+    private static void checkBodyPoseSimulation(){
+        net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(0,64,0);
+        BodyFrame frame=BodyFrame.of(origin,net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose base=BodyPose.rest(frame,Hunter.TALL);
+        BodyPose.Simulation simulation=new BodyPose.Simulation();
+        BodyPose moving=simulation.advance(frame,Hunter.TALL,
+            new net.minecraft.world.phys.Vec3(.12,0,.28),42,Hunter.LEAP);
+        require(moving.head().localCenter().distanceTo(base.head().localCenter())>.001,
+            "head pose must respond to server movement / look input");
+        require(moving.neck().localCenter().distanceTo(base.neck().localCenter())>.001,
+            "neck pose must follow head motion");
+        require(moving.torso().localCenter().distanceTo(base.torso().localCenter())>.001,
+            "torso pose must respond to locomotion");
+
+        BodyPose recovered=moving;
+        for(int tick=0;tick<100;tick++){
+            recovered=simulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,Hunter.IDLE);
+            require(Double.isFinite(recovered.head().localCenter().x)&&
+                Double.isFinite(recovered.head().localCenter().y)&&
+                Double.isFinite(recovered.head().localCenter().z),
+                "body-pose spring must remain finite");
+        }
+        require(recovered.head().localCenter().distanceTo(base.head().localCenter())<.02,
+            "head pose must return close to its rest anchor");
+        require(recovered.neck().localCenter().distanceTo(base.neck().localCenter())<.02,
+            "neck pose must return close to its rest anchor");
+        require(recovered.torso().localCenter().distanceTo(base.torso().localCenter())<.02,
+            "torso pose must return close to its rest anchor");
     }
 
     private static void checkBlockInteractionGeometry(){
