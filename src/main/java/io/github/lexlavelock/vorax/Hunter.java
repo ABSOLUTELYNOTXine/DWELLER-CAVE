@@ -851,12 +851,17 @@ public final class Hunter extends Monster {
         setYHeadRot(Mth.approachDegrees(getYHeadRot(),a,33f));
         yBodyRot=Mth.approachDegrees(yBodyRot,getYRot(),14f);
     }
+    private Vec3 visionForward(){
+        BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
+        return VisionModel.forward(frame,Mth.wrapDegrees(getYHeadRot()-getYRot()));
+    }
+
     private boolean see(ServerPlayer p){
         return recognizes(p,Awareness.alert(this,p));
     }
     private boolean recognizes(ServerPlayer p,double alert){
         double d=distanceToSqr(p);
-        VisionModel.Zone zone=VisionModel.zone(position(),getYHeadRot(),p.position());
+        VisionModel.Zone zone=VisionModel.zone(getEyePosition(),visionForward(),p.position());
         double visualLimit=zone==VisionModel.Zone.PRIMARY?32*32:18*18;
         int id=p.getId();
         // Visual recognition always needs a clear voxel ray. Hearing never
@@ -1283,7 +1288,7 @@ public final class Hunter extends Monster {
 
     private boolean seesWildlife(LivingEntity candidate){
         double distance=distanceToSqr(candidate);
-        VisionModel.Zone zone=VisionModel.zone(position(),getYHeadRot(),candidate.position());
+        VisionModel.Zone zone=VisionModel.zone(getEyePosition(),visionForward(),candidate.position());
         double limit=zone==VisionModel.Zone.PRIMARY?28*28:16*16;
         boolean clear=Encounter.clear(level(),getEyePosition(),candidate.getEyePosition(),this)||
             Encounter.clear(level(),getEyePosition(),candidate.position().add(0,.28,0),this);
