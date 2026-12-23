@@ -92,6 +92,40 @@ def verifyBehavior = tasks.register('checkBehavior', JavaExec) {
     mainClass = 'io.github.lexlavelock.vorax.BehaviorCheck'
 }
 
+def verifyMetadata = tasks.register('checkModMetadata') {
+    group = 'verification'
+    description = 'Check the packaged Forge metadata and glass-breaching block tag.'
+    dependsOn tasks.named('jar')
+    inputs.file(artifact)
+    doLast {
+        new java.util.zip.ZipFile(artifact.get().asFile).withCloseable { zip ->
+            def readEntry = { name ->
+                def entry = zip.getEntry(name)
+                if (entry == null || entry.size == 0) {
+                    throw new GradleException("Missing packaged resource ${name}")
+                }
+                zip.getInputStream(entry).withCloseable { it.getText('UTF-8') }
+            }
+            def metadata = readEntry('META-INF/mods.toml')
+            ['modId="vorax"', 'modId="forge"', 'modId="minecraft"', 'versionRange="[1.20.1,1.20.2)"'].each { required ->
+                if (!metadata.contains(required)) {
+                    throw new GradleException("Forge metadata is missing ${required}")
+                }
+            }
+            if (zip.getEntry('META-INF/neoforge.mods.toml') != null) {
+                throw new GradleException('The Forge artifact must not contain NeoForge metadata')
+            }
+            def glass = new groovy.json.JsonSlurper().parseText(readEntry('data/vorax/tags/blocks/breachable_glass.json'))
+            ['minecraft:glass','minecraft:tinted_glass','minecraft:glass_pane'].each { required ->
+                if (!glass.values.contains(required)) {
+                    throw new GradleException("Breachable glass tag is missing ${required}")
+                }
+            }
+            logger.lifecycle('Checked Forge metadata and the default glass tag.')
+        }
+    }
+}
+
 def verifyAudio = tasks.register('checkSounds') {
     group = 'verification'
     description = 'Check that every registered sound has clips and an English subtitle.'
@@ -134,5 +168,5 @@ def verifyAudio = tasks.register('checkSounds') {
 }
 
 tasks.named('check') {
-    dependsOn verifySkin, verifyGait, verifyAudio, verifyBehavior
+    dependsOn verifySkin, verifyGait, verifyAudio, verifyBehavior, verifyMetadata
 }

@@ -34,3 +34,19 @@ jobs:
       - name: Build and run verification
         shell: pwsh
         run: .\gradlew.bat --no-daemon build
+
+      - name: Record JAR checksum
+        shell: pwsh
+        run: |
+          $jar = Get-ChildItem build\libs\*.jar | Select-Object -First 1
+          if ($null -eq $jar) { throw "No mod JAR was produced." }
+          $hash = (Get-FileHash $jar.FullName -Algorithm SHA256).Hash
+          "SHA-256  `$($jar.Name)  `$hash" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload Forge 1.20.1 mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: dweller-cave-forge-1.20.1
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14

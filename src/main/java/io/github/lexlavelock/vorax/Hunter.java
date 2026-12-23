@@ -316,7 +316,7 @@ public final class Hunter extends Monster {
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
     private final SocialMemory socialMemory=new SocialMemory();
     private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
-    private boolean gentleRelease,doorGentle;
+    private boolean gentleRelease,gentleEscape,doorGentle;
     private int doorInspectUntil,nextDoorBreach;
     private ObstacleJump obstacleJump;
     private int obstacleJumpAge,nextObstacleJump,blockedRouteTicks;
@@ -464,6 +464,7 @@ public final class Hunter extends Monster {
     }
     private void stage(Phase phase){
         if(phase()==phase)return;
+        if(phase!=Phase.FLEE)gentleEscape=false;
         if(phase!=Phase.HUNT)openedUntil=0;
         closing=false;
         if(roaming!=null)endRoam();
@@ -474,7 +475,8 @@ public final class Hunter extends Monster {
         provoked=false;
         if(phase!=Phase.HUNT&&phase!=Phase.BANK&&getTarget()!=null)setTarget(null);
         if(phase==Phase.RETREAT)lookAtPrey(false);
-        if(phase==Phase.ROAR||phase==Phase.FLEE)act(ROARING,21);
+        if(phase==Phase.ROAR||phase==Phase.FLEE&&!gentleEscape)act(ROARING,21);
+        else if(phase==Phase.FLEE)act(IDLE,0);
         else if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
         if(phase==Phase.ROAR){
             waitingForSight=false;
@@ -482,7 +484,7 @@ public final class Hunter extends Monster {
             // challenges hand off to it as soon as that recording finishes.
             vocal(switch(random.nextInt(5)){case 0->SCREAM;case 1->ROAR_CUE;default->CHASE;});
         }
-        if(phase==Phase.FLEE){hiddenTicks=0;lookAtPrey(false);vocal(ANGER);held=null;setTarget(null);}
+        if(phase==Phase.FLEE){hiddenTicks=0;lookAtPrey(false);if(!gentleEscape)vocal(ANGER);held=null;setTarget(null);}
         if(phase==Phase.HUNT){
             if(prey!=null&&getTarget()!=prey&&see(prey)&&!waitingForSight)setTarget(prey);
             attackAt=Math.max(attackAt,tickCount+5);lost=0;
@@ -594,7 +596,7 @@ public final class Hunter extends Monster {
         return movement.horizontalDistanceSqr()>.04&&movement.dot(toward)>.12;
     }
     private boolean investigatePlayer(ServerLevel level,double gap){
-        if(!curious()||!visible||prey==null||provoked||gap>14.5)return false;
+        if(!curious()||!visible||prey==null||provoked||gap>(socialMemory.bonded(prey.getUUID())?22:14.5))return false;
         if(gap<=3.2){
             clearPath();goal=null;face(prey.getEyePosition());lookAtPrey(true);
             if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
@@ -610,7 +612,7 @@ public final class Hunter extends Monster {
             BlockPos pick=null;Surface.Route pickedRoute=null;
             double best=Double.POSITIVE_INFINITY;
             int known=socialMemory.familiarity(prey.getUUID());
-            double preferred=known>=75?3.1:known>=35?3.7:4.4;
+            double preferred=socialMemory.bonded(prey.getUUID())?2.8:known>=35?3.7:4.4;
             for(int i=0;i<10;i++){
                 double angle=i*2.399963+random.nextDouble()*.16;
                 double radius=preferred+(i%3-1)*.55;
@@ -1306,7 +1308,7 @@ public final class Hunter extends Monster {
         if(curious()&&visible&&!provoked){
             if(startledByApproach(gap)){
                 nextStartle=tickCount+100;
-                int retreatChance=socialMemory.familiar(prey.getUUID())?42:72;
+                int retreatChance=socialMemory.familiar(prey.getUUID())?88:72;
                 if(random.nextInt(100)<retreatChance&&beginRetreat(gap))return;
                 provoked=true;challenge();return;
             }
@@ -2318,7 +2320,7 @@ public final class Hunter extends Monster {
                 Impact.releaseGently(held,forward.scale(.30).add(0,.16,0));
                 held=null;choice=null;gentleRelease=false;
                 entityData.set(CAPTIVE,-1);lookAtPrey(false);
-                stage(Phase.FLEE);withdrawUntil=tickCount+8;quietUntil=tickCount+200;
+                gentleEscape=true;stage(Phase.FLEE);withdrawUntil=tickCount+8;quietUntil=tickCount+200;
                 return;
             }
             act(RELEASE,16);vocal(THROW);attackAt=tickCount+58;

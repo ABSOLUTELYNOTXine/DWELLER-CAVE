@@ -65,8 +65,11 @@ The Gradle `check` task runs as part of `build`. GitHub Actions runs the build o
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
 - `checkBehavior` checks profile weighting, legacy-profile fallback, familiarity thresholds, threat reduction, NBT round-trip, and the eight-player memory bound.
+- `checkModMetadata` checks the packaged Forge loader metadata, rejects NeoForge metadata in the release JAR, and checks the default glass tag.
 
-CI runs #23, #24 and #26 passed the pre-existing checks on the Forge 1.20.1 port baseline. The next run also includes `checkBehavior`. These checks validate compilation, atlas packaging, tunnel-pull geometry, audio resources and deterministic profile/memory logic; they do not replace live-game testing of profiles, blocks, jumps or movement. This validates packaging and the existing geometry/audio checks, not live gameplay.
+Successful GitHub Actions runs upload the built JAR as `dweller-cave-forge-1.20.1` for 14 days. The run summary includes its SHA-256 checksum.
+
+CI runs #23, #24, #26, #27 and #28 passed on the Forge 1.20.1 port baseline. Run #28 includes `checkBehavior`, covering the profile weighting, legacy fallback and social-memory checks. The next run adds `checkModMetadata` and JAR artifact upload. These checks validate compilation, packaging, tunnel-pull geometry, audio resources and deterministic profile/memory logic; they do not replace live-game testing of profiles, blocks, jumps or movement.
 
 The separate `verification/client/Check.java` harness is still tied to the older NeoForge source and is not part of the Forge 1.20.1 build. Port those tests before using them; do not compile the old harness against the Forge development classpath.
 
