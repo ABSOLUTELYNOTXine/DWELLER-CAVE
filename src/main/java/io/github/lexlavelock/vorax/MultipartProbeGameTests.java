@@ -461,16 +461,20 @@ public final class MultipartProbeGameTests {
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
     public static void hunterWandersWithoutPrey(GameTestHelper helper) {
         // Give the surface planner a bounded, dark cave floor with head clearance.
-        for (int x = 0; x <= 12; x++) {
-            for (int z = 0; z <= 12; z++) {
+        // Other GameTests run in the same ServerLevel. Keep this no-prey arena
+        // beyond the wildlife tests' 28-block acquisition radius.
+        for (int x = 96; x <= 108; x++) {
+            for (int z = 96; z <= 108; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
                 helper.setBlock(new BlockPos(x, 7, z), Blocks.STONE.defaultBlockState());
             }
         }
-        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 2, 6));
+        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(102, 2, 102));
         Vec3 start = hunter.position();
 
         helper.runAtTickTime(30, () -> {
+            require(hunter.wildlifeTarget()==null,
+                "The isolated targetless test must not acquire wildlife from another GameTest arena.");
             require(hunter.action()==Hunter.LISTEN||hunter.action()==Hunter.SNIFF,
                 "A targetless Hunter must pause for an ambient listen or sniff before wandering.");
             require(hunter.getTarget()==null&&hunter.gazeId()==-1,
