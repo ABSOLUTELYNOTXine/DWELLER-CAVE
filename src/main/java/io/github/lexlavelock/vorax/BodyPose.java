@@ -72,6 +72,11 @@ final class BodyPose {
             (float)(rotationVector.x/angle),(float)(rotationVector.y/angle),(float)(rotationVector.z/angle));
     }
 
+    /** Compose a segment's root-relative orientation after the support-frame rotation. */
+    static Quaternionf combineOrientation(Quaternionf supportFrame,Quaternionf rootRelative){
+        return new Quaternionf(supportFrame).mul(rootRelative).normalize();
+    }
+
     static BodyPose rest(BodyFrame frame,int posture){
         Vec3 torso;
         Vec3 neck;

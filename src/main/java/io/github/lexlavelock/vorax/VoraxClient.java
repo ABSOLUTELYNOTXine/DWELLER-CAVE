@@ -583,7 +583,8 @@ final class Skin extends EntityRenderer<Hunter> {
         }
         m.headTilt=m.head.tilt;
         m.headYaw=m.head.yaw(yaw);
-        head.rotation(m.rotation).rotateY(m.headYaw).rotateX(m.head.down(down)).setTranslation(x,y,z);
+        head.rotation(BodyPose.combineOrientation(m.rotation,m.poseHeadOrientation))
+            .rotateY(m.headYaw).rotateX(m.head.down(down)).setTranslation(x,y,z);
         // The first pass rotates around the eye line. The fitted translation
         // already includes that offset on subsequent passes.
         if(advance)head.translate(0,SOCKET_Y,0).rotateZ(m.headTilt).translate(0,-SOCKET_Y,0);
@@ -1142,10 +1143,9 @@ final class Skin extends EntityRenderer<Hunter> {
             float bitePitch=.22f*(1-align)-.28f*m.openBite+.09f*m.chomp;
             float rollBite=.153f*h.swingSide()*sin(Math.PI*m.hoist)*(1-m.chomp);
             m.head.turn(0,bitePitch,rollBite,dt,false,true,0,0,0,0);
-            skullMatrix.rotation(m.rotation).rotateX(bitePitch).rotateZ(rollBite).setTranslation(bx,by,bz);
+            skullMatrix.rotation(BodyPose.combineOrientation(m.rotation,m.poseHeadOrientation))
+                .rotateX(bitePitch).rotateZ(rollBite).setTranslation(bx,by,bz);
         }else face(m,skullMatrix,m.headYaw,chinPitch,true);
-        // Apply the server-authored head orientation after procedural gaze/jaw pose.
-        skullMatrix.rotate(m.poseHeadOrientation);
         m.inverse.set(skullMatrix);
         for(int attempt=0;attempt<8;attempt++){
             skullMatrix.set(m.inverse);
@@ -1177,7 +1177,6 @@ final class Skin extends EntityRenderer<Hunter> {
                     if(pass==0&&skullMatrix.m30()==m.inverse.m30()&&skullMatrix.m31()==m.inverse.m31()&&
                         skullMatrix.m32()==m.inverse.m32())break;
                     face(m,skullMatrix,0,0,false);
-                    skullMatrix.rotate(m.poseHeadOrientation);
                     clearance.beginRigid();head(gape,fall,null,h,m);
                     if(!clearance.fitRigid(skullMatrix)){fits=false;break;}
                 }
@@ -1192,8 +1191,8 @@ final class Skin extends EntityRenderer<Hunter> {
                 // Keep the chin on a consistent separation axis during a lift.
                 // A change of axis at arm's length would jerk the captive's view.
                 rig.liftJaw(skullMatrix,(carryHead||hold||fling)&&pass<2?m.rotation:null);
-                if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP)face(m,skullMatrix,0,0,false);
-                    skullMatrix.rotate(m.poseHeadOrientation);
+                if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP)
+                    face(m,skullMatrix,0,0,false);
                 clearance.beginRigid();head(gape,fall,null,h,m);
                 if(!clearance.fitRigid(skullMatrix)){fitsRoom=false;break;}
                 rig.mouth(skullMatrix,gape);

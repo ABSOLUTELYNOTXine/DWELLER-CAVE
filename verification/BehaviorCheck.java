@@ -245,6 +245,17 @@ public final class BehaviorCheck {
             "segment orientation must rotate a local forward offset around its joint");
         require(Math.abs(rotated.length()-1)<1.0e-5,
             "segment orientation must preserve the joint-to-anchor length");
+
+        org.joml.Quaternionf supportRotation=new org.joml.Quaternionf().rotationX(.63f);
+        org.joml.Quaternionf relativeRotation=new org.joml.Quaternionf().rotationY(-.41f);
+        org.joml.Vector3f sample=new org.joml.Vector3f(.2f,.7f,-.3f);
+        org.joml.Vector3f sequential=new org.joml.Vector3f(sample);
+        relativeRotation.transform(sequential);
+        supportRotation.transform(sequential);
+        org.joml.Vector3f composed=BodyPose.combineOrientation(supportRotation,relativeRotation)
+            .transform(new org.joml.Vector3f(sample));
+        require(composed.distance(sequential)<1.0e-5f,
+            "root-relative segment orientation must be composed before local gaze rotation");
         org.joml.Quaternionf halfTurn=BodyPose.interpolateOrientation(
             new org.joml.Quaternionf(),quarterTurn,.5);
         require(Math.abs(halfTurn.lengthSquared()-1)<1.0e-5,
