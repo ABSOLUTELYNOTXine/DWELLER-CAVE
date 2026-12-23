@@ -34,6 +34,19 @@ Hunter.face() turns root/body yaw by 52% of the remaining angle per tick, capped
 
 **Decision needed:** approve the head-first turn response and the amount of torso follow-through.
 
+### 4. Close-range pounce and aggressive-profile escalation
+
+The stalking phase has two distinct early-escalation rules:
+
+- An ordinary/curious Hunter that has remained in STALK for 12 ticks (0.6 seconds) and sees prey inside 6 blocks tries a spring-pounce. If no valid spring trajectory exists, it immediately calls challenge() instead of continuing the remaining watch timer.
+- An aggressive Hunter with visible prey inside 25 blocks enters challenge after 10 ticks (0.5 seconds), ahead of the normal watch duration.
+
+These may be intentional species/personality differences, but they make the watch setting less authoritative at close range.
+
+**Recommendation:** retain an early close-range ambush for ordinary individuals, but require a stronger trigger (for example, sustained closing movement or the prey turning away) before the spring-pounce. Keep aggressive escalation, but make its range/time explicit and configurable.
+
+**Decision needed:** should an ordinary individual attempt a near-instant close ambush, or finish most of its configured observation first? Should the aggressive profile keep its current 25-block / 10-tick escalation, or be slowed?
+
 ### 4. Wall and ceiling traversal
 
 Surface models support cells and transitions. CI #805 / #102 proves that a route can be found from floor to wall to ceiling with the requested support face preserved. It does **not** prove that the live Hunter can physically traverse that route.

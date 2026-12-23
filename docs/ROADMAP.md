@@ -46,6 +46,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
 - [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
 - [ ] Decide whether open stalking may opportunistically switch to another visible/audible player, or should retain one prey until its evidence trail expires.
+- [ ] Decide how close-range spring-pounce overrides the watch timer for ordinary individuals and whether aggressive escalation should retain its 25-block / 10-tick trigger.
 - [ ] Define a directional local vision model for installations without Hackers & Slashers; the current fallback has no viewing cone and can recognize ordinary visible players immediately.
 - [ ] Add targetless idle pauses, listening and sniffing between cave-wander waypoints; current targetless fallback mostly walks between dark floor destinations.
 
