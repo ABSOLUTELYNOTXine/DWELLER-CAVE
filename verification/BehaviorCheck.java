@@ -18,6 +18,8 @@ public final class BehaviorCheck {
         checkBodyPoseRestAnchors();
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
+        checkVisionModel();
+        checkNoiseProfile();
         checkPreyCommitment();
         checkIdleWanderRouteExhaustion();
         checkBodySupportBalance();
@@ -352,6 +354,31 @@ public final class BehaviorCheck {
             "a newly perceived target must replace the previous remembered bearing");
     }
 
+    private static void checkVisionModel(){
+        net.minecraft.world.phys.Vec3 origin=net.minecraft.world.phys.Vec3.ZERO;
+        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(0,0,12))==VisionModel.Zone.PRIMARY,
+            "the centre of the forward view must be in the primary cone");
+        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(10,0,6))==VisionModel.Zone.PRIMARY,
+            "a target at the edge of the primary cone must remain visible");
+        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(12,0,0))==VisionModel.Zone.PERIPHERAL,
+            "a side target must enter the delayed peripheral cone");
+        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(0,0,-12))==VisionModel.Zone.OUTSIDE,
+            "a target directly behind must not be detected by vision");
+        require(VisionModel.zone(origin,90,new net.minecraft.world.phys.Vec3(-12,0,0))==VisionModel.Zone.PRIMARY,
+            "the view cone must follow head yaw rather than fixed world axes");
+    }
+
+    private static void checkNoiseProfile(){
+        require(Encounter.movementNoiseRange(true,false,false)==0,
+            "crouch movement must not emit footsteps");
+        require(Encounter.movementNoiseRange(false,false,false)==22,
+            "ordinary walking must use a short cave-noise range");
+        require(Encounter.movementNoiseRange(false,true,false)==44,
+            "sprinting must emit a louder and farther sound");
+        require(Encounter.movementNoiseRange(false,false,true)==28,
+            "swimming movement must have its own acoustic range");
+    }
+
     private static void checkPreyCommitment(){
         require(!BehaviorRules.mayScanForReplacement(true,false,false,true),
             "retreat must keep its valid prey instead of switching on a routine scan");
@@ -363,8 +390,8 @@ public final class BehaviorCheck {
             "an invalid prey must allow reacquisition during retreat");
         require(BehaviorRules.mayScanForReplacement(false,true,false,false),
             "an invalid prey must allow reacquisition during a stare-down");
-        require(BehaviorRules.mayScanForReplacement(false,false,false,true),
-            "ordinary stalking may reconsider other audible or visible prey");
+        require(!BehaviorRules.mayScanForReplacement(false,false,false,true),
+            "open stalking must keep its chosen prey until that prey becomes invalid");
     }
 
     private static void checkIdleWanderRouteExhaustion(){

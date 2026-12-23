@@ -7,7 +7,7 @@ final class BehaviorRules {
     private BehaviorRules(){}
 
     static boolean mayScanForReplacement(boolean retreat,boolean standoff,boolean covered,boolean preyValid){
-        return !preyValid||!retreat&&!standoff&&!covered;
+        return !preyValid;
     }
 
     static boolean idleWanderRouteExhausted(BlockPos goal,BlockPos planned,boolean connected,
