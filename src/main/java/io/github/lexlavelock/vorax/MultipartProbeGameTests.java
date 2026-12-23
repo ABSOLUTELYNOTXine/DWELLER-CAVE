@@ -215,8 +215,8 @@ public final class MultipartProbeGameTests {
         // Give the surface planner a bounded, dark cave floor with head clearance.
         for (int x = 0; x <= 12; x++) {
             for (int z = 0; z <= 12; z++) {
-                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
-                helper.setBlock(new BlockPos(x, 7, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x, 7, z), Blocks.STONE.defaultBlockState());
             }
         }
         Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 2, 6));

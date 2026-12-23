@@ -1845,7 +1845,7 @@ public final class Hunter extends Monster {
                 }
             }
         }
-        if(phase()==Phase.STALK&&!closing&&roaming==null&&Vec3.atBottomCenterOf(edge.pos()).distanceToSqr(lastKnown)<11.55*11.55&&
+        if(phase()==Phase.STALK&&!closing&&roaming==null&&lastKnown!=null&&Vec3.atBottomCenterOf(edge.pos()).distanceToSqr(lastKnown)<11.55*11.55&&
            Vec3.atBottomCenterOf(edge.pos()).distanceToSqr(lastKnown)<position().distanceToSqr(lastKnown)){
             clearPath();goal=null;nextChoice=Math.min(nextChoice,tickCount+13);
             if(corner!=null)tuckAway();
