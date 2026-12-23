@@ -463,6 +463,9 @@ public final class BehaviorCheck {
         require(BehaviorRules.idleWanderPauseAction(12)==Hunter.SNIFF&&
                 BehaviorRules.idleWanderPauseAction(-12)==Hunter.SNIFF,
             "idle pause selection must remain stable for wrapped random values");
+        require(BehaviorRules.nextListeningSide(1)==-1&&
+                BehaviorRules.nextListeningSide(-1)==1,
+            "successive targetless listening pauses must alternate the listening side");
     }
 
     private static void checkBodySupportBalance(){

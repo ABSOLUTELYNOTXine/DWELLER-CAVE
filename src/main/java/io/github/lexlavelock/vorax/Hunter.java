@@ -1024,7 +1024,7 @@ public final class Hunter extends Monster {
                 act(SNIFF,3*BREATH_TICKS);
             }
             case LISTEN -> {
-                entityData.set(EAR,random.nextBoolean()?1:-1);
+                entityData.set(EAR,BehaviorRules.nextListeningSide(entityData.get(EAR)));
                 act(LISTEN,26);
             }
             default -> act(IDLE,0);

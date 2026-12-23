@@ -23,4 +23,8 @@ final class BehaviorRules {
             default -> Hunter.IDLE;
         };
     }
+
+    static int nextListeningSide(int current){
+        return current<0?1:-1;
+    }
 }
