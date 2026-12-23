@@ -26,6 +26,7 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.ForgeEventFactory;
 
 public final class Hunter extends Monster {
@@ -414,26 +415,39 @@ public final class Hunter extends Monster {
         };
     }
 
+    private static HitRegion hitRegion(AnatomyRegion region){
+        return switch(region){
+            case SKULL -> HitRegion.HEAD;
+            case NECK -> HitRegion.NECK;
+            case TORSO -> HitRegion.TORSO;
+            default -> null;
+        };
+    }
+
     boolean resolvesAnatomicalRay(HitRegion region,Vec3 worldStart,Vec3 worldEnd){
         if(region==null||worldStart==null||worldEnd==null)return false;
         AnatomyPose.RayHit hit=pickAnatomyRegion(worldStart,worldEnd).orElse(null);
         return hit!=null&&hit.region()==anatomyRegion(region);
     }
 
-    private boolean hurtFromPart(HitRegion region,DamageSource source,float amount){
-        // Vanilla melee packets contain the selected child ID, not a hit point.
-        // Reconstruct the authoritative server ray and reject broad-phase false hits.
+    private boolean hurtFromPart(HitRegion requestedRegion,DamageSource source,float amount){
+        HitRegion resolvedRegion=requestedRegion;
+        // A melee packet contains a child ID, not its hit point. Reconstruct
+        // the authoritative player ray and resolve the nearest actual mesh.
         if(source.getEntity() instanceof ServerPlayer attacker&&source.getDirectEntity()==attacker){
             Vec3 start=attacker.getEyePosition();
-            double reach=attacker.getAbilities().instabuild?5.0:4.5;
+            double reach=attacker.getAttributeValue(ForgeMod.ENTITY_REACH.get());
+            if(reach<=0)return false;
+            if(attacker.getAbilities().instabuild)reach+=3.0;
             Vec3 end=start.add(attacker.getViewVector(1.0f).scale(reach));
             AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
-            if(hit==null||hit.region()!=anatomyRegion(region)||
-                !Encounter.clear(level(),start,hit.point(),attacker))return false;
+            if(hit==null||!Encounter.clear(level(),start,hit.point(),attacker))return false;
+            resolvedRegion=hitRegion(hit.region());
+            if(resolvedRegion==null)return false;
         }
         boolean accepted=hurt(source,amount);
         if(accepted&&!level().isClientSide){
-            entityData.set(HIT_REGION,region.ordinal());
+            entityData.set(HIT_REGION,resolvedRegion.ordinal());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
         }
         return accepted;
