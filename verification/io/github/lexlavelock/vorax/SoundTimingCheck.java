@@ -45,6 +45,11 @@ public final class SoundTimingCheck {
                 }
                 OggInfo info = inspect(ogg, clip);
                 String envelope = VoiceLevels.forClip(clip);
+                String runtimePath = VoiceLevels.forClip("sounds/" + clip);
+                String archivePath = VoiceLevels.forClip(resource);
+                if (!envelope.equals(runtimePath) || !envelope.equals(archivePath)) {
+                    throw new IllegalStateException(clip + ": runtime, resource and short clip paths resolve to different jaw envelopes");
+                }
                 if (NO_ENVELOPE.contains(clip)) {
                     if (!envelope.isEmpty()) throw new IllegalStateException(clip + " unexpectedly has a jaw envelope");
                     continue;
@@ -67,7 +72,7 @@ public final class SoundTimingCheck {
             if (checked != clips.size() - NO_ENVELOPE.size()) {
                 throw new IllegalStateException("Unexpected number of timed voice clips: " + checked);
             }
-            System.out.println("Checked 20 Hz jaw timing against OGG granule durations for " +
+            System.out.println("Checked 20 Hz jaw timing and short/runtime/resource path resolution for " +
                 checked + " voice clips; " + NO_ENVELOPE.size() + " non-vocal effects correctly have no envelope.");
         }
     }

@@ -3,7 +3,11 @@ package io.github.lexlavelock.vorax;
 // Measured by jaw.py from the shipped recordings. One hex digit per game tick.
 final class VoiceLevels {
     static String forClip(String path){
-        return switch(path){
+        if(path==null||path.isBlank())return "";
+        int separator=path.lastIndexOf('/');
+        String name=separator>=0?path.substring(separator+1):path;
+        if(name.endsWith(".ogg"))name=name.substring(0,name.length()-4);
+        return switch(name){
             case "breath0" -> "13578accdefeeeeeddedb97410";
             case "breath1" -> "013479ceffedddccccccbbbbbbbaa8520";
             case "cast0" -> "5adefffdaa8775200000";

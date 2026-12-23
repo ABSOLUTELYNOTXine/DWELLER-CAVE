@@ -18,6 +18,8 @@ public final class BehaviorCheck {
         checkBodyPoseRestAnchors();
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
+        checkPreyCommitment();
+        checkIdleWanderRouteExhaustion();
         checkBodySupportBalance();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
@@ -348,6 +350,37 @@ public final class BehaviorCheck {
         search.remember(-.8f,-.2f);
         require(search.yaw(0)<-.70&&search.pitch(0)<-.16,
             "a newly perceived target must replace the previous remembered bearing");
+    }
+
+    private static void checkPreyCommitment(){
+        require(!Hunter.mayScanForReplacement(Hunter.Phase.RETREAT,false,true),
+            "retreat must keep its valid prey instead of switching on a routine scan");
+        require(!Hunter.mayScanForReplacement(Hunter.Phase.STANDOFF,false,true),
+            "a committed stare-down must not silently switch prey");
+        require(!Hunter.mayScanForReplacement(Hunter.Phase.STALK,true,true),
+            "a hunter in a hiding corner must not replace a valid prey during its cover/listen sequence");
+        require(Hunter.mayScanForReplacement(Hunter.Phase.RETREAT,false,false),
+            "an invalid prey must allow reacquisition during retreat");
+        require(Hunter.mayScanForReplacement(Hunter.Phase.STANDOFF,false,false),
+            "an invalid prey must allow reacquisition during a stare-down");
+        require(Hunter.mayScanForReplacement(Hunter.Phase.STALK,false,true),
+            "ordinary stalking may reconsider other audible or visible prey");
+    }
+
+    private static void checkIdleWanderRouteExhaustion(){
+        net.minecraft.core.BlockPos goal=new net.minecraft.core.BlockPos(12,20,-4);
+        require(Hunter.idleWanderRouteExhausted(goal,goal,false,false,false),
+            "a failed route with no remaining steps must be abandoned by idle wandering");
+        require(!Hunter.idleWanderRouteExhausted(goal,goal,true,false,false),
+            "a reached route must not be abandoned");
+        require(!Hunter.idleWanderRouteExhausted(goal,goal,false,true,false),
+            "a route with a current edge must be allowed to finish");
+        require(!Hunter.idleWanderRouteExhausted(goal,goal,false,false,true),
+            "a route with remaining steps must be allowed to finish");
+        require(!Hunter.idleWanderRouteExhausted(goal,goal.above(),false,false,false),
+            "a failed stale plan must not clear a newly selected goal");
+        require(!Hunter.idleWanderRouteExhausted(null,null,false,false,false),
+            "an absent goal is not a failed route");
     }
 
     private static void checkBodySupportBalance(){

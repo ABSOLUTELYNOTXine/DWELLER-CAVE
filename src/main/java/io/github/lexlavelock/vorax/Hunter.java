@@ -893,6 +893,15 @@ public final class Hunter extends Monster {
     private boolean valid(ServerPlayer p){
         return p!=null&&p.level()==level()&&Encounter.eligible(p)&&distanceToSqr(p)<62*62;
     }
+    static boolean mayScanForReplacement(Phase phase,boolean covered,boolean preyValid){
+        return !preyValid||phase!=Phase.RETREAT&&phase!=Phase.STANDOFF&&!covered;
+    }
+
+    static boolean idleWanderRouteExhausted(BlockPos goal,BlockPos planned,boolean connected,
+                                            boolean hasEdge,boolean hasSteps){
+        return goal!=null&&goal.equals(planned)&&!connected&&!hasEdge&&!hasSteps;
+    }
+
     private void scan(ServerLevel l){
         nextScan=tickCount+14;
         if(!exposure.isEmpty())exposure.values().removeIf(e->tickCount-e.last>15);
@@ -1003,6 +1012,10 @@ public final class Hunter extends Monster {
         if(goal!=null){
             face(Vec3.atBottomCenterOf(goal));
             walk(.12);
+            if(idleWanderRouteExhausted(goal,planned,connected,edge!=null,!path.isEmpty())){
+                clearPath();goal=null;
+                nextIdleWander=tickCount+18+random.nextInt(24);
+            }
         }
     }
     protected void customServerAiStep(){
@@ -1071,7 +1084,7 @@ public final class Hunter extends Monster {
         }
         if(tickCount<quietUntil)return;
         // Don't change victims while listening in cover unless the original one leaves.
-        if(tickCount>=nextScan&&(phase()!=Phase.RETREAT||!valid(prey)))scan(l);
+        if(tickCount>=nextScan&&mayScanForReplacement(phase(),corner!=null,valid(prey)))scan(l);
         if(!valid(prey)){
             if(roaming!=null)endRoam();
             closeTicks=0;lookAtPrey(false);
