@@ -34,7 +34,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -213,7 +213,32 @@ public final class BehaviorCheck {
                         "a world segment through an authoritative region center must intersect its mesh");
                 }
 
-                require(anatomy.region(AnatomyRegion.LEFT_PALM).isEmpty()&&
+                        org.joml.Vector3f skullForward=skull.worldOrientation().transform(
+                    new org.joml.Vector3f(0,0,1));
+                org.joml.Vector3f skullRight=skull.worldOrientation().transform(
+                    new org.joml.Vector3f(1,0,0));
+                net.minecraft.world.phys.Vec3 rayStart=skull.worldCenter().subtract(
+                    skullForward.x*2,skullForward.y*2,skullForward.z*2);
+                net.minecraft.world.phys.Vec3 rayEnd=skull.worldCenter().add(
+                    skullForward.x*2,skullForward.y*2,skullForward.z*2);
+                AnatomyPose.RayHit rayHit=anatomy.rayPick(rayStart,rayEnd).orElseThrow(
+                    ()->new AssertionError("ray through the skull center must hit a solved anatomy region"));
+                require(rayHit.region()==AnatomyRegion.SKULL&&rayHit.fraction()>=0&&rayHit.fraction()<=1,
+                    "the nearest region on a ray through the skull center must be SKULL");
+                net.minecraft.world.phys.Vec3 expectedPoint=rayStart.add(
+                    rayEnd.subtract(rayStart).scale(rayHit.fraction()));
+                require(rayHit.point().distanceTo(expectedPoint)<1.0e-8,
+                    "ray hit point must match the earliest normalized segment parameter");
+                double outside=skull.geometry().width()*.5+.08;
+                net.minecraft.world.phys.Vec3 missCenter=skull.worldCenter().add(
+                    skullRight.x*outside,skullRight.y*outside,skullRight.z*outside);
+                net.minecraft.world.phys.Vec3 missStart=missCenter.subtract(
+                    skullForward.x*2,skullForward.y*2,skullForward.z*2);
+                net.minecraft.world.phys.Vec3 missEnd=missCenter.add(
+                    skullForward.x*2,skullForward.y*2,skullForward.z*2);
+                require(anatomy.rayPick(missStart,missEnd).isEmpty(),
+                    "a parallel ray outside all solved part extents must not select a region");
+        require(anatomy.region(AnatomyRegion.LEFT_PALM).isEmpty()&&
                         anatomy.region(AnatomyRegion.RIGHT_FOOT).isEmpty(),
                     "unsolved limb regions must remain absent rather than inventing transform data");
                 require(anatomy.worldBounds(AnatomyRegion.SKULL).isPresent()&&

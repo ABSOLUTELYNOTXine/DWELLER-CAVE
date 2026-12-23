@@ -1,6 +1,7 @@
 package io.github.lexlavelock.vorax;
 
 import java.util.List;
+import java.util.OptionalDouble;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -86,15 +87,23 @@ final class AnatomyGeometry {
     /** Exact segment-vs-oriented-box slab test in the mesh's local frame. */
     static boolean intersectsSegment(Shape shape,Vec3 center,Quaternionf orientation,
                                      Vec3 worldStart,Vec3 worldEnd){
-        if(!finite(center)||!finite(worldStart)||!finite(worldEnd))return false;
+        return intersectionFraction(shape,center,orientation,worldStart,worldEnd).isPresent();
+    }
+
+    /** Earliest normalized segment parameter in [0,1], including a start-inside hit. */
+    static OptionalDouble intersectionFraction(Shape shape,Vec3 center,Quaternionf orientation,
+                                               Vec3 worldStart,Vec3 worldEnd){
+        if(!finite(center)||!finite(worldStart)||!finite(worldEnd))return OptionalDouble.empty();
         Quaternionf inverse=normalized(orientation).conjugate();
         Vector3f start=toLocal(center,inverse,worldStart);
         Vector3f end=toLocal(center,inverse,worldEnd);
         double dx=end.x-start.x,dy=end.y-start.y,dz=end.z-start.z;
         double[] interval={0,1};
-        return clipAxis(start.x,dx,shape.width()*.5,interval)&&
-            clipAxis(start.y,dy,shape.height()*.5,interval)&&
-            clipAxis(start.z,dz,shape.depth()*.5,interval);
+        if(!clipAxis(start.x,dx,shape.width()*.5,interval)||
+            !clipAxis(start.y,dy,shape.height()*.5,interval)||
+            !clipAxis(start.z,dz,shape.depth()*.5,interval))
+            return OptionalDouble.empty();
+        return OptionalDouble.of(Math.max(0,Math.min(1,interval[0])));
     }
 
     private static Vector3f toLocal(Vec3 center,Quaternionf inverse,Vec3 world){

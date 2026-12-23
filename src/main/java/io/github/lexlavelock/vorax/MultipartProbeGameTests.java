@@ -338,6 +338,9 @@ public final class MultipartProbeGameTests {
                     pose.contains(AnatomyRegion.NECK,neck)&&
                     pose.contains(AnatomyRegion.TORSO,torso),
                 "all three currently solved regions must pass their oriented narrow-phase center query.");
+            var selected=pose.rayPick(head.add(0,0,-2),head.add(0,0,2));
+            require(selected.isPresent(),
+                "a server anatomy segment through the skull must resolve to a solved narrow-phase region.");
             AABB culling = hunter.getBoundingBoxForCulling();
             require(culling.contains(head) && culling.contains(neck) && culling.contains(torso),
                 "Renderer culling bounds must include all articulated regions.");

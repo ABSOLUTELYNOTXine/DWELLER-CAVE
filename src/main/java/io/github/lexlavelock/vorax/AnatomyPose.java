@@ -46,9 +46,20 @@ final class AnatomyPose {
             return AnatomyGeometry.contains(geometry,worldCenter,worldOrientation,worldPoint);
         }
 
-        boolean intersectsSegment(Vec3 worldStart,Vec3 worldEnd){
-            return AnatomyGeometry.intersectsSegment(
+        OptionalDouble intersectionFraction(Vec3 worldStart,Vec3 worldEnd){
+            return AnatomyGeometry.intersectionFraction(
                 geometry,worldCenter,worldOrientation,worldStart,worldEnd);
+        }
+
+        boolean intersectsSegment(Vec3 worldStart,Vec3 worldEnd){
+            return intersectionFraction(worldStart,worldEnd).isPresent();
+        }
+    }
+
+    record RayHit(AnatomyRegion region,double fraction,Vec3 point){
+        RayHit {
+            if(region==null||point==null||!Double.isFinite(fraction)||fraction<0||fraction>1)
+                throw new IllegalArgumentException("Invalid anatomy ray hit");
         }
     }
 
@@ -119,6 +130,25 @@ final class AnatomyPose {
     Optional<AABB> worldBounds(AnatomyRegion region){
         PartPose pose=regions.get(region);
         return pose==null?Optional.empty():Optional.of(pose.worldBounds());
+    }
+
+    /** Return the nearest currently solved region along a finite world-space segment. */
+    Optional<RayHit> rayPick(Vec3 worldStart,Vec3 worldEnd){
+        if(worldStart==null||worldEnd==null)return Optional.empty();
+        double nearest=Double.POSITIVE_INFINITY;
+        AnatomyRegion selected=null;
+        for(AnatomyRegion region:AnatomyRegion.all()){
+            PartPose part=regions.get(region);
+            if(part==null)continue;
+            OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
+            if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
+                nearest=fraction.getAsDouble();
+                selected=region;
+            }
+        }
+        if(selected==null)return Optional.empty();
+        Vec3 point=worldStart.add(worldEnd.subtract(worldStart).scale(nearest));
+        return Optional.of(new RayHit(selected,nearest,point));
     }
 
     int regionCount(){return regions.size();}
