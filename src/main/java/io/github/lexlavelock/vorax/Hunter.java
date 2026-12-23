@@ -364,6 +364,7 @@ public final class Hunter extends Monster {
     private double networkTargetX,networkTargetY,networkTargetZ;
     private boolean hasNetworkTarget;
     private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
+    private final Clearance anatomyClearance=new Clearance();
     private int nextIdleWander,nextIdleSense,idleClueUntil;
     private BlockPos lastWanderGoal;
     private Vec3 idleClue;
@@ -627,6 +628,48 @@ public final class Hunter extends Monster {
         if(Math.abs(old.x-local.x)>.001||Math.abs(old.y-local.y)>.001||Math.abs(old.z-local.z)>.001)
             entityData.set(accessor,new org.joml.Vector3f((float)local.x,(float)local.y,(float)local.z));
     }
+    private BodyPose fitAppendageClearance(BodyPose pose,BodyFrame frame){
+        anatomyClearance.prepareFixedRoot(this,position(),frame.rotation());
+        EnumMap<AnatomyRegion,BodyPose.MeshPose> fitted=new EnumMap<>(AnatomyRegion.class);
+        for(Map.Entry<AnatomyRegion,BodyPose.MeshPose> entry:pose.appendages().entrySet()){
+            AnatomyRegion region=entry.getKey();
+            BodyPose.MeshPose source=entry.getValue();
+            AnatomyGeometry.Shape shape=region.geometry();
+            Vec3 localCenter=source.resolvedLocalCenter();
+            Vec3 worldCenter=frame.toWorld(localCenter);
+            org.joml.Quaternionf worldOrientation=BodyPose.combineOrientation(
+                frame.rotation(),source.localOrientation());
+            org.joml.Matrix4f transform=new org.joml.Matrix4f()
+                .rotation(worldOrientation)
+                .setTranslation(worldCenter.x,worldCenter.y,worldCenter.z);
+
+            if(source.proximalLocal().distanceToSqr(source.distalLocal())<1.0e-12){
+                anatomyClearance.beginRigid();
+                anatomyClearance.include(transform,shape.width(),shape.height(),shape.depth());
+                anatomyClearance.fitRigid(transform);
+                Vec3 adjustedWorld=new Vec3(transform.m30(),transform.m31(),transform.m32());
+                org.joml.Quaternionf adjustedWorldRotation=transform.getNormalizedRotation(
+                    new org.joml.Quaternionf());
+                org.joml.Quaternionf adjustedLocalRotation=new org.joml.Quaternionf(frame.rotation())
+                    .conjugate().mul(adjustedWorldRotation).normalize();
+                fitted.put(region,BodyPose.MeshPose.point(
+                    frame.toLocal(adjustedWorld),adjustedLocalRotation));
+            }else{
+                // Use the same oriented-mesh bone solver as Skin.Rig.Box.fit().
+                // It may slide the bone or rotate it into a free cave axis, but
+                // it never changes the authored mesh length or its pixel density.
+                anatomyClearance.bone(transform,shape.width(),shape.height(),shape.depth());
+                Vec3 adjustedWorld=new Vec3(transform.m30(),transform.m31(),transform.m32());
+                Vec3 worldAxis=new Vec3(transform.m10(),transform.m11(),transform.m12()).normalize();
+                double halfLength=(shape.height()-.065)*.5;
+                Vec3 proximal=frame.toLocal(adjustedWorld.subtract(worldAxis.scale(halfLength)));
+                Vec3 distal=frame.toLocal(adjustedWorld.add(worldAxis.scale(halfLength)));
+                fitted.put(region,BodyPose.MeshPose.link(proximal,distal));
+            }
+        }
+        return pose.withAppendages(fitted);
+    }
+
     private void updateBodyPose(){
         Vec3 current=position();
         Vec3 movement=previousPosePosition==null||current.distanceToSqr(previousPosePosition)>64
@@ -638,6 +681,7 @@ public final class Hunter extends Monster {
         int supportMask=BodySupport.sample(this,frame);
         BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,
             relativeHeadYaw,getYRot(),action(),supportMask,swingSide());
+        pose=fitAppendageClearance(pose,frame);
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
         writePose(POSE_HEAD,pose.head().localCenter());

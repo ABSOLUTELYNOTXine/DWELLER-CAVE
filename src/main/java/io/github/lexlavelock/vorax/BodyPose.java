@@ -86,7 +86,7 @@ final class BodyPose {
             new Segment(head,.39,headRotation),appendages);
     }
 
-    private BodyPose withAppendages(Map<AnatomyRegion,MeshPose> solved){
+    BodyPose withAppendages(Map<AnatomyRegion,MeshPose> solved){
         return new BodyPose(frame,torso,neck,head,solved);
     }
 
