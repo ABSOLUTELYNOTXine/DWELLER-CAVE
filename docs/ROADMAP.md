@@ -69,6 +69,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
 - [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains for torso, waist, neck/skull assembly, and both arm / leg chains; verify key round-trips and bilateral identity in `checkBehavior`. This is metadata, not live hitboxes.
+- [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.

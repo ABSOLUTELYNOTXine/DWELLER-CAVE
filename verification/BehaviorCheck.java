@@ -32,7 +32,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -228,6 +228,19 @@ public final class BehaviorCheck {
             "hand and foot geometry must retain their own mesh footprints");
         require(AnatomyGeometry.FRINGE.depthTexels()==0&&AnatomyGeometry.CLAW.depthTexels()==0,
             "decorative planes must remain zero-depth instead of gaining fake volume");
+        Rig.Box palmBox=new Rig.Box(AnatomyGeometry.PALM,new org.joml.Matrix4f(),
+            AnatomyGeometry.PALM.width(),AnatomyGeometry.PALM.depth(),AnatomyGeometry.PALM.height());
+        require(Math.abs(palmBox.width()-AnatomyGeometry.PALM.width())<1.0e-6&&
+                Math.abs(palmBox.height()-AnatomyGeometry.PALM.depth())<1.0e-6&&
+                Math.abs(palmBox.depth()-AnatomyGeometry.PALM.height())<1.0e-6,
+            "the palm's wrist-frame axis permutation must survive Rig.Box clearance sizing");
+        Rig.Box jawBox=new Rig.Box(AnatomyGeometry.JAW,new org.joml.Matrix4f(),
+            AnatomyGeometry.JAW.width()+.004,AnatomyGeometry.JAW.height()+2*AnatomyGeometry.TEXEL,
+            AnatomyGeometry.JAW.depth()+.004);
+        require(jawBox.width()>AnatomyGeometry.JAW.width()&&
+                jawBox.height()>AnatomyGeometry.JAW.height()&&
+                jawBox.depth()>AnatomyGeometry.JAW.depth(),
+            "custom protected jaw extents must survive the shared box / clearance hand-off");
     }
 
     private static void checkBodyPoseRestAnchors(){

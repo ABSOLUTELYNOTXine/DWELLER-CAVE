@@ -39,8 +39,16 @@ final class Rig {
         float extent(Vector3f n){
             return x*Math.abs(axis[0].dot(n))+y*Math.abs(axis[1].dot(n))+z*Math.abs(axis[2].dot(n));
         }
+        double width(){return x*2.0;}
+        double height(){return y*2.0;}
+        double depth(){return z*2.0;}
+
         void fit(Clearance c){
-            c.bone(pose,part.width(),part.height(),part.depth());
+            // Use the same axis-ordered / custom extents used by SAT.
+            // PALM is stored in its rotated wrist frame; JAW includes its
+            // protected extra reach. Re-reading raw Shape dimensions here
+            // silently discarded both adjustments.
+            c.bone(pose,width(),height(),depth());
             axes();
         }
     }
