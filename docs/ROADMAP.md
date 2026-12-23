@@ -70,7 +70,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Define the logical root anchor, head-only world collider, and damage hit regions as separate systems.
 - [ ] Prove whether a custom head sweep with a non-blocking root can preserve entity tracking, movement, fluids, and multiplayer behavior.
 - [x] Audit Forge 1.20.x `IForgeEntity` / `PartEntity`, server/client part registration, level AABB queries, and player attack redirection.
-- [ ] Confirm `ServerboundInteractPacket#getTarget(...)` resolves child-part IDs in the pinned Forge 47.4.28 runtime.
+- [x] Verify `ServerboundInteractPacket#getTarget(...)` resolves serialized HEAD, NECK, and TORSO child IDs to the exact `PartEntity` in the pinned Forge 47.4.28 runtime (packet round-trip Forge GameTest).
 - [x] Add a separate summonable `MultipartProbe` with cached HEAD, NECK, and TORSO parts, no independent save/spawn packet, and parent NBT hit markers.
 - [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
 - [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
