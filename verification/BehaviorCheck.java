@@ -14,6 +14,7 @@ public final class BehaviorCheck {
         checkStunModifierId();
         checkSurfaceAttachmentStates();
         checkAnatomyGeometry();
+        checkAnatomyKinematics();
         checkAnatomyRegions();
         checkAnatomyShapeQueries();
         checkAnatomyPoseSnapshot();
@@ -97,6 +98,67 @@ public final class BehaviorCheck {
                 jawBox.height()>AnatomyGeometry.JAW.height()&&
                 jawBox.depth()>AnatomyGeometry.JAW.depth(),
             "custom protected jaw extents must survive the shared box / clearance hand-off");
+    }
+
+    private static void checkAnatomyKinematics(){
+        net.minecraft.world.phys.Vec3 root=new net.minecraft.world.phys.Vec3(-1.2,2.4,.7);
+        net.minecraft.world.phys.Vec3 tip=new net.minecraft.world.phys.Vec3(-.1,2.1,1.85);
+        net.minecraft.world.phys.Vec3 pole=new net.minecraft.world.phys.Vec3(-1.8,1.9,1.1);
+        double upper=1.05,lower=1.22;
+
+        AnatomyKinematics.TwoBoneJoint solved=
+            AnatomyKinematics.projectTwoBoneJoint(root,tip,pole,upper,lower);
+        require(Math.abs(solved.joint().distanceTo(root)-upper)<1.0e-6,
+            "the shared IK joint must remain exactly one upper-link length from its root");
+        require(solved.axis().distanceTo(tip.subtract(root).normalize())<1.0e-6,
+            "the shared IK chain axis must follow the requested root-to-tip direction");
+        require(Math.abs(solved.axis().dot(solved.bend()))<1.0e-6,
+            "the shared IK bend vector must remain perpendicular to the chain axis");
+        require(solved.bend().length()>.01&&finite(solved.joint()),
+            "the shared IK solver must produce a finite non-collapsed bend");
+
+        net.minecraft.world.phys.Vec3 leftPole=new net.minecraft.world.phys.Vec3(-1,0,1);
+        net.minecraft.world.phys.Vec3 rightPole=new net.minecraft.world.phys.Vec3(1,0,1);
+        var left=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,1.4),
+            leftPole,.9,.9);
+        var right=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,1.4),
+            rightPole,.9,.9);
+        require(left.joint().x*right.joint().x<0,
+            "mirrored pole vectors must produce mirrored elbows or knees, not the same joint");
+
+        net.minecraft.world.phys.Vec3 collinearRoot=net.minecraft.world.phys.Vec3.ZERO;
+        net.minecraft.world.phys.Vec3 collinearTip=new net.minecraft.world.phys.Vec3(0,0,1.4);
+        net.minecraft.world.phys.Vec3 collinearPole=new net.minecraft.world.phys.Vec3(0,0,3);
+        var collinearA=AnatomyKinematics.projectTwoBoneJoint(
+            collinearRoot,collinearTip,collinearPole,.9,.9);
+        var collinearB=AnatomyKinematics.projectTwoBoneJoint(
+            collinearRoot,collinearTip,collinearPole,.9,.9);
+        require(finite(collinearA.joint())&&collinearA.joint().distanceTo(collinearB.joint())<1.0e-9,
+            "a pole parallel to the bone axis must use a stable deterministic perpendicular");
+        require(collinearA.bend().length()>.01&&Math.abs(collinearA.axis().dot(collinearA.bend()))<1.0e-6,
+            "the parallel-pole fallback must retain a nonzero orthogonal bend plane");
+
+        var zeroSpan=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,net.minecraft.world.phys.Vec3.ZERO,
+            net.minecraft.world.phys.Vec3.ZERO,.9,.9);
+        require(finite(zeroSpan.joint())&&Math.abs(zeroSpan.axis().length()-1)<1.0e-6,
+            "a coincident root and tip must resolve to a finite deterministic fallback axis");
+
+        boolean rejected=false;
+        try{
+            AnatomyKinematics.projectTwoBoneJoint(root,tip,pole,Double.NaN,lower);
+        }catch(IllegalArgumentException expected){
+            rejected=true;
+        }
+        require(rejected,
+            "the shared IK solver must reject non-finite link dimensions instead of propagating NaNs");
+    }
+
+    private static boolean finite(net.minecraft.world.phys.Vec3 value){
+        return value!=null&&Double.isFinite(value.x)&&
+            Double.isFinite(value.y)&&Double.isFinite(value.z);
     }
 
     private static void checkAnatomyRegions(){
