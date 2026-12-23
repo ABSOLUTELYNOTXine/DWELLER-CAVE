@@ -120,8 +120,18 @@ public final class MultipartProbeGameTests {
         helper.runAtTickTime(1, () -> {
             hunter.setOnGround(true);
             BlockPos destination = new BlockPos(8, 2, 6);
-            ObstacleJump plan = ObstacleJump.find(hunter, destination);
-            require(plan != null, "A clear one-block obstruction must produce a locomotion jump plan.");
+            require(hunter.side() == net.minecraft.core.Direction.DOWN,
+                "Test Hunter must be floor-supported, got " + hunter.side());
+            require(hunter.onGround(), "Test Hunter must be grounded before jump planning.");
+            require(hunter.action() == Hunter.IDLE, "Test Hunter must be idle before jump planning.");
+            require(hunter.entry() == 0 && !hunter.bracing() && hunter.grade() == 0,
+                "Test Hunter must not be entering, bracing or climbing a slope.");
+            require(hunter.body() != Hunter.LOW && hunter.body() != Hunter.BENT,
+                "Test Hunter must use its upright locomotion posture.");
+
+            ObstacleJump.Result attempt = ObstacleJump.findDetailed(hunter, destination);
+            ObstacleJump plan = attempt.plan();
+            require(plan != null, "One-block jump planner rejected the clear wall: " + attempt.rejection());
             require(plan.apex() >= 1.0 && plan.apex() <= 1.6,
                 "The one-block jump must clear the obstacle without exceeding the bounded apex.");
             require(plan.end().x > 5.0,
