@@ -416,10 +416,10 @@ public final class MultipartProbeGameTests {
             org.joml.Vector3f muzzleForward=muzzlePose.worldOrientation().transform(
                 new org.joml.Vector3f(0,0,1));
             Vec3 muzzleDirection=new Vec3(muzzleForward.x,muzzleForward.y,muzzleForward.z).normalize();
-            Vec3 arrowStart=muzzlePose.worldCenter().subtract(muzzleDirection.scale(.4));
+            Vec3 arrowStart=muzzlePose.worldCenter().add(muzzleDirection.scale(.4));
             Arrow arrow=new Arrow(level,shooter);
             arrow.setPos(arrowStart.x,arrowStart.y,arrowStart.z);
-            arrow.setDeltaMovement(muzzleDirection.scale(.8));
+            arrow.setDeltaMovement(muzzleDirection.scale(-.8));
             AABB arrowSweep=arrow.getBoundingBox()
                 .expandTowards(arrow.getDeltaMovement()).inflate(.01);
             require(level.getEntities(arrow,arrowSweep,candidate->candidate==parts[1]).contains(parts[1]),
@@ -435,12 +435,12 @@ public final class MultipartProbeGameTests {
             org.joml.Vector3f neckForward=neckPose.worldOrientation().transform(
                 new org.joml.Vector3f(0,0,1));
             Vec3 neckDirection=new Vec3(neckForward.x,neckForward.y,neckForward.z).normalize();
-            Vec3 snowballStart=neckPose.worldCenter().subtract(neckDirection.scale(.4));
+            Vec3 snowballStart=neckPose.worldCenter().add(neckDirection.scale(.4));
             ServerLevel level=helper.getLevel();
             var shooter=FakePlayerFactory.getMinecraft(level);
             Snowball snowball=new Snowball(level,shooter);
             snowball.setPos(snowballStart.x,snowballStart.y,snowballStart.z);
-            snowball.setDeltaMovement(neckDirection.scale(.8));
+            snowball.setDeltaMovement(neckDirection.scale(-.8));
             AABB snowballSweep=snowball.getBoundingBox()
                 .expandTowards(snowball.getDeltaMovement()).inflate(.01);
             require(level.getEntities(snowball,snowballSweep,candidate->candidate==hunter.getParts()[3])
@@ -474,8 +474,10 @@ public final class MultipartProbeGameTests {
     }
 
     private static void chargeAttack(Player player){
+        // A FakePlayer is not level-ticked like a connected player. Use a short
+        // test-only cooldown so Player.attack sees a fully charged vanilla hit.
+        player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(40.0D);
         player.resetAttackStrengthTicker();
-        for(int tick=0;tick<24;tick++)player.tick();
         require(player.getAttackStrengthScale(.5F)>.9F,
             "The test player must have a fully charged attack before striking a multipart child.");
     }
