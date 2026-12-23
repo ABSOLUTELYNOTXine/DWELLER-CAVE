@@ -16,6 +16,7 @@ public final class BehaviorCheck {
         checkAnatomyGeometry();
         checkAnatomyRegions();
         checkAnatomyShapeQueries();
+        checkAnatomyPoseSnapshot();
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
@@ -33,7 +34,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -167,6 +168,74 @@ public final class BehaviorCheck {
             "left and right appendages must never collapse to one logical region");
         require(AnatomyRegion.fromKey("unknown")==null&&AnatomyRegion.fromKey(null)==null,
             "unknown persisted region keys must not resolve to an arbitrary body part");
+    }
+
+    private static void checkAnatomyPoseSnapshot(){
+        for(net.minecraft.core.Direction support:net.minecraft.core.Direction.values()){
+            BodyFrame frame=BodyFrame.of(
+                new net.minecraft.world.phys.Vec3(12,64,-8),support,37,0);
+            for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
+                BodyPose body=BodyPose.rest(frame,posture);
+                AnatomyPose anatomy=body.anatomy();
+                require(anatomy.regionCount()==3,
+                    "the first authoritative anatomy snapshot must expose exactly its three solved anchors");
+                AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
+                AnatomyPose.PartPose neck=anatomy.require(AnatomyRegion.NECK);
+                AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
+
+                require(torso.anchorLocalCenter().equals(body.torso().localCenter())&&
+                        neck.anchorLocalCenter().equals(body.neck().localCenter())&&
+                        skull.anchorLocalCenter().equals(body.head().localCenter()),
+                    "anatomy snapshot must retain the exact synchronized local anchors");
+                require(torso.resolvedLocalCenter().distanceTo(body.torso().localCenter())<1.0e-8&&
+                        neck.resolvedLocalCenter().distanceTo(body.neckAnchorLocal())<1.0e-8&&
+                        skull.resolvedLocalCenter().distanceTo(body.headAnchorLocal())<1.0e-8,
+                    "anatomy snapshot must retain the same resolved parent-pivot centers as BodyPose");
+                require(torso.worldCenter().distanceTo(body.torsoWorld())<1.0e-8&&
+                        neck.worldCenter().distanceTo(body.neckWorld())<1.0e-8&&
+                        skull.worldCenter().distanceTo(body.headWorld())<1.0e-8,
+                    "anatomy snapshot world centers must equal the synchronized support-frame centers");
+
+                for(AnatomyPose.PartPose part:new AnatomyPose.PartPose[]{torso,neck,skull}){
+                    require(part.worldBounds().contains(part.worldCenter()),
+                        "each authoritative anchor must lie inside its oriented geometry bounds");
+                    require(part.contains(part.worldCenter()),
+                        "each authoritative anchor must pass its own oriented narrow-phase point query");
+                    require(Math.abs(part.worldOrientation().lengthSquared()-1)<1.0e-5,
+                        "each authoritative world orientation must be normalized");
+                    org.joml.Vector3f forward=part.worldOrientation().transform(
+                        new org.joml.Vector3f(0,0,1));
+                    net.minecraft.world.phys.Vec3 start=part.worldCenter().subtract(
+                        forward.x*1.5,forward.y*1.5,forward.z*1.5);
+                    net.minecraft.world.phys.Vec3 end=part.worldCenter().add(
+                        forward.x*1.5,forward.y*1.5,forward.z*1.5);
+                    require(part.intersectsSegment(start,end),
+                        "a world segment through an authoritative region center must intersect its mesh");
+                }
+
+                require(anatomy.region(AnatomyRegion.LEFT_PALM).isEmpty()&&
+                        anatomy.region(AnatomyRegion.RIGHT_FOOT).isEmpty(),
+                    "unsolved limb regions must remain absent rather than inventing transform data");
+                require(anatomy.worldBounds(AnatomyRegion.SKULL).isPresent()&&
+                        anatomy.worldBounds(AnatomyRegion.LEFT_PALM).isEmpty(),
+                    "only regions with authoritative transforms may publish world bounds");
+                require(!anatomy.contains(AnatomyRegion.LEFT_PALM,skull.worldCenter())&&
+                        !anatomy.intersectsSegment(AnatomyRegion.RIGHT_FOOT,
+                            skull.worldCenter(),torso.worldCenter()),
+                    "unresolved limb queries must fail closed");
+            }
+        }
+
+        BodyFrame frame=BodyFrame.of(net.minecraft.world.phys.Vec3.ZERO,
+            net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose.Simulation simulation=new BodyPose.Simulation();
+        simulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose dynamic=simulation.advance(frame,Hunter.TALL,
+            new net.minecraft.world.phys.Vec3(.12,0,.2),48,15,Hunter.IDLE);
+        AnatomyPose snapshot=dynamic.anatomy();
+        require(snapshot.require(AnatomyRegion.SKULL).resolvedLocalCenter()
+                .distanceTo(dynamic.headAnchorLocal())<1.0e-8,
+            "dynamic server pose must publish its post-spring head anchor through AnatomyPose");
     }
 
     private static void checkBodyFrames(){

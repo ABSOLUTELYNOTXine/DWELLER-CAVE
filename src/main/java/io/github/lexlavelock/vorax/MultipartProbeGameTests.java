@@ -324,16 +324,22 @@ public final class MultipartProbeGameTests {
                     "The server must resolve every Hunter child ID to the exact part.");
             }
 
-            BodyPose pose = hunter.bodyPose();
-            require(parts[0].getBoundingBox().contains(pose.headWorld()),
-                "HEAD hit volume must follow the authoritative head anchor.");
-            require(parts[1].getBoundingBox().contains(pose.neckWorld()),
-                "NECK hit volume must follow the authoritative neck anchor.");
-            require(parts[2].getBoundingBox().contains(pose.torsoWorld()),
-                "TORSO hit volume must follow the authoritative torso anchor.");
+            AnatomyPose pose = hunter.anatomyPose();
+            Vec3 head=pose.require(AnatomyRegion.SKULL).worldCenter();
+            Vec3 neck=pose.require(AnatomyRegion.NECK).worldCenter();
+            Vec3 torso=pose.require(AnatomyRegion.TORSO).worldCenter();
+            require(parts[0].getBoundingBox().contains(head),
+                "HEAD hit volume must follow the shared AnatomyPose skull anchor.");
+            require(parts[1].getBoundingBox().contains(neck),
+                "NECK hit volume must follow the shared AnatomyPose neck anchor.");
+            require(parts[2].getBoundingBox().contains(torso),
+                "TORSO hit volume must follow the shared AnatomyPose torso anchor.");
+            require(pose.contains(AnatomyRegion.SKULL,head)&&
+                    pose.contains(AnatomyRegion.NECK,neck)&&
+                    pose.contains(AnatomyRegion.TORSO,torso),
+                "all three currently solved regions must pass their oriented narrow-phase center query.");
             AABB culling = hunter.getBoundingBoxForCulling();
-            require(culling.contains(pose.headWorld()) && culling.contains(pose.neckWorld()) &&
-                    culling.contains(pose.torsoWorld()),
+            require(culling.contains(head) && culling.contains(neck) && culling.contains(torso),
                 "Renderer culling bounds must include all articulated regions.");
 
             ServerLevel level = helper.getLevel();

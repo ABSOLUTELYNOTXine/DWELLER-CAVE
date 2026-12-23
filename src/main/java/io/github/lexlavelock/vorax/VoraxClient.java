@@ -364,19 +364,25 @@ final class Skin extends EntityRenderer<Hunter> {
     private void updateBodyPoseOffsets(Hunter hunter,Motion motion,Vec3 position,float partial,float dt){
         float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
         BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
-        BodyPose rest=BodyPose.rest(frame,hunter.body());
-        BodyPose tracked=hunter.bodyPose();
-        Vec3 torso=tracked.torso().localCenter().subtract(rest.torso().localCenter());
-        Vec3 neck=tracked.neck().localCenter().subtract(rest.neck().localCenter());
-        Vec3 head=tracked.head().localCenter().subtract(rest.head().localCenter());
+        AnatomyPose rest=BodyPose.rest(frame,hunter.body()).anatomy();
+        AnatomyPose tracked=hunter.bodyPose().anatomy();
+        AnatomyPose.PartPose restTorso=rest.require(AnatomyRegion.TORSO);
+        AnatomyPose.PartPose restNeck=rest.require(AnatomyRegion.NECK);
+        AnatomyPose.PartPose restHead=rest.require(AnatomyRegion.SKULL);
+        AnatomyPose.PartPose trackedTorso=tracked.require(AnatomyRegion.TORSO);
+        AnatomyPose.PartPose trackedNeck=tracked.require(AnatomyRegion.NECK);
+        AnatomyPose.PartPose trackedHead=tracked.require(AnatomyRegion.SKULL);
+        Vec3 torso=trackedTorso.anchorLocalCenter().subtract(restTorso.anchorLocalCenter());
+        Vec3 neck=trackedNeck.anchorLocalCenter().subtract(restNeck.anchorLocalCenter());
+        Vec3 head=trackedHead.anchorLocalCenter().subtract(restHead.anchorLocalCenter());
         float blend=motion.poseOffsetsReady?damp(dt,.58f):1;
         motion.poseTorsoOffset=motion.poseTorsoOffset.lerp(torso,blend);
         motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);
         motion.poseHeadOffset=motion.poseHeadOffset.lerp(head,blend);
 
-        Quaternionf torsoOrientation=tracked.torso().localOrientation();
-        Quaternionf neckOrientation=tracked.neck().localOrientation();
-        Quaternionf headOrientation=tracked.head().localOrientation();
+        Quaternionf torsoOrientation=trackedTorso.localOrientation();
+        Quaternionf neckOrientation=trackedNeck.localOrientation();
+        Quaternionf headOrientation=trackedHead.localOrientation();
         if(!motion.poseOrientationsReady){
             motion.poseTorsoOrientation.set(torsoOrientation);
             motion.poseNeckOrientation.set(neckOrientation);
