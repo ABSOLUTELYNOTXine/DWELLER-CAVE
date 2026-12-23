@@ -14,4 +14,13 @@ final class BehaviorRules {
                                              boolean hasEdge,boolean hasSteps){
         return goal!=null&&goal.equals(planned)&&!connected&&!hasEdge&&!hasSteps;
     }
+
+    /** Sparse pauses keep targetless movement from becoming a continuous patrol loop. */
+    static int idleWanderPauseAction(int roll){
+        return switch(Math.floorMod(roll,12)){
+            case 0 -> Hunter.SNIFF;
+            case 1,2,3,4 -> Hunter.LISTEN;
+            default -> Hunter.IDLE;
+        };
+    }
 }

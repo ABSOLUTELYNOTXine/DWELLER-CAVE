@@ -23,13 +23,14 @@ public final class BehaviorCheck {
         checkNoiseProfile();
         checkPreyCommitment();
         checkIdleWanderRouteExhaustion();
+        checkIdleWanderPauseActions();
         checkBodySupportBalance();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -448,6 +449,20 @@ public final class BehaviorCheck {
             "a failed stale plan must not clear a newly selected goal");
         require(!BehaviorRules.idleWanderRouteExhausted(null,null,false,false,false),
             "an absent goal is not a failed route");
+    }
+
+    private static void checkIdleWanderPauseActions(){
+        require(BehaviorRules.idleWanderPauseAction(0)==Hunter.SNIFF,
+            "the rarest targetless waypoint pause must be a sniff");
+        for(int roll=1;roll<=4;roll++)
+            require(BehaviorRules.idleWanderPauseAction(roll)==Hunter.LISTEN,
+                "four of twelve waypoint pauses must listen");
+        for(int roll=5;roll<12;roll++)
+            require(BehaviorRules.idleWanderPauseAction(roll)==Hunter.IDLE,
+                "most waypoint pauses must remain silent and still");
+        require(BehaviorRules.idleWanderPauseAction(12)==Hunter.SNIFF&&
+                BehaviorRules.idleWanderPauseAction(-12)==Hunter.SNIFF,
+            "idle pause selection must remain stable for wrapped random values");
     }
 
     private static void checkBodySupportBalance(){

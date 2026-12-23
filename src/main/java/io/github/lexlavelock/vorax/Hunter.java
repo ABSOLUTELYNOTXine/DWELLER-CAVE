@@ -968,7 +968,7 @@ public final class Hunter extends Monster {
 
         if(goal!=null&&position().distanceToSqr(Vec3.atBottomCenterOf(goal))<.24){
             goal=null;clearPath();
-            nextIdleWander=tickCount+28+random.nextInt(34);
+            pauseAtWanderWaypoint();
             return;
         }
 
@@ -1015,6 +1015,22 @@ public final class Hunter extends Monster {
             }
         }
     }
+    private void pauseAtWanderWaypoint(){
+        nextIdleWander=tickCount+28+random.nextInt(34);
+        switch(BehaviorRules.idleWanderPauseAction(random.nextInt(12))){
+            case SNIFF -> {
+                attention=null;
+                vocal(SNIFF_CUE);
+                act(SNIFF,3*BREATH_TICKS);
+            }
+            case LISTEN -> {
+                entityData.set(EAR,random.nextBoolean()?1:-1);
+                act(LISTEN,26);
+            }
+            default -> act(IDLE,0);
+        }
+    }
+
     protected void customServerAiStep(){
         ServerLevel l=(ServerLevel)level();
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;

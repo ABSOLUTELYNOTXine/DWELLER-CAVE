@@ -30,7 +30,7 @@ The AI currently stores its prey as ServerPlayer. Villagers, cows and sheep are 
 
 ### 4. Targetless cave life
 
-The current no-prey fallback mostly walks between dark, reachable floor waypoints. It still needs pauses, head/ear scans, listening, sniffing and environmental investigation between movements.
+The no-prey fallback now pauses between reachable floor waypoints: most pauses remain quiet, some trigger a 26-tick listening pose with an alternating ear/head turn, and a smaller share trigger a brief sniff cue. These pauses do not create a target or enter combat. Broader environmental investigation and natural head-direction calibration remain open.
 
 ### 5. Damage-only anatomical hitboxes and arrows
 
