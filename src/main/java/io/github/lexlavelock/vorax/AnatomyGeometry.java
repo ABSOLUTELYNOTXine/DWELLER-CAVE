@@ -16,9 +16,9 @@ final class AnatomyGeometry {
             if(widthTexels<=0||heightTexels<=0||depthTexels<0)
                 throw new IllegalArgumentException("Invalid anatomical mesh dimensions");
         }
-        double width(){return widthTexels*TEXEL;}
-        double height(){return heightTexels*TEXEL;}
-        double depth(){return depthTexels*TEXEL;}
+        double width(){return widthTexels/12.0;}
+        double height(){return heightTexels/12.0;}
+        double depth(){return depthTexels/12.0;}
     }
 
     static final Shape HEAD=new Shape(8,6,8);
