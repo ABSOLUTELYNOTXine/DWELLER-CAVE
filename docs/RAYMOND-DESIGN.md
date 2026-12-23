@@ -33,6 +33,8 @@ That same pose is the source for:
 
 The client interpolates between server pose snapshots. It must not apply a second, gameplay-relevant head rotation or translation that makes the visible head diverge from the server's collider or damage regions. Any purely cosmetic secondary motion must remain bounded and must not change where the server considers the body to be.
 
+The shared `BodyFrame` now defines an orthonormal local basis for all six support faces: lateral (X), support normal (Y), and forward (Z). It also provides local/world conversion and quaternion orientation. `Skin.orientation(...)` uses this shared frame, and `checkBehavior` validates its axes, quaternion basis, and round trips. This is a coordinate-system foundation only; segment positions are not yet authoritative or server-simulated.
+
 The pose solver must use a local support frame rather than assuming that world Y is always the creature's up axis. The frame is derived from the current support face and heading: forward, lateral, and support-normal axes. When the creature moves from floor to wall, wall to roof, or around a corner, the frame must be transported continuously so the body does not snap or roll through an arbitrary half-turn. During a jump or fall, the solver must transition deliberately between the support frame and the airborne/world-gravity frame, then establish the new contact frame on landing.
 
 This requirement matters because the inherited `Surface` navigation can change the creature's attachment face. A body solver that works only while standing on a flat floor is not sufficient.

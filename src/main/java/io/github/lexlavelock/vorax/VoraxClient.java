@@ -261,14 +261,8 @@ final class Skin extends EntityRenderer<Hunter> {
         return best;
     }
     static Quaternionf orientation(Hunter h,float partial){
-        Vec3 up=Vec3.atLowerCornerOf(h.side().getOpposite().getNormal());
-        double angle=Math.toRadians(Mth.rotLerp(partial,h.yRotO,h.getYRot()));
-        Vec3 dir=v(-Math.sin(angle),0,Math.cos(angle));
-        if(h.side().getAxis().isHorizontal()&&h.aim()!=0)dir=v(0,h.aim(),0);
-        if(Math.abs(up.dot(dir))>.94)dir=v(0,1,0);
-        Vec3 right=up.cross(dir).normalize();dir=right.cross(up);
-        return new Quaternionf().setFromNormalized(new Matrix3f((float)right.x,(float)right.y,(float)right.z,
-            (float)up.x,(float)up.y,(float)up.z,(float)dir.x,(float)dir.y,(float)dir.z));
+        float yaw=Mth.rotLerp(partial,h.yRotO,h.getYRot());
+        return BodyFrame.of(h.getPosition(partial),h.side(),yaw,h.aim()).rotation();
     }
     public void render(Hunter h,float yaw,float partial,PoseStack stack,MultiBufferSource source,int packed){
         if(h.isInvisible())return;

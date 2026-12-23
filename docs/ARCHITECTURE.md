@@ -152,7 +152,7 @@ The current pounce system covers attack lunges and certain elevated drops. It do
 
 ### 4. Collision responsibilities are split across incompatible layers
 
-The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. The new anatomy system must bridge these layers through server-owned body pose data or a shared deterministic pose representation. Client-only geometry cannot make gameplay decisions.
+The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. `BodyFrame` now provides the same six-direction coordinate basis to shared code and the renderer, but it does not yet provide head/neck/torso positions or make the pose authoritative. The next anatomy stage must build server-owned segment transforms on this basis; client-only geometry cannot make gameplay decisions.
 
 ### 5. Oversized central classes
 

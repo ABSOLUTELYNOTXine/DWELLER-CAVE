@@ -12,12 +12,13 @@ public final class BehaviorCheck {
 
     public static void main(String[] args){
         checkSurfaceAttachmentStates();
+        checkBodyFrames();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked surface route states, door-half normalization, posture-sized glass depth, persistent shelter-door memory, profile distribution and social-memory persistence.");
+        System.out.println("Checked six-way body frames, surface route states, door-half normalization, posture-sized glass depth, shelter-door memory, profile distribution and social-memory persistence.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -38,6 +39,41 @@ public final class BehaviorCheck {
             "face cost update");
         require(costs.get(position,net.minecraft.core.Direction.UP)==net.minecraft.core.Direction.UP.ordinal()+1.0,
             "up attachment cost must survive down update");
+    }
+
+    private static void checkBodyFrames(){
+        net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(12.25,-18.5,7.75);
+        double[] yaws={-180,-90,0,90,180,37.5};
+        int[] aims={-1,0,1};
+        for(net.minecraft.core.Direction side:net.minecraft.core.Direction.values()){
+            for(double yaw:yaws)for(int aim:aims){
+                BodyFrame frame=BodyFrame.of(origin,side,(float)yaw,aim);
+                net.minecraft.world.phys.Vec3 right=frame.right();
+                net.minecraft.world.phys.Vec3 up=frame.up();
+                net.minecraft.world.phys.Vec3 forward=frame.forward();
+                require(Math.abs(right.lengthSqr()-1)<1.0e-9,"body-frame right axis must be unit");
+                require(Math.abs(up.lengthSqr()-1)<1.0e-9,"body-frame up axis must be unit");
+                require(Math.abs(forward.lengthSqr()-1)<1.0e-9,"body-frame forward axis must be unit");
+                require(Math.abs(right.dot(up))<1.0e-9,"body-frame right/up orthogonality");
+                require(Math.abs(right.dot(forward))<1.0e-9,"body-frame right/forward orthogonality");
+                require(Math.abs(up.dot(forward))<1.0e-9,"body-frame up/forward orthogonality");
+
+                net.minecraft.world.phys.Vec3 local=new net.minecraft.world.phys.Vec3(.37,-1.125,2.4);
+                net.minecraft.world.phys.Vec3 roundTrip=frame.toLocal(frame.toWorld(local));
+                require(roundTrip.distanceToSqr(local)<1.0e-18,"body-frame local/world round trip");
+
+                org.joml.Quaternionf rotation=frame.rotation();
+                org.joml.Vector3f x=rotation.transform(new org.joml.Vector3f(1,0,0));
+                org.joml.Vector3f y=rotation.transform(new org.joml.Vector3f(0,1,0));
+                org.joml.Vector3f z=rotation.transform(new org.joml.Vector3f(0,0,1));
+                require(new net.minecraft.world.phys.Vec3(x.x,x.y,x.z).distanceToSqr(right)<1.0e-8,
+                    "body-frame quaternion must map local X to lateral axis");
+                require(new net.minecraft.world.phys.Vec3(y.x,y.y,y.z).distanceToSqr(up)<1.0e-8,
+                    "body-frame quaternion must map local Y to support normal");
+                require(new net.minecraft.world.phys.Vec3(z.x,z.y,z.z).distanceToSqr(forward)<1.0e-8,
+                    "body-frame quaternion must map local Z to forward axis");
+            }
+        }
     }
 
     private static void checkBlockInteractionGeometry(){

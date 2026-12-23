@@ -47,6 +47,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 - `GlassBreaching` plans a posture-sized opening through tagged glass in horizontal and vertical travel directions. Its in-game behavior remains unverified until tested in the port target.
 - `ObstacleJump` is a separate non-combat grounded hop planner used from stalking, hunting, retreat and bank locomotion phases; it must not be merged into `Pounce`.
 - `TraversalGeometry` contains registry-independent door, glass-depth, and diagonal obstacle-projection helpers shared with deterministic tests.
+- `BodyFrame` provides the shared six-direction coordinate basis used by the renderer; it is not the server-authoritative articulated pose.
 - `HeadMotion` has damped head-motion response; it is not a complete server-authoritative head/neck/torso chain.
 - The server currently uses one posture-dependent whole-entity AABB. There is no dedicated head-only world collider and no independent head, neck, or torso damage hitbox.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material that must not be redistributed without permission.

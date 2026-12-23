@@ -48,8 +48,10 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 4. Raymond body simulation
 
-- [ ] Define one authoritative body-pose state with head, neck, and torso transforms.
+- [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
+- [ ] Define one authoritative body-pose state with head, neck, and torso transforms derived from the stable root/navigation anchor.
 - [ ] Implement tick-based inertia from head to neck to torso, with separate response rates, damping, limits, and mass weighting.
+- [ ] Move gameplay-relevant head/neck/torso pose drivers into a server-tick simulation; keep client-only smoothing and decorative motion separate.
 - [ ] Make body posture, turning, acceleration, braking, jumps, and impacts feed the same simulation.
 - [ ] Interpolate that state on the client without making the renderer authoritative.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.

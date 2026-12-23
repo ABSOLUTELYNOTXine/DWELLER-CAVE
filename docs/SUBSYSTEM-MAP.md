@@ -25,6 +25,7 @@ The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-A
 - `GlassBreaching` plans a body-sized opening through tagged glass in all six axis-aligned travel directions and validates the complete exit volume before removing blocks.
 - `ObstacleJump` plans a non-combat grounded hop over a finite low obstruction; it checks the full tucked-body swept volume and a supported landing.
 - `TraversalGeometry` contains pure, registry-independent helpers for two-block door position normalization, body-scaled glass opening depth, and diagonal-axis travel projection. The same helpers are exercised by `checkBehavior`.
+- `BodyFrame` provides the shared six-direction local basis (lateral, support normal, forward), local/world coordinate transforms, and quaternion orientation. The renderer now uses it; server-authoritative segment pose remains future work.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.
 - `Surface` stores route-search cost by packed block position and a six-slot face array, keeping multiple valid support states distinct without per-node key allocations.
 
