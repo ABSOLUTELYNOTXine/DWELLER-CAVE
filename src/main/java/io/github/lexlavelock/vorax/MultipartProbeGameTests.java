@@ -147,7 +147,6 @@ public final class MultipartProbeGameTests {
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 50)
     public static void glassBreachingRemovesOneBlockPerImpact(GameTestHelper helper) {
         ServerLevel level=helper.getLevel();
-        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true,level.getServer());
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(1,2,1));
         BlockPos first=new BlockPos(4,2,2),second=new BlockPos(4,2,3);
         helper.setBlock(first,Blocks.GLASS.defaultBlockState());

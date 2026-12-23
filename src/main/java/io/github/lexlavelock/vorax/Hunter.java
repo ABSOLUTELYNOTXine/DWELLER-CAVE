@@ -840,6 +840,7 @@ public final class Hunter extends Monster {
         GlassBreaching.Plan plan=GlassBreaching.plan(this,level,goal);
         if(plan==null||plan.blocks().isEmpty())return false;
         glassPlan=plan;glassIndex=0;block=plan.blocks().get(0).immutable();
+        clearPath();connected=false;
         barricade=level.getBlockState(block);glassNextHit=tickCount+DRAW;
         Direction face=plan.direction().getOpposite();
         Vec3 contact=Vec3.atCenterOf(block).relative(face,.5);
@@ -1187,7 +1188,7 @@ public final class Hunter extends Monster {
         goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
         if(tickCount%4==0)openTraversalBlock(l);
         if(!visible||!connected){
-            if((block!=null||tickCount%4==0)&&glassBreach(l))return;
+            if((glassPlan!=null||block!=null||tickCount%4==0)&&glassBreach(l))return;
             if((block!=null||tickCount%4==0)&&mine(l))return;
         }
         if(block!=null)stopMining();
