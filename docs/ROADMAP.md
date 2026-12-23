@@ -28,14 +28,19 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Persist and synchronize the profile with each entity; legacy entities without a profile default to ordinary.
 - [x] Add bounded per-player familiarity memory for curious individuals.
 - [x] Add a body-posture-sized glass opening planner and the default vanilla glass tag.
+- [x] Sequence glass breaching into one validated block per procedural strike; GameTest #791 verifies one impact cannot erase the next block.
+- [x] Route closed wooden doors through the staged multi-hit mining sequence; remove the instant shoulder-destruction shortcut.
 - [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures, including diagonal approaches.
-- [ ] In-game verify obstacle jumps from stalking, hunting and retreat states without combat damage.
+- [ ] In-game verify the actual Hunter jump start, swept movement, landing and recovery from stalking, hunting and retreat states without combat damage.
 - [x] Add cautious familiar-shelter door breaking for curious individuals.
-- [x] Add chase-speed shoulder breaching for wooden doors.
+- [x] Use the same staged mining path for closed wooden doors instead of a one-tick shoulder shortcut.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
 - [x] Slow movement through obstructing cobwebs rather than destroying them.
 - [ ] In-game verify door momentum and upper/lower-half memory, remembered door persistence, curious door inspection, curious-phase trapdoor/gate/glass reactions, mechanism restrictions, cobweb movement, posture-sized glass depth, diagonal obstacle-jump geometry, and takeoff / landing / recovery.
 - [x] Add a dedicated obstacle-jump planner separate from combat pounce.
+- [x] Verify the one-block obstacle arc, landing-side support and every swept collision segment (Forge GameTest #791).
+- [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
+- [ ] Verify the complete Hunter movement controller traverses that route in-world without losing contact, snapping its body frame or wedging its root collider.
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
 
 ## 3. Refactor without losing the working creature
@@ -79,8 +84,11 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
 - [x] Make CI reject GameTest bootstrap failures and require an explicit completion marker before publishing an artifact (verified by successful marker-gated CI #75).
 - [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
-- [ ] Only after that test passes, add head, neck, and torso parts to `Hunter` and bind them to authoritative pose data.
-- [ ] Implement independent head, neck, and torso hit volumes based on authoritative pose data.
+- [x] Add an initial three-region HEAD / NECK / TORSO PartEntity prototype to `Hunter`, driven by server-authored BodyPose anchors; Forge GameTest verifies registration, pose following, packet lookup and exactly-once damage delegation.
+- [ ] Replace the three broad proxy boxes with accurate hit volumes for every independently rendered anatomical model part. The proxy regions are an integration prototype, not accepted final hitboxes.
+- [ ] Extract a shared server-authoritative AnatomyPose / transform representation used by both renderer and hit selection; do not add sample boxes by eye or derive authoritative hit regions from client-only IK.
+- [ ] Cover skull, muzzle, bridge, jaw, torso, waist, both upper arms, forearms, palms, thighs, shins and feet with the same part transforms used to render those meshes; explicitly assign tiny decorative planes and teeth to their parent volume where appropriate.
+- [ ] Add transformed narrow-phase hit tests after broad-phase PartEntity selection, preserving the anatomical part identity and damage routing.
 - [ ] Verify child parts do not affect block collision, entity pushing, navigation, or independent world saving.
 - [ ] Validate player attack rays / hit selection on the server.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
@@ -101,6 +109,8 @@ This roadmap distinguishes completed repository preparation from features that s
 ## 7. Audio and presentation
 
 - [ ] Trace every sound cue to its gameplay emitter.
+- [x] Validate each packaged voice OGG against its 20 Hz jaw envelope: all 31 voice clips match within one tick, and four non-vocal effects correctly have no envelope (CI #791 / #805).
+- [ ] Verify perceived playback direction, attack-impact alignment, cue overlap, client tick offset, volume and distance attenuation in a live client and multiplayer session.
 - [ ] Design a smaller event vocabulary for breathing, movement, warning, pursuit, impact, attack, and death.
 - [ ] Remove redundant events only after updating subtitles, jaw envelopes, and verification.
 - [ ] Resolve redistribution rights for all bundled recordings or replace clips that cannot be cleared.

@@ -8,7 +8,7 @@ This document describes the intended behavior. It is not a statement that the cu
 
 ## Anatomy
 
-The current model has a head, neck, torso, and arms. The new simulation must treat the major body regions as connected physical segments rather than unrelated render parts.
+The model has a head assembly (skull, muzzle, bridge, jaw and mouth), neck, torso/body, waist, two arms (upper arm, forearm and palm), and two legs (thigh, shin and foot). The final hit-selection system must retain the identity and exact transform of every independently rendered anatomical mesh. Decorative planes such as teeth, fringe, tuft and individual claws may be assigned to a parent anatomical hit volume where a separate damage region is not useful. The new simulation must treat the major body regions as connected physical segments rather than unrelated render parts.
 
 ### Head-led inertia
 
@@ -28,7 +28,7 @@ The implementation must have one authoritative body-pose state, advanced on the 
 That same pose is the source for:
 - the head's world-collision shape;
 - the soft head/neck/torso constraints;
-- the head, neck, and torso damage regions;
+- each per-model-part damage region and its transformed narrow-phase geometry;
 - the transforms sent to the client renderer.
 
 The future client renderer should interpolate between server pose snapshots. It must not apply a second, gameplay-relevant head rotation or translation that makes the visible head diverge from the server's collider or damage regions. Any purely cosmetic secondary motion must remain bounded and must not change where the server considers the body to be.
@@ -71,21 +71,22 @@ The solver should account for:
 
 Soft constraints must be stable under low frame rates and must not depend on how often the renderer is called.
 
-### Regional damage volumes
+### Per-model-part damage volumes
 
-The head, neck, and torso each need an independent server-authoritative damage region.
+Every independently rendered anatomical part must have a corresponding server-authoritative hit region derived from the exact transform used by the renderer. The required set includes skull/head, muzzle, bridge, jaw, neck, torso/body, waist, each upper arm, each forearm, each palm, each thigh, each shin, and each foot. Tiny decorative meshes may be explicitly grouped with their parent anatomy; do not create arbitrary filler regions for every decorative plane.
 
-These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. The server must determine which region was hit using an authoritative body pose and validated attack geometry.
+These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. PartEntity AABBs may identify broad-phase candidates, but the server must refine selection against transformed geometry in the shared authoritative pose. Damage routing must retain the anatomical part identity. The renderer must consume the same transform data rather than calculate a different pose on the client.
 
-The Forge 1.20.1 source audit confirms the native `IForgeEntity.isMultipartEntity()` / `getParts()` contract and `net.minecraftforge.entity.PartEntity`. Forge's level queries include child parts, and `Player.attack(...)` contains an explicit PartEntity-to-parent path. The isolated multipart probe has now passed a real Forge 47.4.28 GameTest in CI #75: one test ran, the `ServerboundInteractPacket` round-trip resolved HEAD, NECK, and TORSO to the exact server-side child objects, damage delegated exactly once, and parent removal cleaned up the parts. The unique completion marker was present and the workflow uploaded the artifact only after the gate passed. Earlier runs #59, #62, #65, and #66 were false positives caused by the invalid stun modifier UUID, now fixed. The production `Hunter` still has no multipart parts, and live client tracking, client ray selection, packet-handler dispatch, and the complete attack path remain to be tested; see [Forge multipart audit](FORGE-MULTIPART-AUDIT.md).
+The Forge 1.20.1 source audit confirms the native `IForgeEntity.isMultipartEntity()` / `getParts()` contract and `net.minecraftforge.entity.PartEntity`. Forge's level queries include child parts, and `Player.attack(...)` contains an explicit PartEntity-to-parent path. The isolated multipart probe passed a real Forge 47.4.28 GameTest in CI #75. Production `Hunter` now has three broad proxy parts (HEAD, NECK and TORSO), driven by server BodyPose anchors; CI #791 verifies registration, pose following, packet lookup and exactly-once damage routing. These three broad regions are only an API/architecture prototype, not accurate hitboxes for each model part. CI #805 also verifies floor/wall/ceiling route topology, but not actual wall-crawling movement. Live client tracking, client ray selection, packet-handler dispatch, complete attack targeting, and final per-model-part selection remain to be implemented and tested; see [Forge multipart audit](FORGE-MULTIPART-AUDIT.md).
 
 Forge documents that child parts are not saved or independently tracked: the parent caches, moves, and manages them on both logical sides. Forge's ServerLevel and ClientLevel maintain part-ID maps while the parent is present/tracked. `PartEntity` bounds are axis-aligned broad-phase volumes; use them to identify a candidate region, then refine against a server-side oriented volume if pose accuracy requires it. Each part's `hurt(...)` path should pass a stable region identifier to the parent so health and damage effects remain authoritative. A cached array, deterministic child IDs, and the parent's `recreateFromPacket(...)` path are part of the prototype contract.
 
 Damage multipliers and special effects are not prescribed here. First make region selection reliable, visible, and testable.
 
 Multipart proof-of-concept acceptance checks:
-- a player can select head, neck, and torso independently while standing, crouching, turning, climbing, and jumping;
+- a player can select every anatomical model part independently while standing, crouching, turning, climbing, and jumping;
 - each part routes damage exactly once to the parent and shares the intended invulnerability / damage cooldown policy;
+- the renderer and server use the same server-authored part transforms, and transformed narrow-phase tests select the visible anatomical surface;
 - the root entity's hit selection does not hide or overlap the intended part selection;
 - parts do not become world blockers or cause player pushing;
 - a dedicated server and multiple clients agree on the selected region;
@@ -170,4 +171,4 @@ Each step must have automated checks where possible and an in-game regression sc
 
 ## API verification note
 
-The Forge multipart API family is source-audited, and the isolated server-side registration / packet target resolver is runtime-verified on the pinned Forge 47.4.28 build by CI #75. Production integration is still unimplemented: the current `Hunter` uses one root AABB and has no multipart child implementation. Live dedicated-server/client tracking, client selection, packet handling, and regional damage must still be verified before regional damage can be considered complete; see [Forge multipart audit](FORGE-MULTIPART-AUDIT.md).
+The Forge multipart API family is source-audited, and server-side probe / production-proxy registration is runtime-verified on the pinned Forge 47.4.28 build. `Hunter` currently has three coarse proxy children (HEAD, NECK, TORSO), not per-model-part child hitboxes. Live dedicated-server/client tracking, client selection, packet handling, full physical traversal, and final anatomical region selection must still be verified before regional damage can be considered complete; see [Forge multipart audit](FORGE-MULTIPART-AUDIT.md).
