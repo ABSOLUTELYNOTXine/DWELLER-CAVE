@@ -3,9 +3,10 @@ package io.github.lexlavelock.vorax;
 import java.util.List;
 
 /**
- * Stable logical identity and parent hierarchy for independently rendered
- * anatomical regions. This catalogue does not create hitboxes; it defines
- * the region tree that a future shared AnatomyPose will transform.
+ * Stable logical identity, mesh geometry and parent hierarchy for anatomical
+ * regions. AnatomyPose publishes transforms only when the corresponding
+ * server-side segment has a solved position and orientation; catalogue entries
+ * alone never manufacture fallback hitboxes.
  */
 enum AnatomyRegion {
     TORSO("torso",AnatomyGeometry.BODY,null),
