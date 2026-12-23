@@ -43,13 +43,16 @@ final class AnatomyKinematics {
         Vec3 axis;
         if(!Double.isFinite(span))throw new IllegalArgumentException("Non-finite two-bone span");
         if(span<MIN_SPAN){
+            // Match the renderer's established zero-span fallback: treat the
+            // folded chain as a one-block reference axis, not a near-zero span
+            // that would clamp the knee to the end of the upper bone.
             axis=new Vec3(0,1,0);
-            span=MIN_SPAN;
+            span=1.0;
         }else{
             axis=delta.scale(1.0/span);
         }
 
-        double along=MthClamp(
+        double along=clamp(
             (upperLength*upperLength-lowerLength*lowerLength+span*span)/(2.0*span),
             -upperLength,upperLength);
         double radius=Math.sqrt(Math.max(.001,
@@ -71,7 +74,7 @@ final class AnatomyKinematics {
         return new TwoBoneJoint(pivot.add(bend),axis,bend);
     }
 
-    private static double MthClamp(double value,double min,double max){
+    private static double clamp(double value,double min,double max){
         return Math.max(min,Math.min(max,value));
     }
 
