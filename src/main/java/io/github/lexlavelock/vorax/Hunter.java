@@ -598,6 +598,24 @@ public final class Hunter extends Monster {
         Vec3 movement=prey.getDeltaMovement().multiply(1,0,1);
         return movement.horizontalDistanceSqr()>.04&&movement.dot(toward)>.12;
     }
+    private boolean investigateFamiliarDoor(ServerLevel level){
+        if(!mobGriefing(level)||prey==null||!socialMemory.familiar(prey.getUUID()))return false;
+        Vec3 from=position().add(0,.43,0);
+        Vec3 to=prey.position().add(0,Math.min(.95,prey.getBbHeight()*.55),0);
+        if(from.distanceToSqr(to)<.04)return false;
+        BlockHitResult hit=level.clip(new ClipContext(from,to,
+            ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
+        if(hit.getType()!=HitResult.Type.BLOCK||hit.getLocation().distanceTo(from)>1.65)return false;
+        BlockPos pos=doorBase(level,hit.getBlockPos());
+        BlockState state=level.getBlockState(pos);
+        if(!(state.getBlock() instanceof DoorBlock)||!state.is(BlockTags.WOODEN_DOORS)||
+            state.getValue(DoorBlock.OPEN)||!socialMemory.knowsDoor(prey.getUUID(),pos))return false;
+
+        // Commit only to the remembered door directly between the creature and its familiar player.
+        goal=BlockPos.containing(prey.position());
+        clearPath();connected=false;
+        return mine(level);
+    }
     private boolean investigatePlayer(ServerLevel level,double gap){
         if(!curious()||!visible||prey==null||provoked||gap>(socialMemory.bonded(prey.getUUID())?22:14.5))return false;
         if(gap<=3.2){
@@ -1308,14 +1326,18 @@ public final class Hunter extends Monster {
             (gap<=14||phaseAge>=watchFor+65);
     }
     private void stalk(ServerLevel level,double gap){
-        if(curious()&&visible&&!provoked){
-            if(startledByApproach(gap)){
+        if(curious()&&!provoked&&prey!=null){
+            if(visible&&startledByApproach(gap)){
                 nextStartle=tickCount+100;
                 int retreatChance=socialMemory.familiar(prey.getUUID())?88:72;
                 if(random.nextInt(100)<retreatChance&&beginRetreat(gap))return;
                 provoked=true;challenge();return;
             }
-            if(investigatePlayer(level,gap))return;
+            if(block!=null&&doorGentle){
+                if(mine(level))return;
+                stopMining();
+            }else if(tickCount%4==0&&investigateFamiliarDoor(level))return;
+            if(visible&&investigatePlayer(level,gap))return;
         }
         if(aggressive()&&visible&&gap<25&&phaseAge>=10){challenge();return;}
         if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
@@ -2041,7 +2063,6 @@ public final class Hunter extends Monster {
         if(!pos.equals(block)||state!=barricade){
             stopMining();openedUntil=breachSettle=0;
             block=pos.immutable();barricade=state;
-            var record=Encounter.of(l).plugs.get(pos);
             doorGentle=state.getBlock() instanceof DoorBlock&&state.is(BlockTags.WOODEN_DOORS)&&
                 !state.getValue(DoorBlock.OPEN)&&curious()&&prey!=null&&
                 socialMemory.familiar(prey.getUUID())&&socialMemory.knowsDoor(prey.getUUID(),pos);
