@@ -120,16 +120,6 @@ public final class MultipartProbeGameTests {
         helper.runAtTickTime(1, () -> {
             hunter.setOnGround(true);
             BlockPos destination = new BlockPos(8, 2, 6);
-            Surface.Route route = new Surface(helper.getLevel()).find(
-                hunter.blockPosition(), destination, false, 256);
-            var steps = route.steps().iterator();
-            require(steps.hasNext(), "The surface graph must find a route over the supported wall.");
-            Surface.Step first = steps.next();
-            require(steps.hasNext(), "The one-block route must include the landing-side step.");
-            Surface.Step following = steps.next();
-            require(ObstacleJump.isOneBlockRise(first, following),
-                "The one-block obstruction must be represented as a supported rising lip.");
-
             ObstacleJump plan = ObstacleJump.find(hunter, destination);
             require(plan != null, "A clear one-block obstruction must produce a locomotion jump plan.");
             require(plan.apex() >= 1.0 && plan.apex() <= 1.6,

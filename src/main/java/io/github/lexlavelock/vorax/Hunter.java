@@ -1789,6 +1789,10 @@ public final class Hunter extends Monster {
     private void clearPath(){path.clear();edge=null;planned=null;nextPlan=0;blockedRouteTicks=0;}
     private void walk(double speed){
         if(goal==null)return;
+        // A valid low-obstacle arc takes priority over stepping onto the
+        // obstruction through the surface graph. The planner itself checks
+        // the complete swept volume and only accepts a clear landing.
+        if(tickCount>=nextObstacleJump&&startObstacleJump())return;
         if(edge!=null&&atNode(edge,Vec3.atBottomCenterOf(edge.pos()).subtract(position())))edge=null;
         // A stair has a transient, unsupported lip. Keep its landing
         // together with it when the target changes direction mid-stride.
@@ -1970,7 +1974,7 @@ public final class Hunter extends Monster {
         return phase()==Phase.HUNT||phase()==Phase.STALK||phase()==Phase.FLEE||phase()==Phase.BANK;
     }
     private boolean startObstacleJump(){
-        boolean preparedRise=ObstacleJump.isOneBlockRise(edge,path.peekFirst());
+        boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1;
         boolean stableLaunch=preparedRise
             ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
             :stable();
@@ -1979,9 +1983,9 @@ public final class Hunter extends Monster {
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
             tickCount<landAt||tickCount<nextObstacleJump)return false;
         ObstacleJump plan=ObstacleJump.find(this,goal);
-        if(plan==null){nextObstacleJump=tickCount+20;return false;}
+        if(plan==null){nextObstacleJump=tickCount+5;return false;}
         Vec3 first=plan.at(1);
-        if(!ObstacleJump.clear(this,position(),first)){nextObstacleJump=tickCount+20;return false;}
+        if(!ObstacleJump.clear(this,position(),first)){nextObstacleJump=tickCount+5;return false;}
         obstacleJump=plan;obstacleJumpAge=1;
         nextObstacleJump=tickCount+110;
         blockedRouteTicks=0;unreachable=0;
