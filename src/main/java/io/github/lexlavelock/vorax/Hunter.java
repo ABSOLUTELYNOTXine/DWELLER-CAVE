@@ -369,6 +369,7 @@ public final class Hunter extends Monster {
     private double networkTargetX,networkTargetY,networkTargetZ;
     private boolean hasNetworkTarget;
     private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
+    private final BodyPoseCodec.Cache appendagePoseCache=new BodyPoseCodec.Cache();
     private final Clearance anatomyClearance=new Clearance();
     private int nextIdleWander,nextIdleSense,idleClueUntil;
     private BlockPos lastWanderGoal;
@@ -606,7 +607,7 @@ public final class Hunter extends Monster {
     }
 
     private Map<AnatomyRegion,BodyPose.MeshPose> readAppendagePoses(){
-        return BodyPoseCodec.decode(entityData.get(POSE_APPENDAGES));
+        return appendagePoseCache.get(entityData.get(POSE_APPENDAGES));
     }
 
     private void writeAppendagePoses(Map<AnatomyRegion,BodyPose.MeshPose> poses){

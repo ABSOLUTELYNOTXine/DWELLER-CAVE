@@ -26,6 +26,23 @@ final class BodyPoseCodec {
 
     private BodyPoseCodec(){}
 
+    /**
+     * Reuse decoded immutable mesh poses between render frames. Keep an owned
+     * NBT copy so equality checks also detect changes to a caller's mutable tag.
+     */
+    static final class Cache {
+        private CompoundTag previous;
+        private Map<AnatomyRegion,BodyPose.MeshPose> decoded=Map.of();
+
+        Map<AnatomyRegion,BodyPose.MeshPose> get(CompoundTag packed){
+            if(previous==null||!previous.equals(packed)){
+                previous=packed==null?new CompoundTag():packed.copy();
+                decoded=decode(previous);
+            }
+            return decoded;
+        }
+    }
+
     static CompoundTag encode(Map<AnatomyRegion,BodyPose.MeshPose> poses){
         if(poses==null)throw new IllegalArgumentException("Missing appendage pose map");
         int regionCount=AnatomyRegion.all().size();

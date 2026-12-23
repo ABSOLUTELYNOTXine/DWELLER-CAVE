@@ -1155,6 +1155,26 @@ public final class BehaviorCheck {
         require(BodyPoseCodec.decode(outOfBounds).isEmpty(),
             "An out-of-bounds appendage must be dropped before it can move the rendered model.");
 
+        BodyPoseCodec.Cache cache=new BodyPoseCodec.Cache();
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> cached=cache.get(encoded);
+        require(cache.get(encoded)==cached,
+            "Unchanged synchronized pose data must reuse its decoded immutable map between client frames.");
+        net.minecraft.nbt.CompoundTag changedPacket=encoded.copy();
+        int[] changedData=changedPacket.getIntArray("parts");
+        changedData[2]+=4096;
+        changedPacket.putIntArray("parts",changedData);
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> changed=cache.get(changedPacket);
+        require(changed!=cached&&Math.abs(changed.get(AnatomyRegion.all().get(0))
+                .proximalLocal().x-cached.get(AnatomyRegion.all().get(0)).proximalLocal().x-1)<.0003,
+            "A changed entity-data packet must invalidate and rebuild the cached appendage map.");
+        int[] mutatedAfterRead=changedPacket.getIntArray("parts");
+        mutatedAfterRead[2]+=4096;
+        changedPacket.putIntArray("parts",mutatedAfterRead);
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> mutated=cache.get(changedPacket);
+        require(mutated!=changed&&Math.abs(mutated.get(AnatomyRegion.all().get(0))
+                .proximalLocal().x-changed.get(AnatomyRegion.all().get(0)).proximalLocal().x-1)<.0003,
+            "Cache invalidation must compare against an owned tag copy, not a mutable NBT reference.");
+
         net.minecraft.nbt.CompoundTag invalidMask=new net.minecraft.nbt.CompoundTag();
         int[] maskData=new int[required];
         maskData[0]=1;maskData[1]=2;
