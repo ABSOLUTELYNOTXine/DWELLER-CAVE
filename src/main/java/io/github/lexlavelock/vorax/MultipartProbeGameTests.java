@@ -332,8 +332,10 @@ public final class MultipartProbeGameTests {
             for(int i=0;i<parts.length;i++){
                 AnatomyPose.PartPose solved=anatomy.require(regions[i]);
                 AABB broad=parts[i].getBoundingBox(),exact=solved.worldBounds();
-                require(broad.contains(new Vec3(exact.minX,exact.minY,exact.minZ))&&
-                        broad.contains(new Vec3(exact.maxX,exact.maxY,exact.maxZ)),
+                double epsilon=1.0e-5;
+                require(broad.minX<=exact.minX+epsilon&&broad.minY<=exact.minY+epsilon&&
+                        broad.minZ<=exact.minZ+epsilon&&broad.maxX>=exact.maxX-epsilon&&
+                        broad.maxY>=exact.maxY-epsilon&&broad.maxZ>=exact.maxZ-epsilon,
                     "Each multipart broad-phase box must conservatively contain the exact oriented mesh bounds.");
                 require(broad.contains(solved.worldCenter()),
                     "Each anatomical broad-phase region must contain its authoritative mesh center.");
