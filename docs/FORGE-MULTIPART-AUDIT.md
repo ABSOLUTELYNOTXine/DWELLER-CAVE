@@ -1,7 +1,7 @@
 # Forge 1.20.1 multipart entity API audit
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
-**Status:** Both the isolated multipart probe and production Hunter multipart are runtime-tested on Forge 47.4.28 / Java 17. CI run [#204](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51440004864), commit `f77a1b6`, passed `checkBehavior`, all ten required Forge GameTests, checksum generation and JAR upload. Production Hunter now exposes eighteen independent `PartEntity` children; the 16-region test checks unique IDs, server registration, packet target lookup, OBB bounds, nearest-region ray selection, one accepted parent-damage route per child and full child cleanup. The isolated `MultipartProbe` remains a separate three-part API regression test. Live client tracking, client ray selection, network packet-handler dispatch and the full player attack path remain unverified.  
+**Status:** Both the isolated multipart probe and production Hunter multipart are runtime-tested on Forge 47.4.28 / Java 17. CI run [#204](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51440004864), commit `f77a1b6`, passed `checkBehavior`, all ten required Forge GameTests, checksum generation and JAR upload. Production Hunter now exposes eighteen independent `PartEntity` children; the current region test checks unique IDs, server registration, packet target lookup, OBB bounds, nearest-region ray selection, one accepted parent-damage route per child and full child cleanup. The isolated `MultipartProbe` remains a separate three-part API regression test. Live client tracking, client ray selection, network packet-handler dispatch and the full player attack path remain unverified.  
 **Source snapshot inspected:** MinecraftForge `1.20.x`, commit `9bdb05a3ccdf1a2c849013fe3dac646d47083f37`. The pinned Forge build remains the final compatibility check.
 
 ## Parent entity contract
@@ -63,7 +63,7 @@ This is a reference pattern, not proof of a fully accepted client lifecycle. The
 
 The current runtime still has one posture-sized root `Hunter` AABB for world movement. It is separate from the eighteen damage-only children (HEAD, MUZZLE, BRIDGE, NECK, TORSO, WAIST and twelve appendage regions). `BodyPose` and `AnatomyPose` publish server-authored transforms for four central regions and twelve limb regions; shared two-bone kinematics drives the limbs, server clearance fits their OBBs against cave geometry, and packed limb transforms are synchronized for client interpolation. The renderer consumes synchronized limb transforms when the complete set is present. Muzzle and bridge now have independent renderer-derived mesh transforms and production PartEntity regions. The animated jaw remains grouped with SKULL until its hinge angle is moved into the shared server-authoritative pose; the central head/neck/trunk still needs live visual calibration.
 
-The implemented order is: stable root anchor and six-face BodyFrame; server central/appendage transforms; shared two-bone IK; sixteen cached PartEntity children; geometry-sized broad-phase bounds; nearest-hit OBB selection and parent damage routing. Parts remain separate from block collision and independent saving. Remaining work includes the dynamic jaw, arrow attachment, live client selection, multiplayer and the final head-led world-collision solution.
+The implemented order is: stable root anchor and six-face BodyFrame; server central/appendage transforms; shared two-bone IK; eighteen cached PartEntity children; geometry-sized broad-phase bounds; nearest-hit OBB selection and parent damage routing. Parts remain separate from block collision and independent saving. Remaining work includes the dynamic jaw, arrow attachment, live client selection, multiplayer and the final head-led world-collision solution.
 
 Multipart parts are for hit selection. They are **not** a replacement for the world-block collider, soft body constraints, or a server-authoritative head sweep.
 
@@ -76,7 +76,7 @@ Multipart parts are for hit selection. They are **not** a replacement for the wo
 5. Inspect the four `Multipart*Id` fields to record the server-side IDs. Then confirm `LastPartHit` matches the selected region and `PartHitCount` increments exactly once per accepted hit. CI additionally round-trips `ServerboundInteractPacket` for every part and verifies `getTarget(ServerLevel)` returns that exact child object. The in-game attack still validates client ray selection and complete packet-handler / `Player.attack` behavior.
 6. Repeat with a dedicated server and remote client to verify server target-ID resolution.
 
-CI #204 passed the production sixteen-region GameTest and the separate isolated probe. Record live dedicated-server/client results separately; they are not covered by these server GameTests.
+CI #204 passed the historical production sixteen-region GameTest and the separate isolated probe. The eighteen-region extension is pending the current marker-gated CI run. Record live dedicated-server/client results separately; they are not covered by these server GameTests.
 
 ## Required acceptance tests
 

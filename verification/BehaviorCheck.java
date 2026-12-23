@@ -302,8 +302,8 @@ public final class BehaviorCheck {
             for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
                 BodyPose body=BodyPose.rest(frame,posture);
                 AnatomyPose anatomy=body.anatomy();
-                require(anatomy.regionCount()==16,
-                    "the server pose must expose four central meshes and twelve separately solved appendage meshes");
+                require(anatomy.regionCount()==18,
+                    "the server pose must expose six central meshes and twelve separately solved appendage meshes");
 
                 net.minecraft.world.phys.Vec3 hip=body.torso().localCenter();
                 net.minecraft.world.phys.Vec3 neckPivot=body.neckAnchorLocal();
@@ -314,6 +314,8 @@ public final class BehaviorCheck {
                 AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
                 AnatomyPose.PartPose neck=anatomy.require(AnatomyRegion.NECK);
                 AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
+                AnatomyPose.PartPose muzzle=anatomy.require(AnatomyRegion.MUZZLE);
+                AnatomyPose.PartPose bridge=anatomy.require(AnatomyRegion.BRIDGE);
                 net.minecraft.world.phys.Vec3 waistCenter=hip.lerp(spine,.5);
                 net.minecraft.world.phys.Vec3 torsoCenter=spine.lerp(neckPivot,.5);
                 net.minecraft.world.phys.Vec3 neckCenter=neckPivot.lerp(headPivot,.5);
@@ -334,7 +336,41 @@ public final class BehaviorCheck {
                         skull.worldCenter().distanceTo(body.headWorld())<1.0e-8,
                     "all central mesh world centres must match the support-frame transforms");
 
-                AnatomyPose.PartPose[] central={waist,torso,neck,skull};
+                net.minecraft.world.phys.Vec3 muzzleOffset=new net.minecraft.world.phys.Vec3(0,-2/12.0,7/12.0);
+                org.joml.Vector3f muzzleLocalOffset=new org.joml.Vector3f(
+                    (float)muzzleOffset.x,(float)muzzleOffset.y,(float)muzzleOffset.z);
+                skull.localOrientation().transform(muzzleLocalOffset);
+                net.minecraft.world.phys.Vec3 expectedMuzzle=body.head().localCenter().add(
+                    muzzleLocalOffset.x,muzzleLocalOffset.y,muzzleLocalOffset.z);
+                require(muzzle.anchorLocalCenter().equals(headPivot)&&
+                        muzzle.resolvedLocalCenter().distanceTo(expectedMuzzle)<1.0e-8,
+                    "the muzzle region must use the renderer's exact skull-relative translation");
+
+                float bridgeSlope=(float)Math.atan2(2.0,6.0);
+                org.joml.Quaternionf bridgeJoint=new org.joml.Quaternionf().rotationX(bridgeSlope);
+                org.joml.Quaternionf expectedBridgeLocal=new org.joml.Quaternionf(
+                    skull.localOrientation()).mul(bridgeJoint).normalize();
+                net.minecraft.world.phys.Vec3 bridgeOffset=new net.minecraft.world.phys.Vec3(
+                    0,-1/12.0,10/12.0);
+                org.joml.Vector3f bridgeBase=new org.joml.Vector3f(
+                    (float)bridgeOffset.x,(float)bridgeOffset.y,(float)bridgeOffset.z);
+                org.joml.Vector3f bridgeJointOffset=bridgeJoint.transform(
+                    new org.joml.Vector3f(0,-1/12.0,-3.5/12.0));
+                bridgeBase.add(bridgeJointOffset);
+                skull.localOrientation().transform(bridgeBase);
+                net.minecraft.world.phys.Vec3 expectedBridge=body.head().localCenter().add(
+                    bridgeBase.x,bridgeBase.y,bridgeBase.z);
+                org.joml.Vector3f actualBridgeForward=bridge.localOrientation().transform(
+                    new org.joml.Vector3f(0,0,1));
+                org.joml.Vector3f expectedBridgeForward=expectedBridgeLocal.transform(
+                    new org.joml.Vector3f(0,0,1));
+                require(bridge.anchorLocalCenter().equals(headPivot)&&
+                        bridge.resolvedLocalCenter().distanceTo(expectedBridge)<1.0e-8&&
+                        new net.minecraft.world.phys.Vec3(actualBridgeForward.x,actualBridgeForward.y,actualBridgeForward.z)
+                            .distanceTo(new net.minecraft.world.phys.Vec3(expectedBridgeForward.x,expectedBridgeForward.y,expectedBridgeForward.z))<1.0e-5,
+                    "the bridge region must preserve the renderer's slope, joint offset and skull-relative orientation");
+
+                AnatomyPose.PartPose[] central={waist,torso,neck,skull,muzzle,bridge};
                 for(AnatomyPose.PartPose part:central){
                     require(part.worldBounds().contains(part.worldCenter()),
                         "each central mesh centre must lie inside its oriented bounds");
