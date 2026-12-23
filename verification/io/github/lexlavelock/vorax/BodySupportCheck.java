@@ -61,6 +61,22 @@ public final class BodySupportCheck {
         near(empty,legacy,1.0e-8,
             "Legacy mask-only callers must preserve their original support response.");
 
+        BodyFrame frame=BodyFrame.of(new Vec3(0,64,0),
+            net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose neutral=BodyPose.rest(frame,Hunter.TALL);
+        BodyPose.Simulation simulation=new BodyPose.Simulation();
+        BodySupport.Sample rightContacts=new BodySupport.Sample(0b1010,
+            List.of(contact(1,.4,-1.0),contact(3,.6,1.0)),Vec3.ZERO);
+        BodyPose loaded=neutral;
+        for(int tick=0;tick<24;tick++){
+            loaded=simulation.advance(frame,Hunter.TALL,Vec3.ZERO,0,0,
+                Hunter.IDLE,rightContacts,1);
+        }
+        require(loaded.torso().localCenter().x>neutral.torso().localCenter().x+.002,
+            "Real right-side contacts must load the server torso spring toward the planted side.");
+        require(loaded.torso().localRotation().z<-.002,
+            "Real right-side contacts must feed bounded roll into the torso angular spring.");
+
         System.out.println("Body support solver checks passed: 8 groups.");
     }
 

@@ -30,12 +30,13 @@ final class IdleWanderPlanner {
         if(budget<1)throw new IllegalArgumentException("Wander route budget must be positive");
 
         Surface graph=new Surface(level);
+        double clueHeading=clueFresh?headingToward(position,clue):Double.NaN;
         BlockPos choice=null;
         double best=Double.POSITIVE_INFINITY;
         int searches=0,visited=0;
 
         for(int attempt=0;attempt<9;attempt++){
-            double angle=random.nextDouble()*Math.PI*2;
+            double angle=sampleAngle(attempt,clueHeading,random);
             int radius=3+random.nextInt(6);
             BlockPos probe=BlockPos.containing(position.add(
                 Math.cos(angle)*radius,0,Math.sin(angle)*radius));
@@ -58,6 +59,26 @@ final class IdleWanderPlanner {
         return new Result(choice,searches,visited);
     }
 
+    /**
+     * A fresh sensory point is only an approximate direction. The first three
+     * proposals sample a narrow cone around it; later proposals stay random.
+     */
+    static double headingToward(Vec3 position,Vec3 clue){
+        if(position==null||clue==null)return Double.NaN;
+        double dx=clue.x-position.x,dz=clue.z-position.z;
+        return dx*dx+dz*dz<1.0e-8?Double.NaN:Math.atan2(dz,dx);
+    }
+
+    static double sampleAngle(int attempt,double heading,RandomSource random){
+        if(attempt<0||random==null)throw new IllegalArgumentException("Invalid wander sample");
+        if(Double.isFinite(heading)){
+            if(attempt==0)return heading;
+            if(attempt==1)return heading-.40;
+            if(attempt==2)return heading+.40;
+        }
+        return random.nextDouble()*Math.PI*2;
+    }
+
     static double score(double routeCost,int blockLight,double tieBreak,
                         BlockPos candidate,Vec3 clue,boolean clueFresh,
                         BlockPos previousGoal){
@@ -67,7 +88,7 @@ final class IdleWanderPlanner {
             throw new IllegalArgumentException("Invalid wander candidate score inputs");
         double result=routeCost+blockLight*.18+tieBreak;
         if(clueFresh&&clue!=null)
-            result+=Math.min(14,Vec3.atBottomCenterOf(candidate).distanceTo(clue)*.72);
+            result+=Vec3.atBottomCenterOf(candidate).distanceTo(clue)*.72;
         if(previousGoal!=null&&candidate.distSqr(previousGoal)<12)result+=3.5;
         return result;
     }

@@ -1,6 +1,7 @@
 package io.github.lexlavelock.vorax;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 /** Deterministic ranking checks for non-combat cave wandering. */
@@ -29,6 +30,24 @@ public final class IdleWanderCheck {
             "A fresh cave clue must rank a nearby waypoint above an equally reachable distant waypoint.");
         require(Math.abs(nearClue-5)<1.0e-9&&Math.abs(farWithoutClue-5)<1.0e-9,
             "A clue at the candidate and an expired clue must not add distance penalties.");
+
+        Vec3 distantClue=Vec3.atBottomCenterOf(new BlockPos(100,4,0));
+        double longRangeNear=IdleWanderPlanner.score(5,0,0,
+            new BlockPos(8,4,0),distantClue,true,null);
+        double longRangeFar=IdleWanderPlanner.score(5,0,0,
+            new BlockPos(3,4,0),distantClue,true,null);
+        require(longRangeNear<longRangeFar,
+            "A distant clue must retain directional influence instead of saturating at a fixed penalty.");
+
+        double heading=IdleWanderPlanner.headingToward(Vec3.ZERO,new Vec3(100,5,0));
+        require(Math.abs(heading)<1.0e-9,
+            "A clue east of the Hunter must produce an eastward horizontal heading.");
+        require(Math.abs(IdleWanderPlanner.sampleAngle(0,heading,RandomSource.create(4L))-heading)<1.0e-9&&
+                IdleWanderPlanner.sampleAngle(1,heading,RandomSource.create(4L))<heading&&
+                IdleWanderPlanner.sampleAngle(2,heading,RandomSource.create(4L))>heading,
+            "The first three proposals must cover the clue bearing and both sides of its narrow cone.");
+        require(Double.isNaN(IdleWanderPlanner.headingToward(Vec3.ZERO,new Vec3(0,5,0))),
+            "A purely vertical clue must not invent a horizontal steering direction.");
 
         double repeated=IdleWanderPlanner.score(5,0,0,nearPrevious,null,false,nearPrevious);
         require(Math.abs(repeated-(base+3.5))<1.0e-9,

@@ -32,6 +32,7 @@ public final class BehaviorCheck {
         checkPreyCommitment();
         checkIdleWanderRouteExhaustion();
         checkBodySupportBalance();
+        checkObstacleJumpTimeline();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
@@ -1089,6 +1090,38 @@ public final class BehaviorCheck {
         }
         require(result.torso().localCenter().x>balanced.torso().localCenter().x+.002,
             "server body pose must respond to an asymmetric planted-limb support mask");
+    }
+
+    private static void checkObstacleJumpTimeline(){
+        net.minecraft.world.phys.Vec3 start=new net.minecraft.world.phys.Vec3(1,64,2);
+        net.minecraft.world.phys.Vec3 end=new net.minecraft.world.phys.Vec3(5,64,2);
+        ObstacleJump jump=new ObstacleJump(start,end,
+            new net.minecraft.core.BlockPos(3,64,2),15,.8);
+        require(jump.at(0).distanceToSqr(start)<1.0e-10,
+            "Obstacle jump must begin at its actual takeoff point.");
+        require(jump.at(15).distanceToSqr(end)<1.0e-10,
+            "Obstacle jump must finish at the validated landing point.");
+        require(jump.at(-2).distanceToSqr(start)<1.0e-10&&
+                jump.at(20).distanceToSqr(end)<1.0e-10,
+            "Sampling outside the jump duration must clamp to its endpoints.");
+        require(Math.abs(jump.at(3).y-(start.y+.8))<1.0e-9&&
+                Math.abs(jump.at(12).y-(start.y+.8))<1.0e-9&&
+                jump.at(13).y<jump.at(12).y,
+            "Takeoff, cruise and eased landing must preserve the staged vertical profile.");
+        double previousX=start.x;
+        for(int tick=1;tick<=15;tick++){
+            net.minecraft.world.phys.Vec3 point=jump.at(tick);
+            require(point.x>=previousX-1.0e-9,
+                "Obstacle-jump interpolation must never reverse horizontal progress.");
+            previousX=point.x;
+        }
+        boolean rejected=false;
+        try{
+            new ObstacleJump(start,end,new net.minecraft.core.BlockPos(3,64,2),2,.8);
+        }catch(IllegalArgumentException expected){
+            rejected=true;
+        }
+        require(rejected,"Obstacle jump must reject a trajectory with too few ticks.");
     }
 
     private static void checkBlockInteractionGeometry(){

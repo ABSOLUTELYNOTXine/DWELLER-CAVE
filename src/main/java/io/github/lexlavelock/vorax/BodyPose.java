@@ -326,9 +326,10 @@ final class BodyPose {
     }
 
     /**
-     * Small, server-tick spring offsets over the neutral posture anchors.
-     * This first driver models heading, root translation and major action
-     * phases only; it deliberately does not copy the client's gait/contact solver.
+     * Server-tick, mass-weighted springs over the neutral posture anchors.
+     * Advances gait phase, independent turning, braking, impact response and
+     * bounded support-contact translation/angular loading. This remains a
+     * kinematic pose driver, not a complete deformable-body or root-collision solver.
      */
     static final class Simulation {
         private static final double HEAD_MASS=1.0,NECK_MASS=1.7,TORSO_MASS=3.4;

@@ -15,8 +15,20 @@ import net.minecraft.world.phys.Vec3;
 
 /** A grounded locomotion jump. It has no attack target and never deals damage. */
 record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex) {
+    ObstacleJump {
+        if(!finite(start)||!finite(end)||obstacle==null||ticks<3||
+            !Double.isFinite(apex)||apex<=0)
+            throw new IllegalArgumentException("Invalid obstacle-jump trajectory");
+        obstacle=obstacle.immutable();
+    }
+
+    private static boolean finite(Vec3 point){
+        return point!=null&&Double.isFinite(point.x)&&
+            Double.isFinite(point.y)&&Double.isFinite(point.z);
+    }
+
     Vec3 at(int tick){
-        double f=Math.min(1.0,(double)tick/ticks);
+        double f=Math.max(0.0,Math.min(1.0,(double)tick/ticks));
         double launch=.20,landing=.84;
         if(f<launch){
             double p=f/launch;
