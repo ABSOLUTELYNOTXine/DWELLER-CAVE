@@ -121,7 +121,8 @@ final class BodyPose {
 
     Vec3 headAnchorLocal(){
         Vec3 neckPivot=neckAnchorLocal();
-        return rotateAround(neckPivot,head.localCenter,neck.localOrientation());
+        Vec3 parentHead=rotateAround(torso.localCenter,head.localCenter,torso.localOrientation());
+        return rotateAround(neckPivot,parentHead,neck.localOrientation());
     }
 
     Vec3 torsoWorld(){return frame.toWorld(torso.localCenter);}
