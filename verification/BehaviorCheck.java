@@ -20,7 +20,7 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, four posture rest-anchor layouts, server-pose spring response and recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, impact compression, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -161,6 +161,32 @@ public final class BehaviorCheck {
         }
         require(impactPose.torso().localCenter().y<base.torso().localCenter().y-.01,
             "landing impact must compress the server-authoritative torso pose");
+
+        BodyPose.Simulation postureSimulation=new BodyPose.Simulation();
+        BodyPose tallPose=postureSimulation.advance(frame,Hunter.TALL,
+            net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose lowFirstTick=postureSimulation.advance(frame,Hunter.LOW,
+            net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        double largestPostureStep=Math.max(
+            tallPose.torso().localCenter().distanceTo(lowFirstTick.torso().localCenter()),
+            Math.max(
+                tallPose.neck().localCenter().distanceTo(lowFirstTick.neck().localCenter()),
+                tallPose.head().localCenter().distanceTo(lowFirstTick.head().localCenter())));
+        require(largestPostureStep<=.15,
+            "a posture change must not teleport any server-authoritative body anchor");
+
+        BodyPose lowSettled=lowFirstTick;
+        BodyPose lowRest=BodyPose.rest(frame,Hunter.LOW);
+        for(int tick=0;tick<24;tick++){
+            lowSettled=postureSimulation.advance(frame,Hunter.LOW,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        }
+        require(lowSettled.torso().localCenter().distanceTo(lowRest.torso().localCenter())<.03,
+            "torso posture anchor must settle into the low rest pose");
+        require(lowSettled.neck().localCenter().distanceTo(lowRest.neck().localCenter())<.03,
+            "neck posture anchor must settle into the low rest pose");
+        require(lowSettled.head().localCenter().distanceTo(lowRest.head().localCenter())<.03,
+            "head posture anchor must settle into the low rest pose");
     }
 
     private static void checkBlockInteractionGeometry(){

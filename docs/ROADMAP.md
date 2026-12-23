@@ -49,17 +49,17 @@ This roadmap distinguishes completed repository preparation from features that s
 ## 4. Raymond body simulation
 
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
-- [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
 - [x] Extend the server pose driver with traveled-distance gait phase, independent head/body turn inertia, braking response, and landing / impact compression.
 - [x] Interpolate and blend the synchronized torso/neck/head offsets over the existing procedural renderer without removing gait/contact animation.
-- [ ] Replace the initial coarse spring driver with a complete server pose solver that incorporates support-surface contacts and posture-transition constraints.
-- [ ] Define one authoritative animated body-pose state with head, neck, and torso transforms derived from the stable root/navigation anchor.
+- [x] Smooth posture-dependent torso, neck and head anchors across posture changes with bounded server-tick movement.
+- [ ] Replace the coarse spring driver with support-surface contact constraints and a complete coupled body solver.
+- [ ] Extend the authoritative root-relative body pose from segment centers to stable per-segment orientations.
 - [ ] Implement tick-based inertia from head to neck to torso, with separate response rates, damping, limits, and mass weighting.
-- [ ] Extend the server-tick pose driver with gait phase, planted contacts, turning inertia, and impact response; keep cosmetic smoothing separate.
-- [ ] Make body posture, turning, acceleration, braking, jumps, and impacts feed the same simulation.
-- [ ] Interpolate the animated server pose on the client without making the renderer authoritative.
+- [ ] Feed authoritative planted hand and foot contacts into the server pose driver; keep cosmetic contact interpolation separate.
+- [x] Feed posture, yaw, root acceleration / braking, jumps, landings and strike impacts into the same server simulation.
+- [ ] Interpolate server-authored segment orientations as well as centers on the client without making the renderer authoritative.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
 ## 5. Collision and regional damage

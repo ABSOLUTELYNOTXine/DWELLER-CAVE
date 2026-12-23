@@ -5,8 +5,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Posture-dependent anatomical anchors in a shared support frame.
- * The server advances gait, turning and impact response and synchronizes local centers.
- * The model is not yet the full support-contact solver or final collision volume.
+ * The server advances bounded posture transitions, gait, turning and impact response,
+ * then synchronizes local centers. This is not yet the full support-contact solver
+ * or final collision volume.
  */
 final class BodyPose {
     record Segment(Vec3 localCenter,double radius){
@@ -90,6 +91,8 @@ final class BodyPose {
     static final class Simulation {
         private Vec3 torsoOffset=Vec3.ZERO,neckOffset=Vec3.ZERO,headOffset=Vec3.ZERO;
         private Vec3 torsoVelocity=Vec3.ZERO,neckVelocity=Vec3.ZERO,headVelocity=Vec3.ZERO;
+        private Vec3 postureTorso,postureNeck,postureHead;
+        private boolean postureAnchorsInitialized;
         private Vec3 previousMovement=Vec3.ZERO;
         private double gaitPhase,turnMomentum,headTurnMomentum,impact;
         private float previousYaw,previousHeadYaw;
@@ -99,6 +102,19 @@ final class BodyPose {
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action){
             BodyPose base=rest(frame,posture);
+            if(!postureAnchorsInitialized){
+                postureTorso=base.torso.localCenter;
+                postureNeck=base.neck.localCenter;
+                postureHead=base.head.localCenter;
+                postureAnchorsInitialized=true;
+            }else{
+                // The physical root may resize immediately, but anatomical anchors
+                // move at a bounded rate so a posture change cannot teleport the model.
+                postureTorso=approach(postureTorso,base.torso.localCenter,.14);
+                postureNeck=approach(postureNeck,base.neck.localCenter,.14);
+                postureHead=approach(postureHead,base.head.localCenter,.14);
+            }
+            base=fromLocal(frame,postureTorso,postureNeck,postureHead);
             double travel=Math.min(.75,Math.sqrt(localMovement.x*localMovement.x+
                 localMovement.z*localMovement.z));
             if(!Double.isFinite(travel))travel=0;
@@ -188,6 +204,13 @@ final class BodyPose {
 
         private static double clamp(double value,double min,double max){
             return Math.max(min,Math.min(max,value));
+        }
+
+        private static Vec3 approach(Vec3 current,Vec3 target,double maximumStep){
+            Vec3 delta=target.subtract(current);
+            double distance=delta.length();
+            if(distance<=maximumStep||distance<1.0e-9)return target;
+            return current.add(delta.scale(maximumStep/distance));
         }
 
         private static Spring spring(Vec3 position,Vec3 velocity,Vec3 target,double stiffness,double damping){
