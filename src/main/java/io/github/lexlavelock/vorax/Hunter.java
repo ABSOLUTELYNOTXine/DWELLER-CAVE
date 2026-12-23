@@ -393,9 +393,9 @@ public final class Hunter extends Monster {
     private void updateMultipartParts(){
         if(multipartParts==null)return;
         AnatomyPose pose=anatomyPose();
-        torsoPart.moveToCenter(pose.require(AnatomyRegion.TORSO).worldCenter());
-        neckPart.moveToCenter(pose.require(AnatomyRegion.NECK).worldCenter());
-        headPart.moveToCenter(pose.require(AnatomyRegion.SKULL).worldCenter());
+        torsoPart.moveToBounds(pose.require(AnatomyRegion.TORSO).worldBounds());
+        neckPart.moveToBounds(pose.require(AnatomyRegion.NECK).worldBounds());
+        headPart.moveToBounds(pose.require(AnatomyRegion.SKULL).worldBounds());
     }
 
     HitRegion lastHitRegion(){
@@ -2921,26 +2921,28 @@ public final class Hunter extends Monster {
 
     private static final class HunterPart extends PartEntity<Hunter> {
         private final HitRegion region;
+        private EntityDimensions size=EntityDimensions.scalable(.002f,.002f);
 
         HunterPart(Hunter parent,HitRegion region){
             super(parent);
             this.region=region;
+            refreshDimensions();
         }
 
-        void moveToCenter(Vec3 center){
+        /**
+         * Entity#getBoundingBox is final. Use a centered, conservative square
+         * broad-phase box around the exact oriented mesh bounds; the server's
+         * AnatomyPose ray test remains the narrow phase and rejects false hits.
+         */
+        void moveToBounds(AABB exact){
+            Vec3 center=exact.getCenter();
+            float width=(float)Math.max(exact.maxX-exact.minX,exact.maxZ-exact.minZ);
+            float height=(float)(exact.maxY-exact.minY);
+            size=EntityDimensions.scalable(Math.max(.002f,width),Math.max(.002f,height));
             xo=getX();yo=getY();zo=getZ();
             xOld=xo;yOld=yo;zOld=zo;
-            setPos(center.x,center.y,center.z);
-        }
-
-        @Override public AABB getBoundingBox(){
-            return getParent().anatomyPose().worldBounds(anatomyRegion(region))
-                .orElseGet(()->new AABB(getX()-.001,getY()-.001,getZ()-.001,
-                    getX()+.001,getY()+.001,getZ()+.001));
-        }
-
-        private AnatomyRegion anatomyRegion(HitRegion hit){
-            return Hunter.anatomyRegion(hit);
+            refreshDimensions();
+            setPos(center.x,center.y-size.height*.5,center.z);
         }
 
         @Override protected void defineSynchedData(){}
@@ -2960,7 +2962,7 @@ public final class Hunter extends Monster {
             throw new UnsupportedOperationException("Hunter parts are tracked through their parent.");
         }
 
-        @Override public EntityDimensions getDimensions(Pose pose){return EntityDimensions.scalable(.002f,.002f);}
+        @Override public EntityDimensions getDimensions(Pose pose){return size;}
         @Override public boolean shouldBeSaved(){return false;}
     }
 }
