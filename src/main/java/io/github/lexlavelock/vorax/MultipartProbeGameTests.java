@@ -115,13 +115,11 @@ public final class MultipartProbeGameTests {
         Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(2, 2, 6));
         hunter.setNoAi(true);
         hunter.setNoGravity(true);
-        hunter.setPos(2.5, 2.0, 6.5);
-        hunter.setOnGround(true);
+        hunter.setNoGravity(true);
 
         helper.runAtTickTime(1, () -> {
-            hunter.setPos(2.5, 2.0, 6.5);
             hunter.setOnGround(true);
-            BlockPos destination = new BlockPos(8, 2, 6);
+            BlockPos destination = helper.absolutePos(new BlockPos(8, 2, 6));
             ObstacleJump.Result attempt = ObstacleJump.findDetailed(hunter, destination);
             ObstacleJump plan = attempt.plan();
             require(plan != null, "One-block jump planner rejected the clear wall: " + attempt.rejection());
@@ -148,7 +146,8 @@ public final class MultipartProbeGameTests {
     public static void glassBreachingRemovesOneBlockPerImpact(GameTestHelper helper) {
         ServerLevel level=helper.getLevel();
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(1,2,1));
-        BlockPos first=new BlockPos(4,2,2),second=new BlockPos(4,2,3);
+        BlockPos first=helper.absolutePos(new BlockPos(4,2,2));
+        BlockPos second=helper.absolutePos(new BlockPos(4,2,3));
         helper.setBlock(first,Blocks.GLASS.defaultBlockState());
         helper.setBlock(second,Blocks.GLASS.defaultBlockState());
         hunter.setNoGravity(true);
