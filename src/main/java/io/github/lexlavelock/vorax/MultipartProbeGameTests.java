@@ -499,11 +499,11 @@ public final class MultipartProbeGameTests {
         // wildlife arenas so it stays inside the ticking GameTest chunk.
         for (int x = 0; x <= 12; x++) {
             for (int z = 0; z <= 12; z++) {
-                helper.setBlock(new BlockPos(x, 31, z), Blocks.STONE.defaultBlockState());
-                helper.setBlock(new BlockPos(x, 37, z), Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x, 120, z), Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x, 126, z), Blocks.STONE.defaultBlockState());
             }
         }
-        for (int y = 32; y < 37; y++) {
+        for (int y = 121; y < 126; y++) {
             for (int edge = 0; edge <= 12; edge++) {
                 helper.setBlock(new BlockPos(0, y, edge), Blocks.STONE.defaultBlockState());
                 helper.setBlock(new BlockPos(12, y, edge), Blocks.STONE.defaultBlockState());
@@ -511,19 +511,23 @@ public final class MultipartProbeGameTests {
                 helper.setBlock(new BlockPos(edge, y, 12), Blocks.STONE.defaultBlockState());
             }
         }
-        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 32, 6));
+        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 121, 6));
         Vec3 start = hunter.position();
 
-        // Prove that the exact floor cell under the spawned entity is a valid
-        // supported graph node before attributing a failed wander to AI logic.
+        // Prove that this isolated arena starts on a valid open floor cell,
+        // then prove the same support graph can reach a fixed nearby waypoint.
         Surface probe=new Surface(helper.getLevel());
         BlockPos origin=hunter.blockPosition();
         BlockPos east=origin.east(3);
         Surface.Route direct=probe.find(origin,east,false,96);
-        LOGGER.info("IDLE WANDER ROUTE DEBUG: origin={} open={} support={} floor={} target={} open={} support={} floor={} reached={} steps={} expanded={} cost={}",
-            origin,probe.open(origin),probe.support(origin),probe.floor(origin),
-            east,probe.open(east),probe.support(east),probe.floor(east),
+        LOGGER.info("IDLE WANDER ROUTE DEBUG: origin={} state={} open={} support={} floor={} target={} state={} open={} support={} floor={} reached={} steps={} expanded={} cost={}",
+            origin,helper.getLevel().getBlockState(origin),probe.open(origin),probe.support(origin),probe.floor(origin),
+            east,helper.getLevel().getBlockState(east),probe.open(east),probe.support(east),probe.floor(east),
             direct.reached(),direct.steps().size(),direct.expanded(),direct.cost());
+        require(probe.open(origin)&&probe.floor(origin),
+            "The targetless wander test must spawn in an open cell over a solid floor.");
+        require(direct.reached()&&!direct.steps().isEmpty(),
+            "The isolated targetless wander arena must admit a direct three-block surface route.");
 
         helper.runAtTickTime(30, () -> {
             require(hunter.wildlifeTarget()==null,
