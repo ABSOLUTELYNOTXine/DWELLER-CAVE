@@ -26,6 +26,7 @@ public final class BehaviorCheck {
         checkVisionModel();
         checkNoiseProfile();
         checkPreyCommitment();
+        checkAggressiveFlankScoring();
         checkIdleWanderRouteExhaustion();
         checkIdleWanderPauseActions();
         checkBodySupportBalance();
@@ -676,6 +677,27 @@ public final class BehaviorCheck {
             "a valid current prey must never be replaced by a routine scan");
         require(BehaviorRules.mayAcquireReplacement(false),
             "an invalid current prey must allow reacquisition in any behavior phase");
+    }
+
+    private static void checkAggressiveFlankScoring(){
+        double yaw=.73;
+        require(Math.abs(BehaviorRules.aggressiveFlankBonus(yaw+Math.PI,yaw)-7.0)<1.0e-9,
+            "the directly rearward waypoint must receive the maximum aggressive flank bias");
+        require(BehaviorRules.aggressiveFlankBonus(yaw,yaw)==0,
+            "a waypoint in the player's forward view must receive no rearward bonus");
+        require(BehaviorRules.aggressiveFlankBonus(yaw+Math.PI*.5,yaw)<1.0e-9,
+            "a perpendicular waypoint must not receive a rearward-only bonus");
+        require(BehaviorRules.aggressiveFlankBonus(yaw-Math.PI,yaw)>6.99,
+            "rearward scoring must remain stable across wrapped angles");
+        require(BehaviorRules.aggressiveFlankBonus(Double.NaN,yaw)==0&&
+                BehaviorRules.aggressiveFlankBonus(yaw,Double.POSITIVE_INFINITY)==0,
+            "invalid look angles must not poison aggressive waypoint scoring");
+        for(int i=0;i<360;i++){
+            double angle=-Math.PI+i*Math.PI/180.0;
+            double bonus=BehaviorRules.aggressiveFlankBonus(angle,yaw);
+            require(bonus>=0&&bonus<=7.0,
+                "aggressive flank scoring must remain bounded for every candidate direction");
+        }
     }
 
     private static void checkIdleWanderRouteExhaustion(){

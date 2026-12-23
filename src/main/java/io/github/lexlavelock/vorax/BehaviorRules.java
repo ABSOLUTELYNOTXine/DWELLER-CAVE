@@ -27,4 +27,11 @@ final class BehaviorRules {
     static int nextListeningSide(int current){
         return current<0?1:-1;
     }
+
+    /** Reward a candidate cave waypoint behind the player's current facing direction. */
+    static double aggressiveFlankBonus(double candidateAngle,double playerLookAngle){
+        if(!Double.isFinite(candidateAngle)||!Double.isFinite(playerLookAngle))return 0;
+        double rearAlignment=Math.cos(candidateAngle-playerLookAngle-Math.PI);
+        return Math.max(0,Math.min(1,rearAlignment))*7.0;
+    }
 }

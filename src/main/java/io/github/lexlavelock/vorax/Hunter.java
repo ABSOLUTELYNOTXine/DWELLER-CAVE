@@ -1790,6 +1790,11 @@ public final class Hunter extends Monster {
         double max=Double.NEGATIVE_INFINITY;
         BlockPos pick=null;
         boolean creeping=!fleeing&&tickCount<creepUntil;
+        boolean aggressiveFlank=!fleeing&&aggressive()&&visible&&prey!=null;
+        Vec3 playerLook=aggressiveFlank?prey.getLookAngle():Vec3.ZERO;
+        double playerLookAngle=aggressiveFlank?
+            (playerLook.horizontalDistanceSqr()>.0001?Math.atan2(playerLook.z,playerLook.x):
+                Math.PI*.5-Math.toRadians(prey.getYRot())):0;
         // Alternate between hiding the silhouette and showing it down a dark sight line.
         boolean glimpse=!fleeing&&(creeping||lost>46||!hasSeen||random.nextInt(4)==0);
         double radius=anchor.distanceTo(position());
@@ -1798,7 +1803,10 @@ public final class Hunter extends Monster {
         if(!creeping&&!fleeing&&random.nextInt(4)==0)orbit=-orbit;
         for(int i=0;i<26;i++){
             // Include the straight passage in narrow caves where side steps aren't viable.
-            double turn=i<3?0:(random.nextDouble()-.2)*orbit*(creeping?.92:1.94);
+            // An aggressive visible stalk samples the full ring, so a rear waypoint
+            // is reachable even when the initial bearing points into the player's view.
+            double turn=i<3?0:(random.nextDouble()-.2)*orbit*
+                (aggressiveFlank?Math.PI*2.0:creeping?.92:1.94);
             double a=angle+(fleeing?(random.nextDouble()-.5)*1.95:turn);
             double d=distance+(creeping?random.nextInt(3)-1:random.nextInt(7)-2);
             if(!fleeing&&(d<12.4||d>20.5))continue;
@@ -1813,6 +1821,10 @@ public final class Hunter extends Monster {
                 boolean open=Encounter.clear(level(),to.add(0,.86,0),anchor.add(0,1.45,0),this);
                 score+=open==glimpse?5:0;
                 score+=side*(creeping?4:2.5);
+                if(aggressiveFlank){
+                    double candidateAngle=Math.atan2(to.z-anchor.z,to.x-anchor.x);
+                    score+=BehaviorRules.aggressiveFlankBonus(candidateAngle,playerLookAngle);
+                }
                 if(creeping)score-=Math.abs(d-distance)*1.25+position().distanceTo(to)*.55;
                 else if(to.distanceToSqr(position())<5)score-=5;
             }
