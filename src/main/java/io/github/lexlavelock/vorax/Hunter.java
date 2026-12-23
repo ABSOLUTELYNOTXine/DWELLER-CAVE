@@ -627,26 +627,31 @@ public final class Hunter extends Monster {
     }
     private boolean recognizes(ServerPlayer p,double alert){
         double d=distanceToSqr(p);
-        boolean following=p==prey&&hasSeen&&phase()==Phase.HUNT&&lost<60;
-        double sensitivity=aggressive()?.72:1.0;
-        boolean immediate=(p==prey&&tickCount<attackerUntil)||(p.isInvisible()?d<=4:
-            p.isCrouching()?d<=9||alert>=(following?45:75)*sensitivity:
-            alert>=(following?16:p.isSprinting()?32:75)*sensitivity||
-            d<=(following?32*32:p.isSprinting()?22*22:3.5*3.5)/sensitivity);
-        // HnS suspicion may stay at zero if the observer is looking away.
-        // Give unhidden players time to cross an opening, but do not ignore
-        // someone standing in it. Each player builds exposure independently.
-        boolean exposed=!p.isInvisible()&&!p.isCrouching()&&d<=32*32*(aggressive()?1.4:1.0);
+        VisionModel.Zone zone=VisionModel.zone(position(),getYHeadRot(),p.position());
+        double visualLimit=zone==VisionModel.Zone.PRIMARY?32*32:18*18;
         int id=p.getId();
-        if(!(immediate||exposed)||!sightLine(p)){
+        // Visual recognition always needs a clear voxel ray. Hearing never
+        // enters this method and therefore cannot grant wall-penetrating sight.
+        if(zone==VisionModel.Zone.OUTSIDE||d>visualLimit||!sightLine(p)){
             exposure.remove(id);
             return false;
         }
+        boolean primary=zone==VisionModel.Zone.PRIMARY;
+        boolean following=p==prey&&hasSeen&&phase()==Phase.HUNT&&lost<60;
+        double sensitivity=aggressive()?.72:1.0;
+        boolean immediate=primary&&((p==prey&&tickCount<attackerUntil)||(p.isInvisible()?d<=4:
+            p.isCrouching()?d<=9||alert>=(following?45:75)*sensitivity:
+            alert>=(following?16:p.isSprinting()?32:75)*sensitivity||
+            d<=(following?32*32:p.isSprinting()?22*22:3.5*3.5)/sensitivity));
+        // Peripheral recognition is slower than direct forward vision.
+        boolean exposed=!p.isInvisible()&&!p.isCrouching()&&d<=visualLimit;
+        if(!(immediate||exposed))return false;
         if(immediate)return true;
         Exposure e=exposure.computeIfAbsent(id,k->new Exposure());
         if(e.last==0||tickCount-e.last>15)e.first=tickCount;
         e.last=tickCount;
-        int required=d<=16*16?12:d<=24*24?20:32;
+        int required=d<=8*8?12:d<=16*16?20:32;
+        if(!primary)required+=24;
         if(aggressive())required=Math.max(5,required*2/3);
         return tickCount-e.first>=required;
     }
@@ -659,7 +664,8 @@ public final class Hunter extends Monster {
     private boolean audible(Encounter.Noise sound){
         if(sound==null||level().getGameTime()-sound.time()>24)return false;
         double d=position().distanceToSqr(sound.point()),r=sound.range();
-        return d<=r*r&&(d<=.36*r*r||Encounter.clear(level(),getEyePosition(),sound.point(),this));
+        return d<=r*r&&(Encounter.clear(level(),getEyePosition(),sound.point(),this)||
+            sound.reaches((ServerLevel)level(),BlockPos.containing(getEyePosition())));
     }
     private boolean listenFor(Encounter.Noise sound){
         if(sound==null||sound.time()<=heardAt||!audible(sound))return false;
@@ -891,7 +897,7 @@ public final class Hunter extends Monster {
         return true;
     }
     private boolean valid(ServerPlayer p){
-        return p!=null&&p.level()==level()&&Encounter.eligible(p)&&distanceToSqr(p)<62*62;
+        return p!=null&&p.level()==level()&&Encounter.eligible(p)&&distanceToSqr(p)<82*82;
     }
     private void scan(ServerLevel l){
         nextScan=tickCount+14;

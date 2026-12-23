@@ -27,9 +27,15 @@ final class Awareness {
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
             sight=null;com.mojang.logging.LogUtils.getLogger().warn("Vorax falling back to local perception",ex);
         }
-        if(p.isInvisible()&&h.distanceToSqr(p)>4)return 0;
-        if(p.isCrouching()&&h.distanceToSqr(p)>16&&p.level().getBrightness(LightLayer.BLOCK,p.blockPosition())<6)return 25;
-        return 100;
+        double distance=Math.sqrt(h.distanceToSqr(p));
+        if(p.isInvisible()&&distance>2)return 0;
+        int light=p.level().getBrightness(LightLayer.BLOCK,p.blockPosition());
+        double movement=p.getDeltaMovement().horizontalDistance();
+        double alert=14+light*2.6+Math.min(26,movement*180);
+        if(p.isSprinting())alert+=18;
+        if(p.isCrouching())alert*=.25;
+        alert-=Math.max(0,distance-4)*.9;
+        return Math.max(0,Math.min(100,alert));
     }
     static boolean integrated(){return sight!=null&&Boolean.TRUE.equals(enabled.get());}
 }
