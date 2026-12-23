@@ -1101,7 +1101,10 @@ final class Skin extends EntityRenderer<Hunter> {
             skull=skull.lerp(neck.add(.16*h.swingSide()*(1-m.follow),.26-.11*m.follow,.26+.20*m.follow),m.force);
         skull=skull.add(0,.087*m.snapOpen*(1-m.slot),.18*m.snapDrive-.08*m.snapOpen);
         skull=skull.add(m.poseHeadOffset);
-        // Rotate the head anchor with the neck while preserving the neck pivot.
+        // Carry the head through the torso pivot first, then rotate it around
+        // the already transformed neck pivot. Both client geometry and server
+        // multipart centers use this same parent-to-child transform order.
+        skull=BodyPose.rotateAround(hip,skull,m.poseTorsoOrientation);
         skull=BodyPose.rotateAround(neck,skull,m.poseNeckOrientation);
         // The stair mesh raises the feet in discrete treads. Carry the
         // head on a short world-space suspension while the shoulders rise.

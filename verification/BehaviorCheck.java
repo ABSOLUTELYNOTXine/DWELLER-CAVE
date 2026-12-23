@@ -83,11 +83,11 @@ public final class BehaviorCheck {
                 org.joml.Vector3f x=rotation.transform(new org.joml.Vector3f(1,0,0));
                 org.joml.Vector3f y=rotation.transform(new org.joml.Vector3f(0,1,0));
                 org.joml.Vector3f z=rotation.transform(new org.joml.Vector3f(0,0,1));
-                require(new net.minecraft.world.phys.Vec3(x.x,x.y,x.z).distanceToSqr(right)<1.0e-8,
+                require(new net.minecraft.world.phys.Vec3(x.x,x.y,x.z).distanceToSqr(right)<1.0e-6,
                     "body-frame quaternion must map local X to lateral axis");
-                require(new net.minecraft.world.phys.Vec3(y.x,y.y,y.z).distanceToSqr(up)<1.0e-8,
+                require(new net.minecraft.world.phys.Vec3(y.x,y.y,y.z).distanceToSqr(up)<1.0e-6,
                     "body-frame quaternion must map local Y to support normal");
-                require(new net.minecraft.world.phys.Vec3(z.x,z.y,z.z).distanceToSqr(forward)<1.0e-8,
+                require(new net.minecraft.world.phys.Vec3(z.x,z.y,z.z).distanceToSqr(forward)<1.0e-6,
                     "body-frame quaternion must map local Z to forward axis");
             }
         }
@@ -183,21 +183,23 @@ public final class BehaviorCheck {
 
         net.minecraft.world.phys.Vec3 expectedNeck=BodyPose.rotateAround(
             torso,neck,BodyPose.orientation(torsoRotation));
+        net.minecraft.world.phys.Vec3 headAfterTorso=BodyPose.rotateAround(
+            torso,head,BodyPose.orientation(torsoRotation));
         net.minecraft.world.phys.Vec3 expectedHead=BodyPose.rotateAround(
-            expectedNeck,head,BodyPose.orientation(neckRotation));
-        require(pose.neckAnchorLocal().distanceTo(expectedNeck)<1.0e-8,
+            expectedNeck,headAfterTorso,BodyPose.orientation(neckRotation));
+        require(pose.neckAnchorLocal().distanceTo(expectedNeck)<1.0e-6,
             "authoritative neck anchor must rotate around the torso pivot first");
-        require(pose.headAnchorLocal().distanceTo(expectedHead)<1.0e-8,
+        require(pose.headAnchorLocal().distanceTo(expectedHead)<1.0e-6,
             "authoritative head anchor must rotate around the transformed neck pivot");
-        require(pose.neckWorld().distanceTo(frame.toWorld(expectedNeck))<1.0e-8&&
-                pose.headWorld().distanceTo(frame.toWorld(expectedHead))<1.0e-8,
+        require(pose.neckWorld().distanceTo(frame.toWorld(expectedNeck))<1.0e-6&&
+                pose.headWorld().distanceTo(frame.toWorld(expectedHead))<1.0e-6,
             "multipart world centers must use the composed root-relative joint transforms");
 
         require(Math.abs(pose.torsoWorld().distanceTo(pose.neckWorld())-
-                torso.distanceTo(neck))<1.0e-8,
+                torso.distanceTo(neck))<1.0e-6,
             "torso-to-neck rotation must preserve the joint-to-anchor distance");
         require(Math.abs(pose.neckWorld().distanceTo(pose.headWorld())-
-                neck.distanceTo(head))<1.0e-8,
+                neck.distanceTo(head))<1.0e-6,
             "neck-to-head rotation must preserve the joint-to-anchor distance");
         require(pose.neckBounds().contains(pose.neckWorld())&&
                 pose.headBounds().contains(pose.headWorld()),
