@@ -327,12 +327,40 @@ public final class MultipartProbeGameTests {
             }
 
             BodyPose pose = hunter.bodyPose();
+            AnatomyPose anatomy=hunter.anatomyPose();
+            AnatomyRegion[] regions={AnatomyRegion.SKULL,AnatomyRegion.NECK,AnatomyRegion.TORSO};
+            for(int i=0;i<parts.length;i++){
+                AnatomyPose.PartPose solved=anatomy.require(regions[i]);
+                require(parts[i].getBoundingBox().equals(solved.worldBounds()),
+                    "Each multipart broad-phase bound must be derived from its exact oriented mesh, not a hand-sized sphere.");
+                require(parts[i].getBoundingBox().contains(solved.worldCenter()),
+                    "Each anatomical region must contain its authoritative mesh center.");
+            }
             require(parts[0].getBoundingBox().contains(pose.headWorld()),
                 "HEAD hit volume must follow the authoritative head anchor.");
             require(parts[1].getBoundingBox().contains(pose.neckWorld()),
                 "NECK hit volume must follow the authoritative neck anchor.");
             require(parts[2].getBoundingBox().contains(pose.torsoWorld()),
                 "TORSO hit volume must follow the authoritative torso anchor.");
+
+            AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
+            org.joml.Vector3f forward=skull.worldOrientation().transform(new org.joml.Vector3f(0,0,1));
+            Vec3 rayStart=skull.worldCenter().subtract(forward.x*2,forward.y*2,forward.z*2);
+            Vec3 rayEnd=skull.worldCenter().add(forward.x*2,forward.y*2,forward.z*2);
+            AnatomyPose.RayHit nearest=hunter.pickAnatomyRegion(rayStart,rayEnd).orElseThrow(
+                ()->new IllegalStateException("A ray through the skull anchor must resolve a precise region."));
+            Hunter.HitRegion selected=switch(nearest.region()){
+                case SKULL -> Hunter.HitRegion.HEAD;
+                case NECK -> Hunter.HitRegion.NECK;
+                case TORSO -> Hunter.HitRegion.TORSO;
+                default -> throw new IllegalStateException("Unresolved region entered the narrow-phase picker.");
+            };
+            require(hunter.resolvesAnatomicalRay(selected,rayStart,rayEnd),
+                "Server narrow phase must accept the nearest selected region on the authoritative ray.");
+            Hunter.HitRegion wrong=selected==Hunter.HitRegion.HEAD?Hunter.HitRegion.TORSO:Hunter.HitRegion.HEAD;
+            require(!hunter.resolvesAnatomicalRay(wrong,rayStart,rayEnd),
+                "Server narrow phase must reject a broad-phase child that is not the nearest actual mesh hit.");
+
             AABB culling = hunter.getBoundingBoxForCulling();
             require(culling.contains(pose.headWorld()) && culling.contains(pose.neckWorld()) &&
                     culling.contains(pose.torsoWorld()),
