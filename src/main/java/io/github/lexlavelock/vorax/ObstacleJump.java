@@ -38,6 +38,19 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
             state.is(GlassBreaching.BREACHABLE_GLASS);
     }
 
+    /**
+     * Surface encodes a one-block obstruction as a supported rise followed
+     * by a level step across its top. That route is a take-off opportunity,
+     * not a command to crawl up the vertical face one graph node at a time.
+     */
+    static boolean isOneBlockRise(Surface.Step first,Surface.Step following){
+        return first!=null&&following!=null&&
+            first.face()==Direction.DOWN&&first.grade()==1&&
+            following.face()==Direction.DOWN&&following.grade()==0&&
+            first.pos().getY()==following.pos().getY()&&
+            first.pos().distManhattan(following.pos())==1;
+    }
+
     static ObstacleJump find(Hunter hunter,BlockPos target){
         if(target==null||hunter.side()!=Direction.DOWN||!hunter.onGround()||
             hunter.action()!=Hunter.IDLE||hunter.entry()!=0||hunter.bracing()||

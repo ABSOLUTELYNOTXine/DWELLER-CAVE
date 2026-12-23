@@ -1815,6 +1815,10 @@ public final class Hunter extends Monster {
             nextPlan=tickCount+(phase()==Phase.STALK?21:connected?5:10);
         }
         if(edge==null&&!path.isEmpty())edge=path.removeFirst();
+        // A one-block rise is handled by the swept non-combat jump planner.
+        // Do this before the route consumes the lip as ordinary locomotion.
+        if(ObstacleJump.isOneBlockRise(edge,path.peekFirst())&&
+            tickCount>=nextObstacleJump&&startObstacleJump())return;
         // A cached route may have lost its floor, or gained a barricade.
         // Check only the immediate destination. Stair lips have no floor.
         if(edge!=null&&edge.grade()==0&&(path.isEmpty()||path.getFirst().grade()!=-1)){
@@ -1966,8 +1970,12 @@ public final class Hunter extends Monster {
         return phase()==Phase.HUNT||phase()==Phase.STALK||phase()==Phase.FLEE||phase()==Phase.BANK;
     }
     private boolean startObstacleJump(){
+        boolean preparedRise=ObstacleJump.isOneBlockRise(edge,path.peekFirst());
+        boolean stableLaunch=preparedRise
+            ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
+            :stable();
         if(obstacleJump!=null||jump!=null||!locomotionJumpPhase()||side()!=Direction.DOWN||
-            !onGround()||action()!=IDLE||!stable()||!upright()||block!=null||
+            !onGround()||action()!=IDLE||!stableLaunch||!upright()||block!=null||
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
             tickCount<landAt||tickCount<nextObstacleJump)return false;
         ObstacleJump plan=ObstacleJump.find(this,goal);

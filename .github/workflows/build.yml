@@ -57,7 +57,8 @@ jobs:
           $successMarkers = @(
             "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage",
             "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage",
-            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey"
+            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
+            "VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {
