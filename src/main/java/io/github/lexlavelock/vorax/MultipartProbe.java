@@ -65,9 +65,9 @@ public final class MultipartProbe extends Pig {
         Vec3 root=position();
 
         // The three volumes are deliberately separated and easy to inspect with F3+B.
-        torso.moveTo(root.add(forward.scale(-.04)).add(0,.45,0));
-        neck.moveTo(root.add(forward.scale(.34)).add(0,.91,0));
-        head.moveTo(root.add(forward.scale(.70)).add(0,1.43,0));
+        torso.placeAtCenter(root.add(forward.scale(-.04)).add(0,.45,0));
+        neck.placeAtCenter(root.add(forward.scale(.34)).add(0,.91,0));
+        head.placeAtCenter(root.add(forward.scale(.70)).add(0,1.43,0));
     }
 
     @Override
@@ -117,7 +117,7 @@ public final class MultipartProbe extends Pig {
             refreshDimensions();
         }
 
-        void moveTo(Vec3 center){
+        void placeAtCenter(Vec3 center){
             xo=getX();yo=getY();zo=getZ();
             xOld=xo;yOld=yo;zOld=zo;
             setPos(center.x,center.y-size.height*.5,center.z);
