@@ -72,6 +72,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Audit Forge 1.20.x `IForgeEntity` / `PartEntity`, server/client part registration, level AABB queries, and player attack redirection.
 - [ ] Confirm `ServerboundInteractPacket#getTarget(...)` resolves child-part IDs in the pinned Forge 47.4.28 runtime.
 - [x] Add a separate summonable `MultipartProbe` with cached HEAD, NECK, and TORSO parts, no independent save/spawn packet, and parent NBT hit markers.
+- [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
 - [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
 - [ ] Only after that test passes, add head, neck, and torso parts to `Hunter` and bind them to authoritative pose data.
 - [ ] Implement independent head, neck, and torso hit volumes based on authoritative pose data.
