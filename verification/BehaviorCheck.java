@@ -479,13 +479,14 @@ public final class BehaviorCheck {
                     skullForward.x*2,skullForward.y*2,skullForward.z*2);
                 require(anatomy.rayPick(missStart,missEnd).isEmpty(),
                     "a parallel ray outside every solved anatomy region must not select a hitbox");
-                require(anatomy.region(AnatomyRegion.MUZZLE).isEmpty()&&
-                        anatomy.region(AnatomyRegion.BRIDGE).isEmpty()&&
+                require(anatomy.region(AnatomyRegion.MUZZLE).isPresent()&&
+                        anatomy.region(AnatomyRegion.BRIDGE).isPresent()&&
                         anatomy.region(AnatomyRegion.JAW).isEmpty(),
-                    "unsolved facial submeshes must remain absent instead of inheriting fabricated transforms");
+                    "fixed muzzle and bridge meshes must have authoritative regions while the animated jaw stays unresolved");
                 require(anatomy.worldBounds(AnatomyRegion.LEFT_PALM).isPresent()&&
-                        anatomy.worldBounds(AnatomyRegion.MUZZLE).isEmpty(),
-                    "only regions with authoritative transforms may publish world bounds");
+                        anatomy.worldBounds(AnatomyRegion.MUZZLE).isPresent()&&
+                        anatomy.worldBounds(AnatomyRegion.JAW).isEmpty(),
+                    "only solved regions may publish world bounds, including fixed facial meshes");
                 require(!anatomy.contains(AnatomyRegion.MUZZLE,skull.worldCenter())&&
                         !anatomy.intersectsSegment(AnatomyRegion.JAW,
                             skull.worldCenter(),torso.worldCenter()),

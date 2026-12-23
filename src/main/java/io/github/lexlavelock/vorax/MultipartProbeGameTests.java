@@ -16,6 +16,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.Snowball;
@@ -26,8 +27,9 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Server-side integration coverage for the isolated Forge multipart probe and
- * production Hunter anatomy regions, OBB queries, projectile damage and critical hits.
- * Live client tracking and network attack dispatch remain separate acceptance tests.
+ * production Hunter anatomy regions, OBB queries, projectile damage and native
+ * Player.attack critical handling. Live client tracking and network dispatch remain
+ * separate acceptance tests.
  */
 @GameTestHolder(Vorax.ID)
 public final class MultipartProbeGameTests {
@@ -471,6 +473,13 @@ public final class MultipartProbeGameTests {
         player.setXRot((float)-Math.toDegrees(Math.asin(direction.y)));
     }
 
+    private static void chargeAttack(Player player){
+        player.resetAttackStrengthTicker();
+        for(int tick=0;tick<24;tick++)player.tick();
+        require(player.getAttackStrengthScale(.5F)>.9F,
+            "The test player must have a fully charged attack before striking a multipart child.");
+    }
+
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
     public static void hunterMultipartCriticalHits(GameTestHelper helper) {
@@ -478,35 +487,35 @@ public final class MultipartProbeGameTests {
         hunter.setNoAi(true);
         hunter.setNoGravity(true);
         var attacker=FakePlayerFactory.getMinecraft(helper.getLevel());
+        attacker.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(10.0D);
+        attacker.setNoGravity(true);
         float[] ordinaryDamage={0.0F};
 
         helper.runAtTickTime(1,()->{
+            chargeAttack(attacker);
             aimAt(attacker,hunter.anatomyPose().require(AnatomyRegion.SKULL));
             attacker.setSprinting(false);
             attacker.setOnGround(true);
             attacker.fallDistance=0.0F;
             float before=hunter.getHealth();
-            require(hunter.getParts()[0].hurt(
-                helper.getLevel().damageSources().playerAttack(attacker),10.0F),
-                "A grounded melee strike must damage the parent through its skull part.");
+            attacker.attack(hunter.getParts()[0]);
             ordinaryDamage[0]=before-hunter.getHealth();
             require(Math.abs(ordinaryDamage[0]-10.0F)<.05F,
-                "A grounded multipart strike must retain ordinary damage.");
+                "Forge Player.attack must deliver one ordinary fully charged strike through the skull PartEntity.");
         });
 
         helper.runAtTickTime(24,()->{
             hunter.setHealth(hunter.getMaxHealth());
+            chargeAttack(attacker);
             aimAt(attacker,hunter.anatomyPose().require(AnatomyRegion.SKULL));
             attacker.setSprinting(false);
             attacker.setOnGround(false);
             attacker.fallDistance=1.0F;
             float before=hunter.getHealth();
-            require(hunter.getParts()[0].hurt(
-                helper.getLevel().damageSources().playerAttack(attacker),10.0F),
-                "A falling melee strike must damage the parent through its skull part.");
+            attacker.attack(hunter.getParts()[0]);
             float criticalDamage=before-hunter.getHealth();
             require(criticalDamage>ordinaryDamage[0]*1.45F&&criticalDamage<ordinaryDamage[0]*1.55F,
-                "Multipart melee must apply the standard 1.5x critical modifier exactly once.");
+                "Forge Player.attack must apply its native 1.5x CriticalHitEvent modifier exactly once through PartEntity.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterMultipartCriticalHits");
             helper.succeed();
         });

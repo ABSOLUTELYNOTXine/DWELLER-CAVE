@@ -23,7 +23,6 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.*;
@@ -31,7 +30,6 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.event.ForgeEventFactory;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -516,23 +514,9 @@ public final class Hunter extends Monster {
         return clearAnatomicalProjectileHit(projectile,current,current);
     }
 
-    static float playerCriticalDamageModifier(Player attacker,Entity selectedPart){
-        boolean vanillaCritical=attacker.getAttackStrengthScale(.5F)>.9F&&
-            attacker.fallDistance>0.0F&&!attacker.onGround()&&
-            !attacker.onClimbable()&&!attacker.isInWater()&&
-            !attacker.hasEffect(MobEffects.BLINDNESS)&&!attacker.isPassenger()&&
-            !attacker.isSprinting();
-        var critical=ForgeHooks.getCriticalHit(attacker,selectedPart,
-            vanillaCritical,vanillaCritical?1.5F:1.0F);
-        float modifier=critical==null?1.0F:critical.getDamageModifier();
-        return Float.isFinite(modifier)&&modifier>=0.0F?modifier:1.0F;
-    }
-
     private boolean hurtFromPart(HitRegion requestedRegion,DamageSource source,float amount){
         if(requestedRegion==null||source==null||!Float.isFinite(amount)||amount<=0.0F)return false;
         HitRegion resolvedRegion=requestedRegion;
-        Vec3 impactPoint=null;
-        float criticalModifier=1.0F;
         boolean playerMelee=source.getEntity() instanceof Player&&
             source.getDirectEntity()==source.getEntity();
         Entity direct=source.getDirectEntity();
@@ -541,7 +525,6 @@ public final class Hunter extends Monster {
             AnatomyPose.RayHit hit=projectileHit(projectile);
             if(hit==null)return false;
             resolvedRegion=hitRegion(hit.region());
-            impactPoint=hit.point();
             if(resolvedRegion==null)return false;
         }else if(playerMelee){
             Player attacker=(Player)source.getEntity();
@@ -553,16 +536,12 @@ public final class Hunter extends Monster {
             AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
             if(hit==null||!Encounter.clear(level(),start,hit.point(),attacker))return false;
             resolvedRegion=hitRegion(hit.region());
-            impactPoint=hit.point();
             if(resolvedRegion==null)return false;
 
-            // Forge's normal Player.attack critical branch requires a
-            // LivingEntity target. Multipart children are PartEntity, so
-            // reproduce the Forge CriticalHitEvent against the selected child.
-            amount+=EnchantmentHelper.getDamageBonus(attacker.getMainHandItem(),getMobType())*
-                attacker.getAttackStrengthScale(.5F);
-            criticalModifier=playerCriticalDamageModifier(attacker,anatomyParts[resolvedRegion.ordinal()]);
-            amount*=criticalModifier;
+            // Forge 1.20.1 Player.attack has already calculated weapon bonuses
+            // and fired CriticalHitEvent before it calls PartEntity.hurt.
+            // Keep its final amount intact: applying either modifier here would
+            // multiply damage twice when this child delegates it to the parent.
         }else{
             // Explosions and area damage can query several overlapping child
             // bounds. A shared DamageSource is delegated only once per server
@@ -579,14 +558,6 @@ public final class Hunter extends Monster {
             if(!playerMelee&&!(direct instanceof Projectile)){
                 lastMultipartDamageSource=source;
                 lastMultipartDamageGameTime=level().getGameTime();
-            }
-            if(playerMelee&&impactPoint!=null&&criticalModifier>1.0F){
-                ServerLevel serverLevel=(ServerLevel)level();
-                serverLevel.sendParticles(ParticleTypes.CRIT,impactPoint.x,impactPoint.y,
-                    impactPoint.z,6,.14,.14,.14,.025);
-                level().playSound(null,impactPoint.x,impactPoint.y,impactPoint.z,
-                    net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_CRIT,
-                    net.minecraft.sounds.SoundSource.PLAYERS,.85F,1.0F);
             }
         }
         return accepted;
