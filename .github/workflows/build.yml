@@ -61,6 +61,7 @@ jobs:
             "VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise",
             "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
             "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling",
+            "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
             "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall"
           )
           foreach ($successMarker in $successMarkers) {
