@@ -120,6 +120,8 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(1, () -> {
             hunter.setPos(2.5, 2.0, 6.5);
+            hunter.entityData.set(Hunter.BODY, Hunter.TALL);
+            hunter.entityData.set(Hunter.SIDE, net.minecraft.core.Direction.DOWN.ordinal());
             hunter.setOnGround(true);
             BlockPos destination = new BlockPos(8, 2, 6);
             require(hunter.side() == net.minecraft.core.Direction.DOWN,
