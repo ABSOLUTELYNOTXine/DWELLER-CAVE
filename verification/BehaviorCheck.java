@@ -436,7 +436,7 @@ public final class BehaviorCheck {
             "wildlife can be acquired when no player target exists");
         require(!BehaviorRules.mayAcquireWildlife(true),
             "a player target must always take priority over wildlife");
-        require(WildlifePrey.biteDamage(18.0f)==8.1f,
+        require(Math.abs(WildlifePrey.biteDamage(18.0f)-8.1f)<1.0e-5f,
             "wildlife bites must use the dedicated non-lethal-to-large-prey damage scale");
         require(WildlifePrey.biteDamage(0.0f)==3.0f,
             "wildlife damage must retain a safe minimum");
