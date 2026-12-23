@@ -650,9 +650,7 @@ public final class Hunter extends Monster {
 
             if(source.proximalLocal().distanceToSqr(source.distalLocal())<1.0e-12){
                 anatomyClearance.beginRigid();
-                if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM)
-                    anatomyClearance.include(transform,shape.width(),shape.depth(),shape.height());
-                else anatomyClearance.include(transform,shape.width(),shape.height(),shape.depth());
+                anatomyClearance.include(transform,shape.width(),shape.height(),shape.depth());
                 anatomyClearance.fitRigid(transform);
                 Vec3 adjustedModel=new Vec3(transform.m30(),transform.m31(),transform.m32());
                 Vec3 adjustedLocal=BodyPose.rotateAround(pivot,adjustedModel,inverseFrame);
@@ -665,9 +663,7 @@ public final class Hunter extends Monster {
                 // Use the same oriented-mesh bone solver as Skin.Rig.Box.fit().
                 // It may slide the bone or rotate it into a free cave axis, but
                 // it never changes the authored mesh length or its pixel density.
-                if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM)
-                    anatomyClearance.bone(transform,shape.width(),shape.depth(),shape.height());
-                else anatomyClearance.bone(transform,shape.width(),shape.height(),shape.depth());
+                anatomyClearance.bone(transform,shape.width(),shape.height(),shape.depth());
                 Vec3 adjustedModel=new Vec3(transform.m30(),transform.m31(),transform.m32());
                 Vec3 modelAxis=new Vec3(transform.m10(),transform.m11(),transform.m12()).normalize();
                 double halfLength=(shape.height()-.065)*.5;
