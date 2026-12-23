@@ -15,22 +15,27 @@ public final class BehaviorCheck {
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way surface state identity, behavior profile distribution, fallback and social-memory persistence.");
+        System.out.println("Checked compact six-way surface costs, behavior profile distribution, fallback and social-memory persistence.");
     }
 
     private static void checkSurfaceAttachmentStates(){
-        long position=new net.minecraft.core.BlockPos(-17,63,2048).asLong();
-        java.util.Set<Surface.StateKey> states=new java.util.HashSet<>();
+        net.minecraft.core.BlockPos position=new net.minecraft.core.BlockPos(-17,63,2048);
+        Surface.StateCosts costs=new Surface.StateCosts();
         for(net.minecraft.core.Direction face:net.minecraft.core.Direction.values()){
-            states.add(new Surface.StateKey(position,face));
+            costs.put(position,face,face.ordinal()+1.0);
         }
-        require(states.size()==6,"same block must retain six distinct attachment states");
-        require(states.contains(new Surface.StateKey(position,net.minecraft.core.Direction.DOWN)),
-            "floor attachment key");
-        require(states.contains(new Surface.StateKey(position,net.minecraft.core.Direction.UP)),
-            "ceiling attachment key");
-        require(!states.contains(new Surface.StateKey(position+1,net.minecraft.core.Direction.DOWN)),
-            "different block position key");
+        for(net.minecraft.core.Direction face:net.minecraft.core.Direction.values()){
+            require(costs.get(position,face)==face.ordinal()+1.0,
+                "same block must retain independent "+face+" attachment cost");
+        }
+        net.minecraft.core.BlockPos other=position.above();
+        require(Double.isInfinite(costs.get(other,net.minecraft.core.Direction.DOWN)),
+            "different block position must have an independent cost array");
+        costs.put(position,net.minecraft.core.Direction.DOWN,.25);
+        require(costs.get(position,net.minecraft.core.Direction.DOWN)==.25,
+            "face cost update");
+        require(costs.get(position,net.minecraft.core.Direction.UP)==net.minecraft.core.Direction.UP.ordinal()+1.0,
+            "up attachment cost must survive down update");
     }
 
     private static void checkProfiles(){
