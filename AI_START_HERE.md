@@ -39,7 +39,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine and custom movement.
-- Forge multipart APIs are source-audited, but `Hunter` still has one root AABB; do not assume regional hitboxes are implemented.
+- Forge multipart APIs are source-audited and a separate `MultipartProbe` tests three regions; `Hunter` still has one root AABB. Do not assume production regional hitboxes are implemented.
 - `Surface` provides a custom support-surface route graph for floors, walls, and ceilings. Route costs are keyed by both block position and attachment face, with a deterministic check for all six attachment states.
 - `Pounce` handles attack lunges and selected elevated drops with both body and head/neck clearance checks; it is not a general obstacle-jump planner.
 - `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.

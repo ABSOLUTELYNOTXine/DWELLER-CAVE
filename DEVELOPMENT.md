@@ -57,6 +57,16 @@ Both commands require a player with permission level 2. The old `/maw` prefix st
 
 For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creature. This skips the warning sequence and the opening roam.
 
+## Multipart probe
+
+Use `/summon vorax:multipart_probe ~ ~ ~` in a disposable Forge 1.20.1 world. Toggle F3+B to see the three child hitboxes. Attack head, neck, and torso separately, then inspect the parent:
+
+```mcfunction
+/data get entity @e[type=vorax:multipart_probe,sort=nearest,limit=1] ForgeData
+```
+
+The `LastPartHit` marker should match the selected segment and `PartHitCount` should increase once per accepted hit. Repeat in dedicated-server multiplayer. The probe is separate from the production Hunter and is not evidence of production multipart integration.
+
 ## Verification
 
 The Gradle `check` task runs as part of `build`. GitHub Actions runs the build on Windows Server 2022 with JDK 17 for pushes to `main` and `port/**`, pull requests, and manual dispatches.

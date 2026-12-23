@@ -28,7 +28,7 @@ The Forge 1.20.x source patches show:
 
 ## Selection and damage routing
 
-The Forge patch to `Player.attack(Entity)` explicitly recognizes `PartEntity<?> ` and resolves its parent for attack processing. Forge's debug `PartEntityTest` demonstrates a selectable part that delegates `hurt(DamageSource, float)` to its parent.
+The Forge patch to `Player.attack(Entity)` first invokes `hurt(...)` on the selected `PartEntity`. The Forge debug `PartEntityTest` demonstrates the region-preserving route: the part's `hurt(DamageSource, float)` delegates to its parent exactly once. Later in `Player.attack`, Forge resolves the part's parent for post-hit weapon durability/enchantment handling; that later lookup does not replace the initial part damage target.
 
 The intended route is:
 
@@ -42,6 +42,8 @@ The intended route is:
 
 ## Part construction and packet IDs
 
+This repository now includes a separate `vorax:multipart_probe` test entity based on the Forge debug example. It has HEAD, NECK, and TORSO parts and records `LastPartHit` / `PartHitCount` in the parent Forge persistent data. The probe does not modify the production `Hunter`.
+
 Forge's debug `PartEntityTest` uses this pattern:
 
 - Construct and cache child objects in the parent constructor.
@@ -51,7 +53,7 @@ Forge's debug `PartEntityTest` uses this pattern:
 - Override `is(Entity)` so the part recognizes itself and its parent.
 - Return `false` from `shouldBeSaved()`.
 - Do not spawn child packets independently; the example's `getAddEntityPacket()` throws `UnsupportedOperationException`.
-- Override the parent's `recreateFromPacket(ClientboundAddEntityPacket)` and assign deterministic child IDs relative to the parent packet ID.
+- Override the parent's `recreateFromPacket(ClientboundAddEntityPacket)` and assign child IDs using the same `i + packet.getId()` pattern as the Forge 1.20.x debug example.
 
 This is a reference pattern, not proof that Raymond's exact pose and multiplayer lifecycle already work. The child ID scheme must be exercised against the pinned Forge build.
 
@@ -69,6 +71,17 @@ The planned order is:
 6. Refine broad AABB candidates against oriented hit regions only if in-game tests require it.
 
 Multipart parts are for hit selection. They are **not** a replacement for the world-block collider, soft body constraints, or a server-authoritative head sweep.
+
+## Probe test procedure
+
+1. In a Forge 1.20.1 world, run `/summon vorax:multipart_probe ~ ~ ~`.
+2. Toggle F3+B and confirm the three child boxes are distinct and follow the parent.
+3. Attack head, neck, and torso separately.
+4. Run `/data get entity @e[type=vorax:multipart_probe,sort=nearest,limit=1] ForgeData`.
+5. Confirm `LastPartHit` matches the selected region and `PartHitCount` increments once per accepted hit.
+6. Repeat with a dedicated server and remote client to verify server target-ID resolution.
+
+The probe's presence and successful compilation do not establish that the live packet path works. Record the in-game results separately.
 
 ## Required acceptance tests
 

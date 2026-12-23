@@ -53,5 +53,6 @@
   "vorax.configuration.impactRagdoll": "Impact ragdolls",
   "vorax.configuration.impactRagdoll.tooltip": "Use Ragdollified for impacts when installed.",
   "vorax.configuration.feedOnZombies": "Hunt zombies",
-  "vorax.configuration.feedOnZombies.tooltip": "Allow Vorax to feed on zombies in the dark."
+  "vorax.configuration.feedOnZombies.tooltip": "Allow Vorax to feed on zombies in the dark.",
+  "entity.vorax.multipart_probe": "Multipart Hitbox Probe"
 }

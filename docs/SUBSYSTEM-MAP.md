@@ -16,7 +16,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 
 ## Forge multipart API status
 
-The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). Forge provides parent-managed `PartEntity` children, server/client registration, part-aware AABB queries, and parent-directed player attack handling. This repository has not yet added multipart children to `Hunter`; the network target-ID resolver and dedicated multiplayer lifecycle test remain open.
+The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). A separate `MultipartProbe` now exercises cached head/neck/torso `PartEntity` children without changing `Hunter`. Forge provides server/client registration and part-aware AABB queries. Live packet target-ID, add/remove, and dedicated multiplayer hit-routing tests remain open.
 
 ## Personality and environmental systems
 

@@ -36,6 +36,7 @@ public final class VoraxClient {
     }
     static void register(EntityRenderersEvent.RegisterRenderers event){
         event.registerEntityRenderer(Vorax.TYPE.get(),Skin::new);
+        event.registerEntityRenderer(Vorax.MULTIPART_PROBE.get(),PigRenderer::new);
         event.registerEntityRenderer(Vorax.REMAINS.get(),RemainsRenderer::new);
     }
 }
