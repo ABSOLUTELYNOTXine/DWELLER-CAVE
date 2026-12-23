@@ -3063,6 +3063,7 @@ public final class Hunter extends Monster {
     private static final class HunterPart extends PartEntity<Hunter> {
         private final HitRegion region;
         private EntityDimensions size=EntityDimensions.scalable(.002f,.002f);
+        private boolean pickable=true;
 
         HunterPart(Hunter parent,HitRegion region){
             super(parent);
@@ -3086,10 +3087,12 @@ public final class Hunter extends Monster {
             setPos(center.x,center.y-size.height*.5,center.z);
         }
 
+        void setPickable(boolean value){pickable=value;}
+
         @Override protected void defineSynchedData(){}
         @Override protected void readAdditionalSaveData(CompoundTag tag){}
         @Override protected void addAdditionalSaveData(CompoundTag tag){}
-        @Override public boolean isPickable(){return true;}
+        @Override public boolean isPickable(){return pickable;}
 
         @Override
         public boolean hurt(DamageSource source,float amount){
