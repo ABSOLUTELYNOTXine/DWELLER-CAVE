@@ -1190,7 +1190,10 @@ public final class BehaviorCheck {
                 new org.joml.Quaternionf().rotationZ(.6f)))>.9999,
             "Same-tick snapshot interpolation must blend orientation as well as position.");
 
-        snapshots.update(java.util.Map.of(region,second),40);
+        BodyPose.MeshPose equivalentSecond=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(2,0,0),
+            new org.joml.Quaternionf().rotationZ(1.2f));
+        snapshots.update(java.util.Map.of(region,equivalentSecond),40);
         BodyPose.MeshPose stable=snapshots.interpolate(.5).get(region);
         require(Math.abs(stable.resolvedLocalCenter().x-1)<1.0e-9,
             "Repeated identical network data must not reset the interpolation history each render.");
