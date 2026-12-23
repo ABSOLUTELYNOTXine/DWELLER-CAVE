@@ -16,6 +16,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -1148,7 +1151,7 @@ public final class Hunter extends Monster {
     private boolean wildlifeStep(ServerLevel level){
         if(wildlifeStrikeTarget!=null)return true;
         if(wildlifeTarget==null){
-            if(!acquireWildlife(level))return false;
+            if(!BehaviorRules.mayAcquireWildlife(prey!=null)||!acquireWildlife(level))return false;
         }
         LivingEntity target=wildlifeTarget;
         if(!WildlifePrey.eligible(this,target)){
@@ -1170,7 +1173,8 @@ public final class Hunter extends Monster {
             nextWildlifeScan=tickCount+34;
             return false;
         }
-        entityData.set(GAZE,target.getId());
+        if(seen)entityData.set(GAZE,target.getId());
+        else if(entityData.get(GAZE)==target.getId())entityData.set(GAZE,-1);
 
         if(curious()){
             if(tickCount>=wildlifeObserveUntil){
@@ -1183,7 +1187,10 @@ public final class Hunter extends Monster {
                 if(action()==IDLE&&tickCount>=nextIdleSense){act(LISTEN,22);nextIdleSense=tickCount+36;}
                 return true;
             }
-            return approachWildlife(level,.125,.4);
+            if(!approachWildlife(level,.125,.4)){
+                clearWildlifeTarget();nextWildlifeScan=tickCount+30;return false;
+            }
+            return true;
         }
 
         if(seen&&wildlifeInBiteReach(target)&&action()==IDLE&&tickCount>=wildlifeNextAttack&&stable()){
@@ -1199,7 +1206,10 @@ public final class Hunter extends Monster {
 
         double stop=seen?1.45:.35;
         double speed=aggressive()?.36:.265;
-        return approachWildlife(level,speed,stop);
+        if(!approachWildlife(level,speed,stop)){
+            clearWildlifeTarget();nextWildlifeScan=tickCount+30;return false;
+        }
+        return true;
     }
 
     private void advanceWildlifeBite(){
@@ -1210,8 +1220,12 @@ public final class Hunter extends Monster {
             return;
         }
         if(tickCount<wildlifeHitAt){
-            if(seesWildlife(target))face(target.position());
-            else if(wildlifeCommitment!=null)face(wildlifeCommitment);
+            if(seesWildlife(target)){
+                entityData.set(GAZE,target.getId());face(target.position());
+            }else{
+                if(entityData.get(GAZE)==target.getId())entityData.set(GAZE,-1);
+                if(wildlifeCommitment!=null)face(wildlifeCommitment);
+            }
             return;
         }
 

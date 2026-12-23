@@ -432,12 +432,10 @@ public final class BehaviorCheck {
             "unapproved livestock must not be silently added as prey");
         require(!WildlifePrey.supports(net.minecraft.world.entity.EntityType.ZOMBIE),
             "the dedicated zombie feeding detour must remain separate");
-        require(BehaviorRules.mayAcquireWildlife(false,false),
-            "wildlife can be acquired when no player or committed wildlife target exists");
-        require(!BehaviorRules.mayAcquireWildlife(true,false),
+        require(BehaviorRules.mayAcquireWildlife(false),
+            "wildlife can be acquired when no player target exists");
+        require(!BehaviorRules.mayAcquireWildlife(true),
             "a player target must always take priority over wildlife");
-        require(!BehaviorRules.mayAcquireWildlife(false,true),
-            "a valid wildlife target must remain committed during routine scans");
     }
 
     private static void checkAmbientEvidence(){

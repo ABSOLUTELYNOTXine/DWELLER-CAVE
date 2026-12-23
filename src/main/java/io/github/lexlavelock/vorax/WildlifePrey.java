@@ -4,9 +4,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.AgeableMob;
-import net.minecraft.world.entity.animal.Cow;
-import net.minecraft.world.entity.animal.Sheep;
-import net.minecraft.world.entity.npc.Villager;
 
 /** Eligibility for cave wildlife; deliberately separate from player capture and combat. */
 final class WildlifePrey {
