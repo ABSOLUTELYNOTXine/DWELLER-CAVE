@@ -672,18 +672,10 @@ public final class BehaviorCheck {
     }
 
     private static void checkPreyCommitment(){
-        require(!BehaviorRules.mayScanForReplacement(true,false,false,true),
-            "retreat must keep its valid prey instead of switching on a routine scan");
-        require(!BehaviorRules.mayScanForReplacement(false,true,false,true),
-            "a committed stare-down must not silently switch prey");
-        require(!BehaviorRules.mayScanForReplacement(false,false,true,true),
-            "a hunter in a hiding corner must not replace a valid prey during its cover/listen sequence");
-        require(BehaviorRules.mayScanForReplacement(true,false,false,false),
-            "an invalid prey must allow reacquisition during retreat");
-        require(BehaviorRules.mayScanForReplacement(false,true,false,false),
-            "an invalid prey must allow reacquisition during a stare-down");
-        require(!BehaviorRules.mayScanForReplacement(false,false,false,true),
-            "open stalking must keep its chosen prey until that prey becomes invalid");
+        require(!BehaviorRules.mayAcquireReplacement(true),
+            "a valid current prey must never be replaced by a routine scan");
+        require(BehaviorRules.mayAcquireReplacement(false),
+            "an invalid current prey must allow reacquisition in any behavior phase");
     }
 
     private static void checkIdleWanderRouteExhaustion(){
@@ -800,6 +792,11 @@ public final class BehaviorCheck {
         require(BehaviorProfile.fromId(1)==BehaviorProfile.ORDINARY,"ordinary profile id");
         require(BehaviorProfile.fromId(2)==BehaviorProfile.AGGRESSIVE,"aggressive profile id");
         require(BehaviorProfile.fromId(-1)==BehaviorProfile.ORDINARY,"legacy profile fallback");
+        require("calm".equals(BehaviorProfile.CURIOUS.displayName()),
+            "legacy curious ID 0 must use the approved player-facing calm name");
+        require("ordinary".equals(BehaviorProfile.ORDINARY.displayName())&&
+                "aggressive".equals(BehaviorProfile.AGGRESSIVE.displayName()),
+            "ordinary and aggressive player-facing profile names must remain stable");
         require(BehaviorProfile.roll(RandomSource.create(17),0,0,0)==BehaviorProfile.ORDINARY,
             "zero-weight fallback");
 

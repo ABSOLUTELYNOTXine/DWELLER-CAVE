@@ -1102,8 +1102,7 @@ public final class Hunter extends Monster {
         }
         if(tickCount<quietUntil)return;
         // Don't change victims while listening in cover unless the original one leaves.
-        if(tickCount>=nextScan&&BehaviorRules.mayScanForReplacement(
-                phase()==Phase.RETREAT,phase()==Phase.STANDOFF,corner!=null,valid(prey)))scan(l);
+        if(tickCount>=nextScan&&BehaviorRules.mayAcquireReplacement(valid(prey)))scan(l);
         if(!valid(prey)){
             if(roaming!=null)endRoam();
             closeTicks=0;lookAtPrey(false);

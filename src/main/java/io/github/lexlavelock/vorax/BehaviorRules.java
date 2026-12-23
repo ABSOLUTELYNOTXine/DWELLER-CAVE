@@ -6,8 +6,8 @@ import net.minecraft.core.BlockPos;
 final class BehaviorRules {
     private BehaviorRules(){}
 
-    static boolean mayScanForReplacement(boolean retreat,boolean standoff,boolean covered,boolean preyValid){
-        return !preyValid;
+    static boolean mayAcquireReplacement(boolean currentPreyValid){
+        return !currentPreyValid;
     }
 
     static boolean idleWanderRouteExhausted(BlockPos goal,BlockPos planned,boolean connected,

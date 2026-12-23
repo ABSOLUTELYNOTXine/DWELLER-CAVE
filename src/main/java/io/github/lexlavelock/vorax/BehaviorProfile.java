@@ -4,14 +4,16 @@ import net.minecraft.util.RandomSource;
 
 /** Personality is an individual property of a Hunter, not a separate entity type. */
 enum BehaviorProfile {
-    CURIOUS(0),
-    ORDINARY(1),
-    AGGRESSIVE(2);
+    CURIOUS(0,"calm"),
+    ORDINARY(1,"ordinary"),
+    AGGRESSIVE(2,"aggressive");
 
     private final int id;
+    private final String displayName;
 
-    BehaviorProfile(int id){
+    BehaviorProfile(int id,String displayName){
         this.id=id;
+        this.displayName=displayName;
     }
 
     int id(){
@@ -40,10 +42,6 @@ enum BehaviorProfile {
     }
 
     String displayName(){
-        return switch(this){
-            case CURIOUS -> "curious";
-            case ORDINARY -> "ordinary";
-            case AGGRESSIVE -> "aggressive";
-        };
+        return displayName;
     }
 }
