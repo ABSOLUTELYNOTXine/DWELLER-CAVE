@@ -22,4 +22,14 @@ final class BehaviorRules {
                                              boolean hasEdge,boolean hasSteps){
         return goal!=null&&goal.equals(planned)&&!connected&&!hasEdge&&!hasSteps;
     }
+
+    /** A proximity cue may use only the last evidence point, never a hidden entity position. */
+    static boolean nearbyCueWithinRememberedRange(double rememberedGap){
+        return Double.isFinite(rememberedGap)&&rememberedGap>=0&&rememberedGap<=9.0;
+    }
+
+    static boolean mayInvestigateRememberedDoor(boolean familiar,boolean hasEvidence,
+                                                 int evidenceAge,int memoryTicks){
+        return familiar&&hasEvidence&&evidenceAge>=0&&memoryTicks>=0&&evidenceAge<=memoryTicks;
+    }
 }

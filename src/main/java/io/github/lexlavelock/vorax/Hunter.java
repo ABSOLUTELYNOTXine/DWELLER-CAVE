@@ -176,7 +176,7 @@ public final class Hunter extends Monster {
     }
     private void stalkVoice(double gap){
         if(tickCount<voiceBusy||action()!=IDLE||phaseAge<=25)return;
-        if(gap<=9&&distanceToSqr(prey)<=81&&tickCount>=nearAt&&lastWhisper!=NEARBY){
+        if(BehaviorRules.nearbyCueWithinRememberedRange(gap)&&tickCount>=nearAt&&lastWhisper!=NEARBY){
             murmur(NEARBY,162);
         }else if(tickCount>=noiseAt){
             int roll=random.nextInt(12);
@@ -967,9 +967,14 @@ public final class Hunter extends Monster {
         return movement.horizontalDistanceSqr()>.04&&movement.dot(toward)>.12;
     }
     private boolean investigateFamiliarDoor(ServerLevel level){
-        if(!mobGriefing(level)||prey==null||!socialMemory.familiar(prey.getUUID()))return false;
+        if(!mobGriefing(level)||prey==null||lastKnown==null||
+            !BehaviorRules.mayInvestigateRememberedDoor(socialMemory.familiar(prey.getUUID()),
+                lastEvidence>0,tickCount-lastEvidence,memoryTicks()))return false;
+        // A remembered wooden door may be investigated from the last confirmed
+        // footprint. Do not raycast toward a currently hidden player's live position.
+        Vec3 target=visible?prey.position():lastKnown;
         Vec3 from=position().add(0,.43,0);
-        Vec3 to=prey.position().add(0,Math.min(.95,prey.getBbHeight()*.55),0);
+        Vec3 to=target.add(0,Math.min(.95,visible?prey.getBbHeight()*.55:.9),0);
         if(from.distanceToSqr(to)<.04)return false;
         BlockHitResult hit=level.clip(new ClipContext(from,to,
             ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
@@ -980,7 +985,7 @@ public final class Hunter extends Monster {
             state.getValue(DoorBlock.OPEN)||!socialMemory.knowsDoor(prey.getUUID(),pos))return false;
 
         // Commit only to the remembered door directly between the creature and its familiar player.
-        goal=BlockPos.containing(prey.position());
+        goal=BlockPos.containing(target);
         clearPath();connected=false;
         return mine(level);
     }
@@ -1727,7 +1732,7 @@ public final class Hunter extends Monster {
             action()==IDLE&&block==null&&!opening()&&phaseAge>=3&&tickCount>=nextCry&&
             tickCount-lastWalk<=2&&hasRunway(gap))vocal(CHASE);
         // A breath can betray a close, searching hunter without giving it a target.
-        if(!visible&&lost>10&&gap<9&&distanceToSqr(prey)<81&&block==null&&tickCount>=nearAt)
+        if(!visible&&lost>10&&BehaviorRules.nearbyCueWithinRememberedRange(gap)&&block==null&&tickCount>=nearAt)
             murmur(NEARBY,162);
         if(tickCount>=styleUntil){
             styleUntil=tickCount+70+random.nextInt(76);

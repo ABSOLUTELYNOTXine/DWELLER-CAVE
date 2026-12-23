@@ -951,6 +951,21 @@ public final class BehaviorCheck {
             "an invalid prey must allow reacquisition during a stare-down");
         require(!BehaviorRules.mayScanForReplacement(false,false,false,true),
             "open stalking must keep its chosen prey until that prey becomes invalid");
+
+        require(BehaviorRules.nearbyCueWithinRememberedRange(8.99)&&
+                BehaviorRules.nearbyCueWithinRememberedRange(9.0),
+            "nearby vocal cues may use the remembered point at or inside their nine-block range");
+        require(!BehaviorRules.nearbyCueWithinRememberedRange(9.01)&&
+                !BehaviorRules.nearbyCueWithinRememberedRange(Double.NaN)&&
+                !BehaviorRules.nearbyCueWithinRememberedRange(Double.POSITIVE_INFINITY),
+            "nearby vocal cues must reject expired, non-finite or out-of-range evidence");
+
+        require(BehaviorRules.mayInvestigateRememberedDoor(true,true,12,40),
+            "a familiar wooden door may be investigated from fresh remembered evidence");
+        require(!BehaviorRules.mayInvestigateRememberedDoor(true,false,12,40)&&
+                !BehaviorRules.mayInvestigateRememberedDoor(false,true,12,40)&&
+                !BehaviorRules.mayInvestigateRememberedDoor(true,true,41,40),
+            "familiar-door investigation must require a known player, a known door and fresh evidence");
     }
 
     private static void checkIdleWanderRouteExhaustion(){
