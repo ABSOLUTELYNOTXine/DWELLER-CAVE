@@ -13,6 +13,7 @@ public final class BehaviorCheck {
     public static void main(String[] args){
         checkSurfaceAttachmentStates();
         checkBodyFrames();
+        checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
         checkBodyPoseSimulation();
         checkBodySupportBalance();
@@ -77,6 +78,59 @@ public final class BehaviorCheck {
                     "body-frame quaternion must map local Z to forward axis");
             }
         }
+    }
+
+    private static void checkBodyFrameRebasing(){
+        net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(4,28,-11);
+        net.minecraft.core.Direction[] sides={
+            net.minecraft.core.Direction.DOWN,
+            net.minecraft.core.Direction.NORTH,
+            net.minecraft.core.Direction.UP
+        };
+        net.minecraft.world.phys.Vec3[] vectors={
+            new net.minecraft.world.phys.Vec3(.21,-.13,.17),
+            new net.minecraft.world.phys.Vec3(-.08,.24,-.11),
+            new net.minecraft.world.phys.Vec3(.04,.03,.19)
+        };
+        for(net.minecraft.core.Direction from:sides){
+            BodyFrame previous=BodyFrame.of(origin,from,31,0);
+            for(net.minecraft.core.Direction to:sides){
+                BodyFrame next=BodyFrame.of(origin,to,-17,0);
+                for(net.minecraft.world.phys.Vec3 local:vectors){
+                    net.minecraft.world.phys.Vec3 worldBefore=previous.vectorToWorld(local);
+                    net.minecraft.world.phys.Vec3 rebased=previous.rebaseVectorTo(next,local);
+                    net.minecraft.world.phys.Vec3 worldAfter=next.vectorToWorld(rebased);
+                    require(worldAfter.distanceToSqr(worldBefore)<1.0e-18,
+                        "support-frame rebase must preserve world-space displacement");
+                    require(Math.abs(rebased.lengthSqr()-local.lengthSqr())<1.0e-12,
+                        "support-frame rebase must preserve spring vector magnitude");
+                }
+            }
+        }
+
+        BodyFrame floor=BodyFrame.of(origin,net.minecraft.core.Direction.DOWN,0,0);
+        BodyFrame wall=BodyFrame.of(origin,net.minecraft.core.Direction.EAST,0,0);
+        BodyPose.Simulation simulation=new BodyPose.Simulation();
+        BodyPose floorPose=BodyPose.rest(floor,Hunter.TALL);
+        for(int tick=0;tick<20;tick++){
+            floorPose=simulation.advance(floor,Hunter.TALL,
+                new net.minecraft.world.phys.Vec3(.12,0,.18),0,0,Hunter.IDLE);
+        }
+        BodyPose wallPose=simulation.advance(wall,Hunter.TALL,
+            net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose wallRest=BodyPose.rest(wall,Hunter.TALL);
+        net.minecraft.world.phys.Vec3 floorOffset=floorPose.head().localCenter()
+            .subtract(BodyPose.rest(floor,Hunter.TALL).head().localCenter());
+        net.minecraft.world.phys.Vec3 wallOffset=wallPose.head().localCenter()
+            .subtract(wallRest.head().localCenter());
+        net.minecraft.world.phys.Vec3 floorWorld=floor.vectorToWorld(floorOffset);
+        net.minecraft.world.phys.Vec3 wallWorld=wall.vectorToWorld(wallOffset);
+        require(floorWorld.distanceToSqr(wallWorld)<.08,
+            "head spring must remain continuous through floor-to-wall support transition");
+        require(Double.isFinite(wallPose.head().localCenter().x)&&
+            Double.isFinite(wallPose.head().localCenter().y)&&
+            Double.isFinite(wallPose.head().localCenter().z),
+            "support-frame transition must keep articulated pose finite");
     }
 
     private static void checkBodyPoseRestAnchors(){

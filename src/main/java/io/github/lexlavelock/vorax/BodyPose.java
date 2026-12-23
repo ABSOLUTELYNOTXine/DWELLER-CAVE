@@ -93,6 +93,7 @@ final class BodyPose {
         private Vec3 torsoVelocity=Vec3.ZERO,neckVelocity=Vec3.ZERO,headVelocity=Vec3.ZERO;
         private Vec3 postureTorso,postureNeck,postureHead;
         private boolean postureAnchorsInitialized;
+        private BodyFrame previousFrame;
         private Vec3 previousMovement=Vec3.ZERO;
         private double gaitPhase,turnMomentum,headTurnMomentum,impact;
         private float previousYaw,previousHeadYaw;
@@ -107,6 +108,22 @@ final class BodyPose {
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action,int supportMask){
             BodyPose base=rest(frame,posture);
+            if(previousFrame!=null&&previousFrame.up().dot(frame.up())<.9999){
+                // Preserve the world-space spring displacement and velocity when
+                // the support normal changes (floor <-> wall <-> ceiling).
+                torsoOffset=previousFrame.rebaseVectorTo(frame,torsoOffset);
+                neckOffset=previousFrame.rebaseVectorTo(frame,neckOffset);
+                headOffset=previousFrame.rebaseVectorTo(frame,headOffset);
+                torsoVelocity=previousFrame.rebaseVectorTo(frame,torsoVelocity);
+                neckVelocity=previousFrame.rebaseVectorTo(frame,neckVelocity);
+                headVelocity=previousFrame.rebaseVectorTo(frame,headVelocity);
+                previousMovement=Vec3.ZERO;
+                previousYaw=bodyYaw;
+                previousHeadYaw=relativeHeadYaw;
+                turnMomentum*=.35;
+                headTurnMomentum*=.35;
+            }
+            previousFrame=frame;
             Vec3 supportBalance=BodySupport.balance(supportMask);
             if(!postureAnchorsInitialized){
                 postureTorso=base.torso.localCenter;

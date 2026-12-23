@@ -58,6 +58,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Extend the authoritative root-relative body pose from segment centers to stable per-segment orientations.
 - [ ] Implement tick-based inertia from head to neck to torso, with separate response rates, damping, limits, and mass weighting.
 - [x] Sample four server-side hand / foot support rays against sturdy collision faces on floor, wall and ceiling surfaces; feed contact imbalance into the pose solver.
+- [x] Rebase segment spring displacements and velocities through world space when the support normal changes; test floor/wall/ceiling vector preservation and floor-to-wall continuity.
 - [ ] In-game verify server support probes during floor, wall, ceiling, tunnel, stair, bracing and jump transitions.
 - [x] Feed posture, yaw, root acceleration / braking, jumps, landings and strike impacts into the same server simulation.
 - [ ] Interpolate server-authored segment orientations as well as centers on the client without making the renderer authoritative.

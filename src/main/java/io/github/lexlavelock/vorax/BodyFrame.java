@@ -54,6 +54,16 @@ final class BodyFrame {
         return new Vec3(worldVector.dot(right),worldVector.dot(up),worldVector.dot(forward));
     }
 
+    Vec3 vectorToWorld(Vec3 localVector){
+        return right.scale(localVector.x)
+            .add(up.scale(localVector.y))
+            .add(forward.scale(localVector.z));
+    }
+
+    Vec3 rebaseVectorTo(BodyFrame nextFrame,Vec3 localVector){
+        return nextFrame.vectorToLocal(vectorToWorld(localVector));
+    }
+
     Quaternionf rotation(){
         return new Quaternionf().setFromNormalized(new Matrix3f(
             (float)right.x,(float)right.y,(float)right.z,
