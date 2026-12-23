@@ -3392,7 +3392,6 @@ public final class Hunter extends Monster {
             super(parent);
             this.region=region;
             setNoGravity(true);
-            setNoPhysics(true);
             refreshDimensions();
         }
 
