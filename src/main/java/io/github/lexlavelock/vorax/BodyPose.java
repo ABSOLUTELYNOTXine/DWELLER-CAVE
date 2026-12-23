@@ -89,6 +89,9 @@ final class BodyPose {
      * phases only; it deliberately does not copy the client's gait/contact solver.
      */
     static final class Simulation {
+        private static final double HEAD_MASS=1.0,NECK_MASS=1.7,TORSO_MASS=3.4;
+        private static final double HEAD_TO_NECK=HEAD_MASS/(HEAD_MASS+NECK_MASS)*.72;
+        private static final double NECK_TO_TORSO=NECK_MASS/(NECK_MASS+TORSO_MASS)*.80;
         private Vec3 torsoOffset=Vec3.ZERO,neckOffset=Vec3.ZERO,headOffset=Vec3.ZERO;
         private Vec3 torsoVelocity=Vec3.ZERO,neckVelocity=Vec3.ZERO,headVelocity=Vec3.ZERO;
         private Vec3 postureTorso,postureNeck,postureHead;
@@ -199,12 +202,25 @@ final class BodyPose {
                 (Math.cos(yaw)-1)*.12+forward*.085+reach+
                     braking*.05-impact*.065).add(supportBalance.scale(.18));
 
-            Spring torso=spring(torsoOffset,torsoVelocity,torsoTarget,.22,.72);
-            torsoOffset=torso.position;torsoVelocity=torso.velocity;
-            Spring neck=spring(neckOffset,neckVelocity,neckTarget,.24,.70);
-            neckOffset=neck.position;neckVelocity=neck.velocity;
-            Spring head=spring(headOffset,headVelocity,headTarget,.28,.68);
+            // Solve distal mass first. Acceleration from each segment is fed into
+            // the next joint, so a head turn loads the neck and then the torso.
+            Spring head=spring(headOffset,headVelocity,headTarget,.30,.68,.14,.32);
+            Vec3 headAcceleration=head.velocity.subtract(headVelocity);
             headOffset=head.position;headVelocity=head.velocity;
+
+            Vec3 headLoad=limit(
+                headOffset.scale(HEAD_TO_NECK*.58)
+                    .subtract(headAcceleration.scale(HEAD_TO_NECK)),.12);
+            Spring neck=spring(neckOffset,neckVelocity,neckTarget.add(headLoad),.24,.71,.095,.22);
+            Vec3 neckAcceleration=neck.velocity.subtract(neckVelocity);
+            neckOffset=neck.position;neckVelocity=neck.velocity;
+
+            Vec3 neckLoad=limit(
+                neckOffset.scale(NECK_TO_TORSO*.58)
+                    .add(headOffset.scale(.025))
+                    .subtract(neckAcceleration.scale(NECK_TO_TORSO)),.08);
+            Spring torso=spring(torsoOffset,torsoVelocity,torsoTarget.add(neckLoad),.20,.76,.06,.14);
+            torsoOffset=torso.position;torsoVelocity=torso.velocity;
 
             previousMovement=localMovement;
             previousYaw=bodyYaw;
@@ -237,9 +253,19 @@ final class BodyPose {
             return current.add(delta.scale(maximumStep/distance));
         }
 
-        private static Spring spring(Vec3 position,Vec3 velocity,Vec3 target,double stiffness,double damping){
-            Vec3 nextVelocity=velocity.add(target.subtract(position).scale(stiffness)).scale(damping);
-            Vec3 nextPosition=position.add(nextVelocity);
+        private static Vec3 limit(Vec3 value,double maximum){
+            double length=value.length();
+            if(!Double.isFinite(length)||length<1.0e-9)return Vec3.ZERO;
+            return length>maximum?value.scale(maximum/length):value;
+        }
+
+        private static Spring spring(Vec3 position,Vec3 velocity,Vec3 target,
+                                     double stiffness,double damping,
+                                     double maximumVelocity,double maximumOffset){
+            Vec3 nextVelocity=limit(
+                velocity.add(target.subtract(position).scale(stiffness)).scale(damping),
+                maximumVelocity);
+            Vec3 nextPosition=limit(position.add(nextVelocity),maximumOffset);
             return new Spring(nextPosition,nextVelocity);
         }
 

@@ -207,6 +207,21 @@ public final class BehaviorCheck {
         require(Math.abs(turned.head().localCenter().x-base.head().localCenter().x)>.02,
             "head pose must respond to independent head and body turning");
 
+        BodyPose.Simulation headChainSimulation=new BodyPose.Simulation();
+        headChainSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose headChain=base;
+        for(int tick=0;tick<18;tick++){
+            headChain=headChainSimulation.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,55,0,Hunter.IDLE);
+        }
+        double headChainHead=Math.abs(headChain.head().localCenter().x-base.head().localCenter().x);
+        double headChainNeck=Math.abs(headChain.neck().localCenter().x-base.neck().localCenter().x);
+        double headChainTorso=Math.abs(headChain.torso().localCenter().x-base.torso().localCenter().x);
+        require(headChainHead>headChainNeck&&headChainNeck>headChainTorso,
+            "head inertia must propagate through the neck into a more massive torso");
+        require(headChainTorso>.001,
+            "a sustained independent head turn must eventually load the torso");
+
         BodyPose.Simulation impactSimulation=new BodyPose.Simulation();
         impactSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
         BodyPose impactPose=base;
@@ -242,6 +257,19 @@ public final class BehaviorCheck {
             "neck posture anchor must settle into the low rest pose");
         require(lowSettled.head().localCenter().distanceTo(lowRest.head().localCenter())<.03,
             "head posture anchor must settle into the low rest pose");
+
+        BodyPose.Simulation boundedSimulation=new BodyPose.Simulation();
+        for(int tick=0;tick<80;tick++){
+            BodyPose stressed=boundedSimulation.advance(frame,Hunter.TALL,
+                new net.minecraft.world.phys.Vec3(.75,0,.75),85,170,Hunter.MAUL);
+            BodyPose rest=BodyPose.rest(frame,Hunter.TALL);
+            require(stressed.head().localCenter().distanceTo(rest.head().localCenter())<.33,
+                "head spring displacement must remain bounded");
+            require(stressed.neck().localCenter().distanceTo(rest.neck().localCenter())<.23,
+                "neck spring displacement must remain bounded");
+            require(stressed.torso().localCenter().distanceTo(rest.torso().localCenter())<.15,
+                "torso spring displacement must remain bounded");
+        }
     }
 
     private static void checkBodySupportBalance(){
