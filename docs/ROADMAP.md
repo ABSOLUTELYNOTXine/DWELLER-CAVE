@@ -62,7 +62,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Rebase segment spring displacements and velocities through world space when the support normal changes; test floor/wall/ceiling vector preservation and floor-to-wall continuity.
 - [ ] In-game verify server support probes during floor, wall, ceiling, tunnel, stair, bracing and jump transitions.
 - [x] Feed posture, yaw, root acceleration / braking, jumps, landings and strike impacts into the same server simulation.
-- [ ] Interpolate server-authored segment orientations as well as centers on the client without making the renderer authoritative.
+- [ ] Interpolate server-authored segment orientations and apply them to torso/neck/head rig transforms while preserving client clearance fitting and procedural limb contacts.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
 ## 5. Collision and regional damage
