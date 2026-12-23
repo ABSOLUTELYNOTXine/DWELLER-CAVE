@@ -56,7 +56,8 @@ jobs:
           $gameTestLog = Get-Content -LiteralPath $logPath -Raw
           $successMarkers = @(
             "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage",
-            "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage"
+            "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage",
+            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {

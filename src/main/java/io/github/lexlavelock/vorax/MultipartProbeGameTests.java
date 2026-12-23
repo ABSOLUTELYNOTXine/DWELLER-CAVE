@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
@@ -203,6 +204,28 @@ public final class MultipartProbeGameTests {
                     "Removing Hunter must unregister every child part.");
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
+    public static void hunterWandersWithoutPrey(GameTestHelper helper) {
+        // Give the surface planner a bounded, dark cave floor with head clearance.
+        for (int x = 0; x <= 12; x++) {
+            for (int z = 0; z <= 12; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, 7, z), Blocks.STONE);
+            }
+        }
+        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 2, 6));
+        Vec3 start = hunter.position();
+
+        helper.runAtTickTime(220, () -> {
+            require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
+            require(hunter.position().distanceToSqr(start) > 1.0,
+                "A targetless Hunter must choose and walk a cave route instead of freezing.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterWandersWithoutPrey");
             helper.succeed();
         });
     }

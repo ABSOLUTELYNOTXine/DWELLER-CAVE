@@ -349,6 +349,8 @@ public final class Hunter extends Monster {
     private double networkTargetX,networkTargetY,networkTargetZ;
     private boolean hasNetworkTarget;
     private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
+    private int nextIdleWander;
+    private BlockPos lastWanderGoal;
     private Vec3 previousPosePosition;
     private final HunterPart headPart,neckPart,torsoPart;
     private final PartEntity<?>[] multipartParts;
@@ -893,6 +895,62 @@ public final class Hunter extends Monster {
         stage(Phase.STALK);clearPath();stopMining();cancelEntry();setTarget(null);
         prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
+        nextIdleWander=tickCount+20;
+    }
+
+    /**
+     * Low-priority cave wandering for a Hunter that has no player target.
+     * It uses the same support-surface graph as pursuit, but never invents
+     * a target, attack, or line-of-sight clue.
+     */
+    private void wanderWithoutTarget(ServerLevel level){
+        if(block!=null||held!=null||jump!=null||obstacleJump!=null||bracing()||
+            action()==LISTEN||action()==SNIFF)return;
+
+        if(goal!=null&&position().distanceToSqr(Vec3.atBottomCenterOf(goal))<.24){
+            goal=null;clearPath();
+            nextIdleWander=tickCount+28+random.nextInt(34);
+            return;
+        }
+
+        if(goal==null&&tickCount>=nextIdleWander){
+            Surface graph=new Surface(level);
+            BlockPos origin=blockPosition();
+            BlockPos choice=null;
+            double best=Double.POSITIVE_INFINITY;
+            int budget=Math.min(Vorax.BUDGET.get(),96);
+
+            for(int attempt=0;attempt<9;attempt++){
+                double angle=random.nextDouble()*Math.PI*2;
+                int radius=3+random.nextInt(6);
+                BlockPos probe=BlockPos.containing(position().add(
+                    Math.cos(angle)*radius,0,Math.sin(angle)*radius));
+                BlockPos candidate=graph.nearFloor(probe,2);
+                if(candidate==null||candidate.distManhattan(origin)<3||
+                    !graph.open(candidate)||!graph.open(candidate.above())||
+                    !graph.open(candidate.above(2))||level.canSeeSky(candidate))continue;
+
+                Surface.Route route=graph.find(origin,candidate,false,budget);
+                searches++;visited+=route.expanded();
+                if(!route.reached()||route.steps().isEmpty()||route.steps().size()>14)continue;
+
+                double score=route.cost()+level.getBrightness(LightLayer.BLOCK,candidate)*.18+
+                    random.nextDouble()*1.4;
+                if(lastWanderGoal!=null&&candidate.distSqr(lastWanderGoal)<12)score+=3.5;
+                if(score<best){best=score;choice=candidate;}
+            }
+
+            nextIdleWander=tickCount+(choice==null?34:100+random.nextInt(65));
+            if(choice!=null){
+                goal=choice;lastWanderGoal=choice;cling=false;
+                clearPath();nextPlan=tickCount;
+            }
+        }
+
+        if(goal!=null){
+            face(Vec3.atBottomCenterOf(goal));
+            walk(.12);
+        }
     }
     protected void customServerAiStep(){
         ServerLevel l=(ServerLevel)level();
@@ -965,11 +1023,15 @@ public final class Hunter extends Monster {
             if(roaming!=null)endRoam();
             closeTicks=0;lookAtPrey(false);
             if(prey==null)phaseAge=0;
-            if(noPrey==0){clearPath();stopMining();setTarget(null);}
+            if(noPrey==0){
+                clearPath();stopMining();setTarget(null);
+                goal=ambush=null;cling=false;
+            }
             if(++noPrey>=(natural()?200:20)){
                 if(natural())stage(Phase.FLEE);
                 else if(prey!=null)waitForPrey();
             }
+            if(prey==null&&noPrey>=20)wanderWithoutTarget(l);
             return;
         }
         noPrey=0;

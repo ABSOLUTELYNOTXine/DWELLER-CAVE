@@ -17,13 +17,14 @@ public final class BehaviorCheck {
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
         checkBodyPoseSimulation();
+        checkHeadSearchMemory();
         checkBodySupportBalance();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkStunModifierId(){
@@ -325,6 +326,28 @@ public final class BehaviorCheck {
             require(stressed.torso().localRotation().length()<.14,
                 "torso segment orientation must remain bounded");
         }
+    }
+
+
+    private static void checkHeadSearchMemory(){
+        HeadSearch search=new HeadSearch();
+        require(Math.abs(search.yaw(0))<1.0e-9,
+            "head search without a perceived target starts from a neutral bearing");
+        search.remember(1.25,.30);
+        double heldYaw=search.yaw(0);
+        double heldPitch=search.pitch(0);
+        require(heldYaw>1.10&&heldPitch>.24,
+            "losing a target must retain most of the last head bearing instead of resetting it");
+        require(search.yaw(-.55)<heldYaw&&search.yaw(.55)>heldYaw,
+            "independent head search must sweep around the remembered bearing");
+        require(search.pitch(-.4)<heldPitch&&search.pitch(.4)>heldPitch,
+            "vertical search must also remain centred on the remembered look direction");
+        require(Math.abs(search.yaw(20))<=2.0943952+1.0e-6&&
+                Math.abs(search.pitch(-20))<=.72+1.0e-6,
+            "remembered head search must remain within anatomical rotation limits");
+        search.remember(-.8,-.2);
+        require(search.yaw(0)<-.70&&search.pitch(0)<-.16,
+            "a newly perceived target must replace the previous remembered bearing");
     }
 
     private static void checkBodySupportBalance(){

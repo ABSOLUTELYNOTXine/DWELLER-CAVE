@@ -70,6 +70,7 @@ final class Skin extends EntityRenderer<Hunter> {
         final Rig rig=new Rig(fore,pad);
         float sprint,walking,armPace,shiver,echo;
         final HeadMotion head=new HeadMotion();
+        final HeadSearch headSearch=new HeadSearch();
         double rawLevel,renderLevel;
         float stepWeight;
         float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,hammer,biteEye=1.62f;
@@ -544,6 +545,15 @@ final class Skin extends EntityRenderer<Hunter> {
             yaw=Mth.clamp(bearing*.55f,-.79f,.79f);
             pitch=Mth.clamp((float)-Math.atan2(m.look.y-1.91-1.05*m.loom+1.96*m.low+.94*m.bent,horizontal)-.16f,-.46f,.53f);
             if(h.phase()==Hunter.Phase.STALK&&h.peekSide()==0){yaw=Mth.lerp(interest*(Math.abs(m.scan)>2?.95f:.35f),yaw,m.scan);pitch+=interest*m.scanPitch*.36f;}
+            // Refresh the memory whenever an entity is still perceived, including
+            // stalking/feeding states where the renderer uses a softer look target.
+            m.headSearch.remember(yaw,pitch);
+        }else{
+            // GAZE is intentionally cleared as soon as sight is lost. Do not
+            // interpret that as an instruction to fold the head to zero: keep
+            // searching around the last bearing while the body chooses its route.
+            yaw=m.headSearch.yaw(yaw);
+            pitch=m.headSearch.pitch(pitch);
         }
         float focus=(1-m.hear*.8f)*(1-m.smell*.62f);
         if(h.entry()!=0&&m.sight==null){
