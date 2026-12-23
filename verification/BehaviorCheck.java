@@ -1,0 +1,86 @@
+package io.github.lexlavelock.vorax;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.util.RandomSource;
+
+/** Deterministic checks for the three profiles and their persistent social records. */
+public final class BehaviorCheck {
+    private BehaviorCheck(){}
+
+    public static void main(String[] args){
+        checkProfiles();
+        checkMemoryThresholdsAndRoundTrip();
+        checkMemoryBound();
+        System.out.println("Checked behavior profile distribution, fallback and social-memory persistence.");
+    }
+
+    private static void checkProfiles(){
+        require(BehaviorProfile.fromId(0)==BehaviorProfile.CURIOUS,"curious profile id");
+        require(BehaviorProfile.fromId(1)==BehaviorProfile.ORDINARY,"ordinary profile id");
+        require(BehaviorProfile.fromId(2)==BehaviorProfile.AGGRESSIVE,"aggressive profile id");
+        require(BehaviorProfile.fromId(-1)==BehaviorProfile.ORDINARY,"legacy profile fallback");
+        require(BehaviorProfile.roll(RandomSource.create(17),0,0,0)==BehaviorProfile.ORDINARY,
+            "zero-weight fallback");
+
+        RandomSource random=RandomSource.create(0x5241594dL);
+        int[] counts=new int[3];
+        int samples=20000;
+        for(int i=0;i<samples;i++){
+            BehaviorProfile profile=BehaviorProfile.roll(random,25,50,25);
+            counts[profile.id()]++;
+        }
+        require(counts[0]>4400&&counts[0]<5600,"curious weight distribution: "+counts[0]);
+        require(counts[1]>9000&&counts[1]<11000,"ordinary weight distribution: "+counts[1]);
+        require(counts[2]>4400&&counts[2]<5600,"aggressive weight distribution: "+counts[2]);
+        require(BehaviorProfile.roll(random,10,0,0)==BehaviorProfile.CURIOUS,"single positive weight");
+    }
+
+    private static void checkMemoryThresholdsAndRoundTrip(){
+        SocialMemory memory=new SocialMemory();
+        UUID player=UUID.fromString("00000000-0000-0000-0000-000000000001");
+        for(int tick=1;tick<=130;tick++)memory.observe(player,tick,true);
+        require(memory.familiarity(player)==100,"familiarity cap");
+        require(memory.familiar(player),"familiar threshold");
+        require(memory.bonded(player),"bond threshold");
+
+        memory.observe(player,131,false);
+        require(memory.familiarity(player)==100,"non-calm observation must not increase familiarity");
+        memory.threatened(player,132);
+        require(memory.familiarity(player)==72,"threat reduction");
+        require(memory.familiar(player)&&!memory.bonded(player),"threatened bond threshold");
+
+        CompoundTag saved=new CompoundTag();
+        memory.save(saved);
+        SocialMemory loaded=new SocialMemory();
+        loaded.load(saved);
+        require(loaded.familiarity(player)==72,"saved familiarity");
+        require(loaded.familiar(player)&&!loaded.bonded(player),"saved thresholds");
+
+        CompoundTag legacy=new CompoundTag();
+        loaded.load(legacy);
+        require(loaded.familiarity(player)==0,"legacy save with no memory");
+    }
+
+    private static void checkMemoryBound(){
+        SocialMemory memory=new SocialMemory();
+        UUID oldest=null;
+        for(int i=0;i<9;i++){
+            UUID player=UUID.nameUUIDFromBytes(("raymond-player-"+i).getBytes(StandardCharsets.UTF_8));
+            if(i==0)oldest=player;
+            for(int tick=0;tick<40;tick++)memory.observe(player,(long)i*100+tick,true);
+        }
+        require(oldest!=null&&memory.familiarity(oldest)==0,"oldest record evicted");
+        require(memory.familiar(UUID.nameUUIDFromBytes("raymond-player-8".getBytes(StandardCharsets.UTF_8))),
+            "newest record retained");
+        CompoundTag saved=new CompoundTag();
+        memory.save(saved);
+        require(saved.getList("RaymondSocialMemory",Tag.TAG_COMPOUND).size()==8,"memory record limit");
+    }
+
+    private static void require(boolean condition,String message){
+        if(!condition)throw new AssertionError(message);
+    }
+}

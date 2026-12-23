@@ -64,8 +64,9 @@ The Gradle `check` task runs as part of `build`. GitHub Actions runs the build o
 - `checkAtlas` reads the skin from the finished JAR and checks coverage, tooth length, eye sockets and nail placement.
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
+- `checkBehavior` checks profile weighting, legacy-profile fallback, familiarity thresholds, threat reduction, NBT round-trip, and the eight-player memory bound.
 
-CI runs #23, #24 and #26 passed these checks on the Forge 1.20.1 port baseline. They validate compilation, atlas packaging, tunnel-pull geometry and audio resources; they do not replace live-game testing of profiles, blocks, jumps or movement. This validates packaging and the existing geometry/audio checks, not live gameplay.
+CI runs #23, #24 and #26 passed the pre-existing checks on the Forge 1.20.1 port baseline. The next run also includes `checkBehavior`. These checks validate compilation, atlas packaging, tunnel-pull geometry, audio resources and deterministic profile/memory logic; they do not replace live-game testing of profiles, blocks, jumps or movement. This validates packaging and the existing geometry/audio checks, not live gameplay.
 
 The separate `verification/client/Check.java` harness is still tied to the older NeoForge source and is not part of the Forge 1.20.1 build. Port those tests before using them; do not compile the old harness against the Forge development classpath.
 

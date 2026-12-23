@@ -50,7 +50,7 @@ The dedicated `GlassBreaching` planner:
 5. checks that the complete body can occupy the space beyond the opening;
 6. destroys only the glass blocks selected by the plan.
 
-The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stained glass plus their pane variants. Mod authors can add compatible glass blocks through the same tag. The current implementation is a first in-game-testable pass; openings on wall and ceiling attachment faces still need dedicated tests. It is not yet validated in a live world.
+The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stained glass plus their pane variants. Mod authors can add compatible glass blocks through the same tag. The planner handles openings along all six axis-aligned directions by using the two AABB dimensions perpendicular to travel and the body extent along travel. Its in-game behavior is not yet validated.
 
 ## Other environmental interactions
 
@@ -70,7 +70,7 @@ All destructive behavior must respect `mobGriefing`, Forge destruction hooks, bl
 
 `ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor, upright, idle, and after repeated incomplete route searches. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
 
-The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
+The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. Diagonal route obstructions use the hit face's dominant axis for cross-section measurements. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
 
 ## Verification still required
 
@@ -83,7 +83,7 @@ A successful build is not in-game proof. Test each profile separately in a dispo
 - that aggressive recognition does not create a wall-penetrating shortcut;
 - that obstacle jumps only occur over finite low obstacles, never over gaps or through ceilings;
 - that a cancelled / obstructed jump recovers without leaving the creature in an airborne action;
-- that glass openings scale with posture and clear the whole body;
+- that glass openings scale with posture and clear the whole body for floor, wall and ceiling travel directions;
 - that multi-layer glass is handled without destroying stone, wood or other surrounding blocks;
 - that known wooden doors get the slower inspection behavior while iron doors / trapdoors remain untouched;
 - that cancelled destruction events leave the world unchanged and trigger a safe retry.

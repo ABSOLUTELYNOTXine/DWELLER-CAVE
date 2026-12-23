@@ -64,21 +64,24 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
         var shape=state.getCollisionShape(hunter.level(),obstacle);
         if(shape.isEmpty())return null;
         AABB local=shape.bounds();
+        Direction.Axis travelAxis=hit.getDirection().getAxis();
+        if(!travelAxis.isHorizontal())return null;
+        double axisDirection=travelAxis==Direction.Axis.X?direction.x:direction.z;
+        if(Math.abs(axisDirection)<.05)return null;
         double height=local.maxY;
-        double depth=direction.x!=0?local.getXsize():local.getZsize();
-        double width=direction.x!=0?local.getZsize():local.getXsize();
+        double depth=travelAxis==Direction.Axis.X?local.getXsize():local.getZsize();
+        double width=travelAxis==Direction.Axis.X?local.getZsize():local.getXsize();
         if(height<.18||height>1.35||depth<.1||depth>1.01||width>1.0)return null;
 
-        double entryPlane=direction.x>0?obstacle.getX()+local.minX:
-            direction.x<0?obstacle.getX()+local.maxX:
-            direction.z>0?obstacle.getZ()+local.minZ:obstacle.getZ()+local.maxZ;
-        double exitPlane=direction.x>0?obstacle.getX()+local.maxX:
-            direction.x<0?obstacle.getX()+local.minX:
-            direction.z>0?obstacle.getZ()+local.maxZ:obstacle.getZ()+local.minZ;
-        double startAxis=direction.x!=0?start.x:start.z;
-        double step=direction.x!=0?direction.x:direction.z;
-        double entryDistance=(entryPlane-startAxis)*step;
-        double exitDistance=(exitPlane-startAxis)*step;
+        double entryPlane=travelAxis==Direction.Axis.X
+            ?obstacle.getX()+(axisDirection>0?local.minX:local.maxX)
+            :obstacle.getZ()+(axisDirection>0?local.minZ:local.maxZ);
+        double exitPlane=travelAxis==Direction.Axis.X
+            ?obstacle.getX()+(axisDirection>0?local.maxX:local.minX)
+            :obstacle.getZ()+(axisDirection>0?local.maxZ:local.minZ);
+        double startAxis=travelAxis==Direction.Axis.X?start.x:start.z;
+        double entryDistance=(entryPlane-startAxis)*axisDirection;
+        double exitDistance=(exitPlane-startAxis)*axisDirection;
         double hitDistance=hit.getLocation().subtract(start).dot(direction);
         if(entryDistance<.35||exitDistance<=entryDistance||hitDistance<.35)return null;
 

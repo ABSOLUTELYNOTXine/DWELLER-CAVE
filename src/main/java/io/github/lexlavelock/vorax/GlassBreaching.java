@@ -37,30 +37,34 @@ final class GlassBreaching {
 
         BlockPos first=hit.getBlockPos();
         Direction direction=hit.getDirection().getOpposite();
-        if(!direction.getAxis().isHorizontal()||hit.getLocation().distanceTo(from)>1.65)return null;
+        if(hit.getLocation().distanceTo(from)>1.65)return null;
         AABB body=hunter.getBoundingBox();
-        Direction.Axis tangent=direction.getAxis()==Direction.Axis.X?Direction.Axis.Z:Direction.Axis.X;
-        double minT=(tangent==Direction.Axis.X?body.minX:body.minZ)-.10;
-        double maxT=(tangent==Direction.Axis.X?body.maxX:body.maxZ)+.10;
+        Direction.Axis normal=direction.getAxis();
+        Direction.Axis tangent=normal==Direction.Axis.X?Direction.Axis.Z:Direction.Axis.X;
+        Direction.Axis cross=normal==Direction.Axis.Y?Direction.Axis.Z:Direction.Axis.Y;
+        double minT=axisMin(body,tangent)-.025;
+        double maxT=axisMax(body,tangent)+.025;
+        double crossPadding=cross==Direction.Axis.Y?0:.025;
+        double minC=axisMin(body,cross)-crossPadding;
+        double maxC=axisMax(body,cross)+(cross==Direction.Axis.Y?.12:.025);
         int minTBlock=Mth.floor(minT+1.0e-5);
         int maxTBlock=Mth.floor(maxT-1.0e-5);
-        int minY=Mth.floor(body.minY+1.0e-4);
-        int maxY=Mth.floor(body.maxY+.12);
-        int width=maxTBlock-minTBlock+1,height=maxY-minY+1;
+        int minCBlock=Mth.floor(minC+1.0e-4);
+        int maxCBlock=Mth.floor(maxC-1.0e-5);
+        int width=maxTBlock-minTBlock+1,height=maxCBlock-minCBlock+1;
         if(width<=0||height<=0||(long)width*height>48)return null;
 
         ArrayList<BlockPos> blocks=new ArrayList<>();
-        int firstAxis=direction.getAxis()==Direction.Axis.X?first.getX():first.getZ();
+        int firstAxis=axisBlock(first,normal);
         int directionStep=direction.getAxisDirection().getStep();
         int farLayer=firstAxis;
         int layers=0;
         for(int depth=0;depth<4;depth++){
             int axis=firstAxis+directionStep*depth;
             boolean hasGlass=false;
-            for(int y=minY;y<=maxY;y++){
+            for(int c=minCBlock;c<=maxCBlock;c++){
                 for(int t=minTBlock;t<=maxTBlock;t++){
-                    BlockPos pos=direction.getAxis()==Direction.Axis.X
-                        ?new BlockPos(axis,y,t):new BlockPos(t,y,axis);
+                    BlockPos pos=compose(normal,axis,tangent,t,cross,c);
                     BlockState state=level.getBlockState(pos);
                     if(state.isAir()||state.getCollisionShape(level,pos).isEmpty())continue;
                     if(!state.is(BREACHABLE_GLASS)||state.hasBlockEntity()||
@@ -76,17 +80,41 @@ final class GlassBreaching {
         }
         if(layers==0||blocks.size()>48||!blocks.contains(first))return null;
 
-        double halfDepth=direction.getAxis()==Direction.Axis.X?body.getXsize()*.5:body.getZsize()*.5;
-        double plane=direction.getAxis()==Direction.Axis.X
-            ?(direction.getStepX()>0?farLayer+1:farLayer)
-            :(direction.getStepZ()>0?farLayer+1:farLayer);
-        double current=direction.getAxis()==Direction.Axis.X?hunter.getX():hunter.getZ();
+        double halfDepth=axisSize(body,normal)*.5;
+        double plane=directionStep>0?farLayer+1:farLayer;
+        double current=axisMin(body,normal)+halfDepth;
         double exitCenter=plane+directionStep*(halfDepth+.08);
         double offset=exitCenter-current;
-        Vec3 movement=direction.getAxis()==Direction.Axis.X?new Vec3(offset,0,0):new Vec3(0,0,offset);
+        Vec3 movement=axisVector(normal,offset);
         AABB exit=body.move(movement);
         if(!WorldCollision.noBlockCollision(level,hunter,exit)||level.containsAnyLiquid(exit))return null;
         return new Plan(direction,List.copyOf(blocks),exit);
+    }
+
+    private static double axisMin(AABB box,Direction.Axis axis){
+        return switch(axis){case X->box.minX;case Y->box.minY;case Z->box.minZ;};
+    }
+    private static double axisMax(AABB box,Direction.Axis axis){
+        return switch(axis){case X->box.maxX;case Y->box.maxY;case Z->box.maxZ;};
+    }
+    private static double axisSize(AABB box,Direction.Axis axis){
+        return axisMax(box,axis)-axisMin(box,axis);
+    }
+    private static int axisBlock(BlockPos pos,Direction.Axis axis){
+        return switch(axis){case X->pos.getX();case Y->pos.getY();case Z->pos.getZ();};
+    }
+    private static double axisValue(Vec3 pos,Direction.Axis axis){
+        return switch(axis){case X->pos.x;case Y->pos.y;case Z->pos.z;};
+    }
+    private static Vec3 axisVector(Direction.Axis axis,double offset){
+        return switch(axis){case X->new Vec3(offset,0,0);case Y->new Vec3(0,offset,0);case Z->new Vec3(0,0,offset);};
+    }
+    private static BlockPos compose(Direction.Axis normal,int n,Direction.Axis tangent,int t,
+                                    Direction.Axis cross,int c){
+        int x=normal==Direction.Axis.X?n:tangent==Direction.Axis.X?t:c;
+        int y=normal==Direction.Axis.Y?n:tangent==Direction.Axis.Y?t:c;
+        int z=normal==Direction.Axis.Z?n:tangent==Direction.Axis.Z?t:c;
+        return new BlockPos(x,y,z);
     }
 
     static boolean destroy(Hunter hunter,ServerLevel level,Plan plan){

@@ -42,12 +42,12 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 - `Pounce` handles attack lunges and selected elevated drops; it is not a general obstacle-jump planner.
 - `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
 - `BehaviorProfile` defines curious, ordinary and aggressive temperaments; `SocialMemory` stores bounded, per-player familiarity for curious individuals.
-- `GlassBreaching` plans a posture-sized opening through tagged glass. Its in-game behavior remains unverified until tested in the port target.
+- `GlassBreaching` plans a posture-sized opening through tagged glass in horizontal and vertical travel directions. Its in-game behavior remains unverified until tested in the port target.
 - `ObstacleJump` is a separate non-combat grounded hop planner and must not be merged into `Pounce`.
 - `HeadMotion` has damped head-motion response; it is not a complete server-authoritative head/neck/torso chain.
 - The server currently uses one posture-dependent whole-entity AABB. There is no dedicated head-only world collider and no independent head, neck, or torso damage hitbox.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material that must not be redistributed without permission.
-- Existing verification includes atlas, tunnel-pull, sound-bank, registry, pursuit, and client checks.
+- Existing automated verification includes atlas, tunnel-pull, sound-bank, and behavior-profile/social-memory checks. The older registry, pursuit and client harness remains tied to the previous NeoForge code and still needs a Forge 1.20.1 migration.
 
 Source inspection does not prove that the current project builds or works in a live game. Consult the latest GitHub Actions result and record in-game verification separately.
 

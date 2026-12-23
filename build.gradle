@@ -84,6 +84,14 @@ def verifyGait = tasks.register('checkPulls', JavaExec) {
     mainClass = 'io.github.lexlavelock.vorax.PullCheck'
 }
 
+def verifyBehavior = tasks.register('checkBehavior', JavaExec) {
+    group = 'verification'
+    description = 'Check personality weighting, legacy fallback and persistent social memory.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.lexlavelock.vorax.BehaviorCheck'
+}
+
 def verifyAudio = tasks.register('checkSounds') {
     group = 'verification'
     description = 'Check that every registered sound has clips and an English subtitle.'
@@ -126,5 +134,5 @@ def verifyAudio = tasks.register('checkSounds') {
 }
 
 tasks.named('check') {
-    dependsOn verifySkin, verifyGait, verifyAudio
+    dependsOn verifySkin, verifyGait, verifyAudio, verifyBehavior
 }

@@ -648,7 +648,12 @@ public final class Hunter extends Monster {
         GlassBreaching.Plan plan=GlassBreaching.plan(this,level,goal);
         if(plan==null||!GlassBreaching.destroy(this,level,plan))return false;
         stopMining();clearPath();nextGlassBreach=tickCount+18;
-        breachOut=plan.direction();breachUntil=tickCount+20;openedUntil=tickCount+140;
+        breachUntil=tickCount+20;
+        if(plan.direction().getAxis().isHorizontal()){
+            breachOut=plan.direction();openedUntil=tickCount+140;
+        }else{
+            breachOut=null;openedUntil=0;
+        }
         breachSettle=0;ambush=null;cling=false;nextCry=Math.max(nextCry,tickCount+28);
         act(POUND,8);vocal(SNARL);
         return true;

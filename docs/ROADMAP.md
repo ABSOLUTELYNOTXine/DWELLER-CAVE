@@ -27,7 +27,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Persist and synchronize the profile with each entity; legacy entities without a profile default to ordinary.
 - [x] Add bounded per-player familiarity memory for curious individuals.
 - [x] Add a body-posture-sized glass opening planner and the default vanilla glass tag.
-- [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures.
+- [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures, including diagonal approaches.
 - [x] Add cautious familiar-shelter door breaking for curious individuals.
 - [x] Add chase-speed shoulder breaching for wooden doors.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
@@ -65,13 +65,13 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 6. Obstacle-clearing jump
 
-- [ ] Detect when the planned surface route is blocked by a finite obstacle.
-- [ ] Classify the obstacle by height, width, overhead clearance, landing surface, and approach space.
-- [ ] Search for a safe reachable landing beyond the obstacle.
-- [ ] Validate the full swept volume, headroom, world border, loaded chunks, and fluid state.
-- [ ] Commit the jump only after launch and landing checks pass.
-- [ ] Add cooldown, failure recovery, route replanning, and anti-spam rules.
-- [ ] Keep this maneuver separate from attack pounce and elevated drop-leap behavior.
+- [x] Detect when repeated incomplete surface-route searches are blocked by a finite obstacle.
+- [x] Classify the obstacle by collision height, width, direction, landing surface, and approach clearance.
+- [x] Search nearby support-surface cells for a reachable landing beyond the obstruction.
+- [x] Validate the staged takeoff, swept tucked-body volume, world border, loaded chunks, fluids, and final support.
+- [x] Commit only after the complete candidate arc passes validation.
+- [x] Add cooldown, failure recovery, and route replanning.
+- [x] Keep this maneuver separate from attack pounce and elevated drop-leap behavior.
 
 ## 7. Audio and presentation
 

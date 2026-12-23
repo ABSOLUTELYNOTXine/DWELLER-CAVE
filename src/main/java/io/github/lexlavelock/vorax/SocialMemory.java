@@ -17,7 +17,11 @@ final class SocialMemory {
     private final LinkedHashMap<UUID,Memory> entries=new LinkedHashMap<>();
 
     void observe(ServerPlayer player,long gameTime,boolean calm){
-        Memory memory=entries.computeIfAbsent(player.getUUID(),id->new Memory());
+        observe(player.getUUID(),gameTime,calm);
+    }
+
+    void observe(UUID player,long gameTime,boolean calm){
+        Memory memory=entries.computeIfAbsent(player,id->new Memory());
         memory.lastSeen=gameTime;
         if(calm)memory.familiarity=Math.min(MAX_FAMILIARITY,memory.familiarity+1);
         trim();
