@@ -6,7 +6,7 @@ Raymond has three individual behavior profiles. They are not separate entity typ
 
 | Profile | Purpose | Main distinction |
 | --- | --- | --- |
-| Curious | Investigates people and their activity before deciding what to do. | Strong exploration and social interest; a sudden close approach may frighten it. |
+| Calm (legacy profile ID 0) | Almost friendly and socially curious; reluctant to start combat. | Usually observes or withdraws, but can still defend itself dangerously when cornered or threatened. |
 | Ordinary | Preserves the inherited Vorax behavior. | This is the compatibility baseline. |
 | Aggressive | Treats possible threats as urgent and pursues more readily. | Faster recognition and less time spent observing; retreat is uncommon unless badly weakened. |
 
@@ -14,9 +14,13 @@ Natural encounter weights are configurable. The initial defaults are 25 / 50 / 2
 
 All profiles continue to share the same perception, route graph, locomotion, procedural pose, collision and combat implementation. Profile-specific decisions should stay small and explicit rather than growing into three copies of the AI.
 
-## Curious profile
+## Calm profile (legacy ID 0)
 
-A curious individual is not tame and does not obey commands. For a direct in-game comparison, summon profile IDs 0 (curious), 1 (ordinary), and 2 (aggressive) using the commands in `DEVELOPMENT.md`. It may observe a player, choose a nearby route point, approach to investigate, and watch from a short distance. Calm encounters gradually build a small, individual familiarity record keyed to the player's UUID. Threatening the creature reduces that familiarity.
+The first profile is being redefined as calm rather than merely curious. It should be almost friendly by large-animal standards: curious, socially responsive, and reluctant to initiate combat. It is not tame, harmless, or safe to touch. If cornered, startled, or repeatedly threatened, it can still defend itself with severe consequences.
+
+The serialized profile ID remains 0 so old worlds keep their saved personality. The Java enum and configuration key still use the legacy name `CURIOUS` / `curiousWeight` for compatibility; the player-facing behavior name will be migrated separately. The current implementation already provides familiarity, observation, investigation and startle/retreat behavior, but the complete calm profile still needs tuning and testing.
+
+For a direct in-game comparison, use profile IDs 0 (calm), 1 (ordinary), and 2 (aggressive) with the commands in `DEVELOPMENT.md`.
 
 Familiarity is not an ownership flag or a guaranteed friendship state. It changes the preferred observation distance and can influence later reactions. The current implementation is a foundation for longer-term social behavior, not a complete attachment system.
 
@@ -32,7 +36,17 @@ Avoid changing these defaults while adding behavior to the other profiles. A sha
 
 ## Aggressive profile
 
-An aggressive individual recognizes potential threats sooner, spends less time in the initial observation phase, and is more likely to continue a pursuit. It uses the existing strike and grab systems with stronger weighting. The profile does not create a separate movement system or bypass collision checks. It may still retreat when severely weakened or when the encounter becomes untenable.
+An aggressive individual recognizes threats sooner and uses more assertive pursuit tactics. It should still stalk, but its stalking is much harder for the player to notice: brief, obscured micro-appearances should make the player feel watched without giving away a clear position. It should use the cave route graph to circle behind the player, then choose between the existing twitch/freeze pose or an immediate loud attack. It may use dead ends and route pressure to cut off escape paths. The separate sound for a freeze is not specified yet and must remain an open input until its recording is supplied. It must never gain wall-penetrating vision or ignore acoustic/visual evidence rules.
+
+These stalking, flank, and freeze decisions are approved design requirements, not yet implemented.
+
+## Vision and cave acoustics
+
+Visual recognition is directional and always requires an unobstructed block ray. The primary cone is 130 degrees wide; the delayed peripheral cone extends to 220 degrees total. Visual recognition is capped at 32 blocks. Hearing is separate and omnidirectional: walking footsteps have a short range (22 blocks), sprinting is louder (44), swimming movement has its own range (28), block placement is louder (48), and block breaking can carry up to 80 blocks.
+
+A noise is an approximate acoustic point, not live knowledge of the player's current position. Its bounded propagation field follows connected, collision-free cave cells: it can bend around a connected corner but cannot cross a sealed solid divider. The sound cue turns attention toward the source; the Hunter then follows the last heard position and searches. Crouched movement emits no footsteps, allowing a player who has broken line of sight to withdraw quietly. Breaking or placing blocks still makes noise even while crouched.
+
+The current acoustic field is a bounded cave-connectivity approximation, not a full reverberation or wave-physics simulation. In-game tuning is still required for large chambers, doors, fluids, and multiple simultaneous sound sources.
 
 ## Social memory
 
@@ -73,6 +87,15 @@ All destructive behavior must respect `mobGriefing`, Forge destruction hooks, bl
 `ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor in a locomotion phase (stalking, hunting, retreating, or banking), upright, idle, and after repeated incomplete route searches. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
 
 The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. For diagonal approaches, distances to the near and far faces are projected by dividing the axis displacement by the direction component, with tests for both travel signs. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
+
+## Additional approved behavior requirements
+
+- The three profiles share the exact same model, texture, and animation set. Only server-side decision-making differs.
+- Once a prey is selected, routine scans must not silently switch it to another player. The lock ends when the target becomes invalid or its evidence expires.
+- Add villagers, cows, and sheep as prey candidates. Generalize the target reference beyond ServerPlayer while keeping player-only grabs, social memory, and execution behavior separate.
+- Targetless wandering should alternate short movement with pauses, head/ear scanning, listening, and sniffing.
+- Add a damage-only hit volume for every major anatomical model part. It must not collide with blocks or alter existing movement physics.
+- Keep arrows embedded visually in the struck part and make them follow that part's authoritative transform; do not turn arrow embedding into a physical blocker.
 
 ## Verification still required
 

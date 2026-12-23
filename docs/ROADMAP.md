@@ -45,10 +45,15 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
 - [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
 - [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
-- [ ] Decide whether open stalking may opportunistically switch to another visible/audible player, or should retain one prey until its evidence trail expires.
+- [x] Lock a selected prey until it becomes invalid; open stalking no longer changes to a different visible/audible player during a routine scan.
 - [ ] Decide how close-range spring-pounce overrides the watch timer for ordinary individuals and whether aggressive escalation should retain its 25-block / 10-tick trigger.
-- [ ] Define a directional local vision model for installations without Hackers & Slashers; the current fallback has no viewing cone and can recognize ordinary visible players immediately.
+- [x] Add a 130-degree primary and delayed 220-degree peripheral vision cone with mandatory block line-of-sight; separate the optional HnS suspicion meter from local fallback perception.
+- [x] Add connected-cave acoustic routing for noise events, with separate movement / sprint / placement / digging ranges and no direct sound transmission through sealed solid walls. Forge GameTest #104 covers connected-corner versus sealed-divider propagation.
 - [ ] Add targetless idle pauses, listening and sniffing between cave-wander waypoints; current targetless fallback mostly walks between dark floor destinations.
+- [ ] Generalize prey selection and combat response to villagers, cows, and sheep while guarding player-only grabs and social memory.
+- [ ] Finalize calm (legacy profile ID 0), ordinary (ID 1), and aggressive (ID 2) behavior with identical appearance and animation.
+- [ ] Implement aggressive micro-appearances, cave-map flank routing, behind-the-player freeze/attack decisions, and the separate freeze sound once supplied.
+- [ ] Add damage-only anatomical hit volumes and arrow embedding that follows the struck part without changing block collision or movement physics.
 
 ## 3. Refactor without losing the working creature
 
