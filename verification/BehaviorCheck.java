@@ -207,7 +207,7 @@ public final class BehaviorCheck {
         net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(0,64,0);
         BodyFrame frame=BodyFrame.of(origin,net.minecraft.core.Direction.DOWN,0,0);
         BodyPose.Simulation supported=new BodyPose.Simulation();
-        BodyPose balanced=new BodyPose.rest(frame,Hunter.TALL);
+        BodyPose balanced=BodyPose.rest(frame,Hunter.TALL);
         BodyPose result=balanced;
         for(int tick=0;tick<12;tick++){
             result=supported.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,
