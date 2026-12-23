@@ -37,7 +37,38 @@ jobs:
 
       - name: Run Forge multipart GameTests
         shell: pwsh
-        run: .\gradlew.bat --no-daemon runGameTestServer
+        run: |
+          $logPath = Join-Path "run-gametest" "logs/latest.log"
+          if (Test-Path -LiteralPath $logPath) {
+            Remove-Item -LiteralPath $logPath -Force
+          }
+
+          & .\gradlew.bat --no-daemon runGameTestServer
+          $gradleExitCode = $LASTEXITCODE
+          if ($gradleExitCode -ne 0) {
+            throw "Forge GameTest Gradle task failed with exit code $gradleExitCode."
+          }
+
+          if (-not (Test-Path -LiteralPath $logPath)) {
+            throw "Forge GameTest server did not produce run-gametest/logs/latest.log."
+          }
+
+          $gameTestLog = Get-Content -LiteralPath $logPath -Raw
+          $successMarker = "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage"
+          if (-not $gameTestLog.Contains($successMarker)) {
+            throw "Forge GameTest server exited without completing multipartProbeRegistersAndRoutesDamage."
+          }
+
+          $fatalMarkers = @(
+            "Invalid UUID string",
+            "Failed to start the minecraft server",
+            "Detected errors during registry event dispatch"
+          )
+          foreach ($fatalMarker in $fatalMarkers) {
+            if ($gameTestLog.Contains($fatalMarker)) {
+              throw "Forge GameTest log contains startup failure marker: $fatalMarker"
+            }
+          }
 
       - name: Record JAR checksum
         shell: pwsh

@@ -23,6 +23,9 @@ import net.minecraftforge.gametest.GameTestHolder;
  */
 @GameTestHolder(Vorax.ID)
 public final class MultipartProbeGameTests {
+    private static final org.slf4j.Logger LOGGER =
+        org.slf4j.LoggerFactory.getLogger(MultipartProbeGameTests.class);
+
     private MultipartProbeGameTests() {}
 
     @GameTest(template = "minecraft:empty", timeoutTicks = 90)
@@ -85,6 +88,7 @@ public final class MultipartProbeGameTests {
                     "Removing the parent must unregister all child parts.");
             }
             require(probe.isRemoved(), "The probe parent must be removed.");
+            LOGGER.info("VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage");
             helper.succeed();
         });
     }

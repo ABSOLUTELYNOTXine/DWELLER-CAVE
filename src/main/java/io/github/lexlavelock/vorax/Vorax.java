@@ -23,11 +23,12 @@ import java.util.function.Supplier;
 @Mod(Vorax.ID)
 public final class Vorax {
     public static final String ID="vorax";
+    static final String STUN_MODIFIER_UUID="7e2b3d10-6f54-4a21-9c87-1c02b43d6a55";
     static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
     static final DeferredRegister<SoundEvent> SOUNDS=DeferredRegister.create(ForgeRegistries.SOUND_EVENTS,ID);
     static final DeferredRegister<MobEffect> EFFECTS=DeferredRegister.create(ForgeRegistries.MOB_EFFECTS,ID);
     static final RegistryObject<MobEffect> STUN=EFFECTS.register("stunned",()->{
-        String modifierId=ID+":stunned";
+        String modifierId=STUN_MODIFIER_UUID;
         MobEffect effect=new MobEffect(MobEffectCategory.HARMFUL,0x521321){};
         for(var key:java.util.List.of(Attributes.MOVEMENT_SPEED,Attributes.JUMP_STRENGTH,Attributes.ATTACK_SPEED))
             effect.addAttributeModifier(key,modifierId,-1,AttributeModifier.Operation.MULTIPLY_TOTAL);

@@ -11,6 +11,7 @@ public final class BehaviorCheck {
     private BehaviorCheck(){}
 
     public static void main(String[] args){
+        checkStunModifierId();
         checkSurfaceAttachmentStates();
         checkBodyFrames();
         checkBodyFrameRebasing();
@@ -23,6 +24,12 @@ public final class BehaviorCheck {
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
         System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+    }
+
+    private static void checkStunModifierId(){
+        UUID modifierId=UUID.fromString(Vorax.STUN_MODIFIER_UUID);
+        require(modifierId.version()==4&&modifierId.variant()==2,
+            "stun attribute modifier must use a stable RFC 4122 version-4 UUID");
     }
 
     private static void checkSurfaceAttachmentStates(){
