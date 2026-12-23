@@ -184,9 +184,9 @@ public final class MultipartProbeGameTests {
     public static void surfaceFlankRouteUsesOnlyCaveOpening(GameTestHelper helper) {
         for(int x=1;x<=5;x++)for(int z=1;z<=9;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
         }
-        for(int y=2;y<=6;y++){
+        for(int y=2;y<=5;y++){
             for(int z=1;z<=9;z++){
                 helper.setBlock(new BlockPos(1,y,z),Blocks.STONE.defaultBlockState());
                 helper.setBlock(new BlockPos(5,y,z),Blocks.STONE.defaultBlockState());
@@ -213,7 +213,7 @@ public final class MultipartProbeGameTests {
                 require(openCave.open(step.pos()),
                     "a flank route may not enter a solid divider cell");
                 usedOpening|=step.pos().getX()==helper.absolutePos(new BlockPos(3,2,5)).getX()&&
-                    step.pos().getZ()==helper.absolutePos(new BlockPos(6,2,5)).getZ();
+                    step.pos().getZ()==helper.absolutePos(new BlockPos(3,2,5)).getZ();
             }
             require(usedOpening,
                 "the connected flank route must cross the deliberate cave opening rather than cut through the divider");
