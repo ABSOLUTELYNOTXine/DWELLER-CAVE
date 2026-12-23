@@ -579,7 +579,8 @@ public final class MultipartProbeGameTests {
             hunter.setYRot(0);
             hunter.setYHeadRot(0);
         });
-        helper.runAtTickTime(72,()->{
+        int acquisitionCheckTick=preyType==EntityType.VILLAGER?72:42;
+        helper.runAtTickTime(acquisitionCheckTick,()->{
             ServerLevel preyLevel=helper.getLevel();
             boolean baby=prey instanceof AgeableMob ageable&&ageable.isBaby();
             String eligibilityState="type="+prey.getType()+" pos="+prey.blockPosition()+
