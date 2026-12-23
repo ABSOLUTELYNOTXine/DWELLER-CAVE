@@ -514,6 +514,17 @@ public final class MultipartProbeGameTests {
         Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 32, 6));
         Vec3 start = hunter.position();
 
+        // Prove that the exact floor cell under the spawned entity is a valid
+        // supported graph node before attributing a failed wander to AI logic.
+        Surface probe=new Surface(helper.getLevel());
+        BlockPos origin=hunter.blockPosition();
+        BlockPos east=origin.east(3);
+        Surface.Route direct=probe.find(origin,east,false,96);
+        LOGGER.info("IDLE WANDER ROUTE DEBUG: origin={} open={} support={} floor={} target={} open={} support={} floor={} reached={} steps={} expanded={} cost={}",
+            origin,probe.open(origin),probe.support(origin),probe.floor(origin),
+            east,probe.open(east),probe.support(east),probe.floor(east),
+            direct.reached(),direct.steps().size(),direct.expanded(),direct.cost());
+
         helper.runAtTickTime(30, () -> {
             require(hunter.wildlifeTarget()==null,
                 "The vertically isolated targetless test must not acquire wildlife from another GameTest arena.");
