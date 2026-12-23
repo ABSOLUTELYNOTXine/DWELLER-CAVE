@@ -57,7 +57,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Replace the coarse spring driver with support-surface contact constraints and a complete coupled body solver.
 - [ ] Extend the authoritative root-relative body pose from segment centers to stable per-segment orientations.
 - [ ] Implement tick-based inertia from head to neck to torso, with separate response rates, damping, limits, and mass weighting.
-- [ ] Feed authoritative planted hand and foot contacts into the server pose driver; keep cosmetic contact interpolation separate.
+- [x] Sample four server-side hand / foot support rays against sturdy collision faces on floor, wall and ceiling surfaces; feed contact imbalance into the pose solver.
+- [ ] In-game verify server support probes during floor, wall, ceiling, tunnel, stair, bracing and jump transitions.
 - [x] Feed posture, yaw, root acceleration / braking, jumps, landings and strike impacts into the same server simulation.
 - [ ] Interpolate server-authored segment orientations as well as centers on the client without making the renderer authoritative.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.

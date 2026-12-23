@@ -15,12 +15,13 @@ public final class BehaviorCheck {
         checkBodyFrames();
         checkBodyPoseRestAnchors();
         checkBodyPoseSimulation();
+        checkBodySupportBalance();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, impact compression, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked six-way body frames, posture anchor transitions, gait phase, turn inertia, impact compression, support-balance masks, spring recovery, surface route states, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSurfaceAttachmentStates(){
@@ -187,6 +188,33 @@ public final class BehaviorCheck {
             "neck posture anchor must settle into the low rest pose");
         require(lowSettled.head().localCenter().distanceTo(lowRest.head().localCenter())<.03,
             "head posture anchor must settle into the low rest pose");
+    }
+
+    private static void checkBodySupportBalance(){
+        net.minecraft.world.phys.Vec3 none=BodySupport.balance(0);
+        net.minecraft.world.phys.Vec3 all=BodySupport.balance(0b1111);
+        require(none.lengthSqr()==0,"no support contacts must not invent a balance correction");
+        require(all.lengthSqr()==0,"symmetric support contacts must remain balanced");
+
+        net.minecraft.world.phys.Vec3 right=BodySupport.balance(0b1010);
+        net.minecraft.world.phys.Vec3 left=BodySupport.balance(0b0101);
+        net.minecraft.world.phys.Vec3 front=BodySupport.balance(0b1100);
+        net.minecraft.world.phys.Vec3 rear=BodySupport.balance(0b0011);
+        require(right.x>0&&left.x<0,"lateral support imbalance must lean toward planted limbs");
+        require(front.z>0&&rear.z<0,"front/rear support imbalance must lean toward planted limbs");
+        require(right.length()<.07&&front.length()<.07,"support balance correction must remain bounded");
+
+        net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(0,64,0);
+        BodyFrame frame=BodyFrame.of(origin,net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose.Simulation supported=new BodyPose.Simulation();
+        BodyPose balanced=new BodyPose.rest(frame,Hunter.TALL);
+        BodyPose result=balanced;
+        for(int tick=0;tick<12;tick++){
+            result=supported.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,
+                0,0,Hunter.IDLE,0b1010);
+        }
+        require(result.torso().localCenter().x>balanced.torso().localCenter().x+.002,
+            "server body pose must respond to an asymmetric planted-limb support mask");
     }
 
     private static void checkBlockInteractionGeometry(){

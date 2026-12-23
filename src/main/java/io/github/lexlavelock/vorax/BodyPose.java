@@ -101,7 +101,13 @@ final class BodyPose {
 
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action){
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,0);
+        }
+
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action,int supportMask){
             BodyPose base=rest(frame,posture);
+            Vec3 supportBalance=BodySupport.balance(supportMask);
             if(!postureAnchorsInitialized){
                 postureTorso=base.torso.localCenter;
                 postureNeck=base.neck.localCenter;
@@ -164,16 +170,17 @@ final class BodyPose {
             Vec3 torsoTarget=new Vec3(
                 lateral*.035-turnMomentum*.020+lateralShift*.018,
                 (landing?-.055:airborne?-.025:0)+bob*gaitBlend*.018-impact*.075,
-                forward*.055+gait*gaitBlend*.030+braking*.045);
+                forward*.055+gait*gaitBlend*.030+braking*.045).add(supportBalance);
             Vec3 neckTarget=new Vec3(
                 turn*.045+lateral*.018+turnMomentum*.065+headTurnMomentum*.018,
                 airborne?.035:landing?-.018:bob*gaitBlend*.012,
-                forward*.075+reach*.42+gait*gaitBlend*.016+braking*.035-impact*.035);
+                forward*.075+reach*.42+gait*gaitBlend*.016+braking*.035-impact*.035)
+                .add(supportBalance.scale(.42));
             Vec3 headTarget=new Vec3(
                 turn*.12+turnMomentum*.075+headTurnMomentum*.065,
                 airborne?.055:landing?.018:bob*gaitBlend*.009,
                 (Math.cos(yaw)-1)*.12+forward*.085+reach+
-                    braking*.05-impact*.065);
+                    braking*.05-impact*.065).add(supportBalance.scale(.18));
 
             Spring torso=spring(torsoOffset,torsoVelocity,torsoTarget,.22,.72);
             torsoOffset=torso.position;torsoVelocity=torso.velocity;
