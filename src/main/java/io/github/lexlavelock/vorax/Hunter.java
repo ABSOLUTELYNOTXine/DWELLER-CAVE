@@ -791,7 +791,7 @@ public final class Hunter extends Monster {
             BlockState state=level.getBlockState(current);
             if(!state.is(GlassBreaching.BREACHABLE_GLASS)||state.hasBlockEntity()||
                 !state.getFluidState().isEmpty()||state.getDestroySpeed(level,current)<0||
-                !state.canEntityDestroy(level,current)){
+                !state.canEntityDestroy(level,current,this)){
                 stopMining();nextGlassBreach=tickCount+20;return false;
             }
             block=current.immutable();barricade=state;
