@@ -398,6 +398,13 @@ public final class MultipartProbeGameTests {
         Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 2, 6));
         Vec3 start = hunter.position();
 
+        helper.runAtTickTime(30, () -> {
+            require(hunter.action()==Hunter.LISTEN||hunter.action()==Hunter.SNIFF,
+                "A targetless Hunter must pause for an ambient listen or sniff before wandering.");
+            require(hunter.getTarget()==null&&hunter.gazeId()==-1,
+                "Ambient investigation must not manufacture a player target or gaze lock.");
+        });
+
         helper.runAtTickTime(220, () -> {
             require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
             require(hunter.position().distanceToSqr(start) > 1.0,

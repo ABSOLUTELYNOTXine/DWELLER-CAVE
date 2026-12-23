@@ -8,7 +8,7 @@
 - **Cave hearing:** hearing is separate from vision and omnidirectional. Walking uses a 22-block sound range, swimming 28, sprinting 44, block placement 48, and block breaking up to 80. Crouch movement emits no footsteps.
 - **Echo route:** the sound is propagated through loaded, collision-free cells with a bounded flood search. It can travel around a connected corner but cannot cross a sealed solid divider. The resulting point is an approximate sound source, not a live player tracker.
 - **Prey lock:** routine scans no longer replace a valid selected prey. Reacquisition happens only after the existing evidence / wait-for-prey lifecycle releases the old target.
-- **Targetless movement:** low-speed cave waypoint wandering is implemented, and an unreachable waypoint is abandoned instead of being retried forever.
+- **Targetless movement and senses:** low-speed cave waypoint wandering abandons unreachable destinations. Between route legs, the Hunter samples recent audible events and fresh scent records connected by a traversable cave route; it pauses to listen or sniff and biases its next waypoint toward the approximate clue. These clues do not assign a combat target or resolve a player entity.
 
 ## Approved behavior still to implement
 
@@ -30,7 +30,7 @@ The AI currently stores its prey as ServerPlayer. Villagers, cows and sheep are 
 
 ### 4. Targetless cave life
 
-The current no-prey fallback mostly walks between dark, reachable floor waypoints. It still needs pauses, head/ear scans, listening, sniffing and environmental investigation between movements.
+The first targetless sensory loop is now implemented: route legs are separated by short LISTEN / SNIFF pauses; recent audible player events and fresh scent marks are considered without acquiring a player target; scent investigation is limited to a reachable cave route and the next waypoint is biased toward the approximate clue. Remaining work is richer non-player environmental sensing, more deliberate head/ear movement, and live-world tuning.
 
 ### 5. Damage-only anatomical hitboxes and arrows
 

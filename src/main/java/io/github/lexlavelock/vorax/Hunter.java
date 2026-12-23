@@ -351,8 +351,9 @@ public final class Hunter extends Monster {
     private double networkTargetX,networkTargetY,networkTargetZ;
     private boolean hasNetworkTarget;
     private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
-    private int nextIdleWander;
+    private int nextIdleWander,nextIdleSense,idleClueUntil;
     private BlockPos lastWanderGoal;
+    private Vec3 idleClue;
     private Vec3 previousPosePosition;
     private final HunterPart headPart,neckPart,torsoPart;
     private final PartEntity<?>[] multipartParts;
@@ -955,6 +956,90 @@ public final class Hunter extends Monster {
         prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
         nextIdleWander=tickCount+20;
+        nextIdleSense=tickCount+25+random.nextInt(35);
+        idleClue=null;
+    }
+
+    /**
+     * Listen to recent cave events without assigning their source as a combat target.
+     * The next waypoint is biased toward the approximate clue, never the source entity.
+     */
+    private boolean idleSense(ServerLevel level){
+        if(tickCount<nextIdleSense||action()!=IDLE)return false;
+        Encounter state=Encounter.of(level);
+        long now=level.getGameTime();
+        List<Encounter.Noise> sounds=new ArrayList<>();
+        for(Encounter.Trail trail:state.trails.values()){
+            Encounter.Noise sound=trail.sound;
+            if(sound==null||!BehaviorRules.freshEvidence(sound.time(),heardAt,now,24))continue;
+            double range=sound.range();
+            if(position().distanceToSqr(sound.point())<=range*range&&sounds.size()<64)sounds.add(sound);
+        }
+        sounds.sort((a,b)->Long.compare(b.time(),a.time()));
+        for(int i=0;i<Math.min(4,sounds.size());i++){
+            if(!listenFor(sounds.get(i)))continue;
+            idleClue=attention;
+            idleClueUntil=tickCount+130;
+            if(attention!=null)face(attention);
+            nextIdleWander=Math.max(nextIdleWander,tickCount+27);
+            nextIdleSense=tickCount+62+random.nextInt(44);
+            return true;
+        }
+
+        if(sniffAmbientScent(level,state,now))return true;
+
+        // With no recent clue, perform a short sensory pause before choosing another route.
+        double angle=random.nextDouble()*Math.PI*2;
+        Vec3 focus=position().add(Math.sin(angle)*3,.12,Math.cos(angle)*3);
+        attention=focus;
+        entityData.set(EAR,random.nextBoolean()?-1:1);
+        face(focus);
+        if(random.nextInt(3)==0)sniff(null);
+        else act(LISTEN,26);
+        nextIdleSense=tickCount+68+random.nextInt(59);
+        nextIdleWander=Math.max(nextIdleWander,tickCount+22);
+        return true;
+    }
+
+    /**
+     * Follow only fresh scent records connected to the Hunter by a traversable cave route.
+     * This yields an approximate investigation point; it never resolves a player entity.
+     */
+    private boolean sniffAmbientScent(ServerLevel level,Encounter state,long now){
+        long consumed=Math.max(scentAt,heardAt);
+        Surface graph=null;
+        Encounter.Scent newest=null;
+        int routeChecks=0,examined=0;
+        for(Encounter.Trail trail:state.trails.values()){
+            var marks=trail.marks.descendingIterator();
+            while(marks.hasNext()&&routeChecks<6&&examined<12){
+                Encounter.Scent mark=marks.next();
+                examined++;
+                if(!BehaviorRules.freshEvidence(mark.time(),consumed,now,160))break;
+                if(position().distanceToSqr(mark.point())>8*8)continue;
+                if(graph==null)graph=new Surface(level);
+                BlockPos destination=graph.nearFloor(BlockPos.containing(mark.point()),1);
+                if(destination==null)continue;
+                Surface.Route route=graph.find(blockPosition(),destination,false,Math.min(64,Vorax.BUDGET.get()));
+                routeChecks++;searches++;visited+=route.expanded();
+                if(!route.reached()||route.cost()>10)continue;
+                if(newest==null||mark.time()>newest.time())newest=mark;
+                break;
+            }
+        }
+        if(newest==null)return false;
+        scentAt=newest.time();
+        attention=lastKnown=newest.point();
+        drift=Vec3.ZERO;lastEvidence=tickCount;exit=null;checkExit=tickCount+32;
+        idleClue=newest.point();idleClueUntil=tickCount+140;
+        Vec3 delta=attention.subtract(position());
+        double yaw=Math.toRadians(getYRot());
+        entityData.set(EAR,delta.x*Math.cos(yaw)+delta.z*Math.sin(yaw)<0?-1:1);
+        face(attention);
+        sniff(null);
+        nextIdleSense=tickCount+100+random.nextInt(55);
+        nextIdleWander=Math.max(nextIdleWander,tickCount+48);
+        return true;
     }
 
     /**
@@ -963,15 +1048,18 @@ public final class Hunter extends Monster {
      * a target, attack, or line-of-sight clue.
      */
     private void wanderWithoutTarget(ServerLevel level){
-        if(block!=null||held!=null||jump!=null||obstacleJump!=null||bracing()||
-            action()==LISTEN||action()==SNIFF)return;
+        if(block!=null||held!=null||jump!=null||obstacleJump!=null||bracing()||action()!=IDLE)return;
 
         if(goal!=null&&position().distanceToSqr(Vec3.atBottomCenterOf(goal))<.24){
+            BlockPos reached=goal;
             goal=null;clearPath();
             nextIdleWander=tickCount+28+random.nextInt(34);
+            nextIdleSense=Math.min(nextIdleSense,tickCount+10+random.nextInt(17));
+            if(idleClue!=null&&Vec3.atBottomCenterOf(reached).distanceTo(idleClue)<4.0)idleClue=null;
             return;
         }
 
+        if(goal==null&&idleSense(level))return;
         if(goal==null&&tickCount>=nextIdleWander){
             Surface graph=new Surface(level);
             BlockPos origin=blockPosition();
@@ -995,6 +1083,10 @@ public final class Hunter extends Monster {
 
                 double score=route.cost()+level.getBrightness(LightLayer.BLOCK,candidate)*.18+
                     random.nextDouble()*1.4;
+                if(idleClue!=null){
+                    if(tickCount>idleClueUntil)idleClue=null;
+                    else score+=Math.min(14,Vec3.atBottomCenterOf(candidate).distanceTo(idleClue)*.72);
+                }
                 if(lastWanderGoal!=null&&candidate.distSqr(lastWanderGoal)<12)score+=3.5;
                 if(score<best){best=score;choice=candidate;}
             }

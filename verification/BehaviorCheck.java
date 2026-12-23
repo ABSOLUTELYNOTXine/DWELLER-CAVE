@@ -21,6 +21,7 @@ public final class BehaviorCheck {
         checkHeadSearchMemory();
         checkVisionModel();
         checkNoiseProfile();
+        checkAmbientEvidence();
         checkPreyCommitment();
         checkIdleWanderRouteExhaustion();
         checkBodySupportBalance();
@@ -417,6 +418,17 @@ public final class BehaviorCheck {
             "sprinting must emit a louder and farther sound");
         require(Encounter.movementNoiseRange(false,false,true)==28,
             "swimming movement must have its own acoustic range");
+    }
+
+    private static void checkAmbientEvidence(){
+        require(BehaviorRules.freshEvidence(15,14,20,160),
+            "a new, recent scent or sound record must be available");
+        require(!BehaviorRules.freshEvidence(14,14,20,160),
+            "an already-consumed sensory record must not be replayed");
+        require(!BehaviorRules.freshEvidence(1,0,200,160),
+            "expired sensory evidence must not trigger an investigation");
+        require(!BehaviorRules.freshEvidence(21,0,20,160),
+            "future-dated sensory evidence must be rejected");
     }
 
     private static void checkPreyCommitment(){

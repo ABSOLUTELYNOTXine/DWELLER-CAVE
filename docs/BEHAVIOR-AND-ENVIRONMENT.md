@@ -88,12 +88,18 @@ All destructive behavior must respect `mobGriefing`, Forge destruction hooks, bl
 
 The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. For diagonal approaches, distances to the near and far faces are projected by dividing the axis displacement by the direction component, with tests for both travel signs. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
 
+## Targetless cave investigation
+
+When there is no player target, the Hunter now alternates short, reachable cave-wander routes with sensory pauses. During a pause it checks recent acoustic events first, then fresh scent marks from nearby players. Acoustic clues use the existing cave-propagation field; scent clues are accepted only when a bounded support-surface route connects the Hunter to the mark. Either cue is only an approximate investigation point: it can bias the next waypoint but cannot set the prey field, create a gaze lock, or start a player attack. With no usable clue, the creature performs a brief directional listen or sniff before resuming its route.
+
+This is a first server-side sensory loop, not a complete cave ecology. Non-player sound and scent sources, richer head/ear scan control, and live-world behavior still need validation.
+
 ## Additional approved behavior requirements
 
 - The three profiles share the exact same model, texture, and animation set. Only server-side decision-making differs.
 - Once a prey is selected, routine scans must not silently switch it to another player. The lock ends when the target becomes invalid or its evidence expires.
 - Add villagers, cows, and sheep as prey candidates. Generalize the target reference beyond ServerPlayer while keeping player-only grabs, social memory, and execution behavior separate.
-- Targetless wandering should alternate short movement with pauses, head/ear scanning, listening, and sniffing.
+- Targetless wandering now alternates short movement with LISTEN / SNIFF pauses. Recent acoustic events and fresh scent records on connected cave routes can bias the next waypoint, without creating a player target. More environmental signals and live-world tuning remain.
 - Add a damage-only hit volume for every major anatomical model part. It must not collide with blocks or alter existing movement physics.
 - Keep arrows embedded visually in the struck part and make them follow that part's authoritative transform; do not turn arrow embedding into a physical blocker.
 

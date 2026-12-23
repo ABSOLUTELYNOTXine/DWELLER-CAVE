@@ -10,6 +10,10 @@ final class BehaviorRules {
         return !preyValid;
     }
 
+    static boolean freshEvidence(long evidenceTime,long consumedTime,long now,long lifetime){
+        return evidenceTime>consumedTime&&evidenceTime<=now&&now-evidenceTime<=lifetime;
+    }
+
     static boolean idleWanderRouteExhausted(BlockPos goal,BlockPos planned,boolean connected,
                                              boolean hasEdge,boolean hasSteps){
         return goal!=null&&goal.equals(planned)&&!connected&&!hasEdge&&!hasSteps;
