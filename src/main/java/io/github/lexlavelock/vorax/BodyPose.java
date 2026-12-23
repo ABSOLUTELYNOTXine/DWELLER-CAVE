@@ -9,8 +9,9 @@ import org.joml.Quaternionf;
 /**
  * Posture-dependent anatomical anchors and root-relative orientations in a shared support frame.
  * The server advances bounded posture transitions, gait, turning and impact response,
- * then synchronizes centers and rotation vectors. This is not yet the full support-contact solver
- * or final collision volume.
+ * then synchronizes centers and rotation vectors. Server-side hand/foot contacts add bounded
+ * support translation and angular loading to the segment springs. This remains a kinematic
+ * pose driver, not a complete rigid-body solver or final collision volume.
  */
 final class BodyPose {
     record Segment(Vec3 localCenter,double radius,Vec3 localRotation){

@@ -21,14 +21,14 @@ public final class IdleWanderCheck {
         double lit=IdleWanderPlanner.score(5,12,0,nearPrevious,null,false,null);
         require(lit>base,"Brighter destinations must be less attractive than equally reachable dark destinations.");
 
-        double remembered=IdleWanderPlanner.score(5,0,0,farther,
-            Vec3.atBottomCenterOf(freshClue),true,null);
-        double unremembered=IdleWanderPlanner.score(5,0,0,farther,
-            Vec3.atBottomCenterOf(freshClue),false,null);
-        require(remembered<unremembered,
-            "A fresh cave clue must bias the waypoint toward its approximate location.");
-        require(Math.abs(unremembered-5)<1.0e-9,
-            "Expired or absent clues must not influence waypoint ranking.");
+        Vec3 clue=Vec3.atBottomCenterOf(freshClue);
+        double nearClue=IdleWanderPlanner.score(5,0,0,freshClue,clue,true,null);
+        double farFromClue=IdleWanderPlanner.score(5,0,0,farther,clue,true,null);
+        double farWithoutClue=IdleWanderPlanner.score(5,0,0,farther,clue,false,null);
+        require(nearClue<farFromClue,
+            "A fresh cave clue must rank a nearby waypoint above an equally reachable distant waypoint.");
+        require(Math.abs(nearClue-5)<1.0e-9&&Math.abs(farWithoutClue-5)<1.0e-9,
+            "A clue at the candidate and an expired clue must not add distance penalties.");
 
         double repeated=IdleWanderPlanner.score(5,0,0,nearPrevious,null,false,nearPrevious);
         require(Math.abs(repeated-(base+3.5))<1.0e-9,
