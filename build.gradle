@@ -178,6 +178,18 @@ def verifyAudio = tasks.register('checkSounds') {
     }
 }
 
+def verifyAudioTiming = tasks.register('checkSoundTiming', JavaExec) {
+    group = 'verification'
+    description = 'Check every jaw envelope against the duration of its shipped OGG recording.'
+    dependsOn tasks.named('jar'), tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.lexlavelock.vorax.SoundTimingCheck'
+    inputs.file(artifact)
+    doFirst {
+        args artifact.get().asFile.absolutePath
+    }
+}
+
 tasks.named('check') {
-    dependsOn verifySkin, verifyGait, verifyAudio, verifyBehavior, verifyMetadata
+    dependsOn verifySkin, verifyGait, verifyAudio, verifyAudioTiming, verifyBehavior, verifyMetadata
 }
