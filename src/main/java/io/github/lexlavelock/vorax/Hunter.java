@@ -367,9 +367,9 @@ public final class Hunter extends Monster {
     public Hunter(EntityType<? extends Hunter> type,Level level){
         super(type,level);
         xpReward=35;
-        headPart=new HunterPart(this,HitRegion.HEAD,.78f);
-        neckPart=new HunterPart(this,HitRegion.NECK,.56f);
-        torsoPart=new HunterPart(this,HitRegion.TORSO,.94f);
+        headPart=new HunterPart(this,HitRegion.HEAD);
+        neckPart=new HunterPart(this,HitRegion.NECK);
+        torsoPart=new HunterPart(this,HitRegion.TORSO);
         multipartParts=new PartEntity<?>[]{headPart,neckPart,torsoPart};
         level.increaseMaxEntityRadius(4.0);
         updateMultipartParts();
@@ -406,7 +406,31 @@ public final class Hunter extends Monster {
 
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
 
+    private static AnatomyRegion anatomyRegion(HitRegion region){
+        return switch(region){
+            case HEAD -> AnatomyRegion.SKULL;
+            case NECK -> AnatomyRegion.NECK;
+            case TORSO -> AnatomyRegion.TORSO;
+        };
+    }
+
+    boolean resolvesAnatomicalRay(HitRegion region,Vec3 worldStart,Vec3 worldEnd){
+        if(region==null||worldStart==null||worldEnd==null)return false;
+        AnatomyPose.RayHit hit=pickAnatomyRegion(worldStart,worldEnd).orElse(null);
+        return hit!=null&&hit.region()==anatomyRegion(region);
+    }
+
     private boolean hurtFromPart(HitRegion region,DamageSource source,float amount){
+        // Vanilla melee packets contain the selected child ID, not a hit point.
+        // Reconstruct the authoritative server ray and reject broad-phase false hits.
+        if(source.getEntity() instanceof ServerPlayer attacker&&source.getDirectEntity()==attacker){
+            Vec3 start=attacker.getEyePosition();
+            double reach=attacker.getAbilities().instabuild?5.0:4.5;
+            Vec3 end=start.add(attacker.getViewVector(1.0f).scale(reach));
+            AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
+            if(hit==null||hit.region()!=anatomyRegion(region)||
+                !Encounter.clear(level(),start,hit.point(),attacker))return false;
+        }
         boolean accepted=hurt(source,amount);
         if(accepted&&!level().isClientSide){
             entityData.set(HIT_REGION,region.ordinal());
@@ -2897,19 +2921,26 @@ public final class Hunter extends Monster {
 
     private static final class HunterPart extends PartEntity<Hunter> {
         private final HitRegion region;
-        private final EntityDimensions size;
 
-        HunterPart(Hunter parent,HitRegion region,float diameter){
+        HunterPart(Hunter parent,HitRegion region){
             super(parent);
             this.region=region;
-            this.size=EntityDimensions.scalable(diameter,diameter);
-            refreshDimensions();
         }
 
         void moveToCenter(Vec3 center){
             xo=getX();yo=getY();zo=getZ();
             xOld=xo;yOld=yo;zOld=zo;
-            setPos(center.x,center.y-size.height*.5,center.z);
+            setPos(center.x,center.y,center.z);
+        }
+
+        @Override public AABB getBoundingBox(){
+            return getParent().anatomyPose().worldBounds(anatomyRegion(region))
+                .orElseGet(()->new AABB(getX()-.001,getY()-.001,getZ()-.001,
+                    getX()+.001,getY()+.001,getZ()+.001));
+        }
+
+        private AnatomyRegion anatomyRegion(HitRegion hit){
+            return Hunter.anatomyRegion(hit);
         }
 
         @Override protected void defineSynchedData(){}
@@ -2929,7 +2960,7 @@ public final class Hunter extends Monster {
             throw new UnsupportedOperationException("Hunter parts are tracked through their parent.");
         }
 
-        @Override public EntityDimensions getDimensions(Pose pose){return size;}
+        @Override public EntityDimensions getDimensions(Pose pose){return EntityDimensions.scalable(.002f,.002f);}
         @Override public boolean shouldBeSaved(){return false;}
     }
 }
