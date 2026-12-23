@@ -799,7 +799,7 @@ public final class Hunter extends Monster {
         openingTicks=observing=attackerUntil=0;
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
         aggressiveFlanking=false;aggressiveFlankDeadline=aggressiveFreezeUntil=0;
-        aggressiveFlankCooldown=tickCount+24;
+        aggressiveFlankCooldown=0;
         closeTicks=stationary=lastStrike=0;anchor=null;prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
         visible=see(p);lookAtPrey(visible);
@@ -2127,7 +2127,7 @@ public final class Hunter extends Monster {
         if(aggressive()){
             if(aggressiveFlanking){
                 if(prey==null||!valid(prey)||phase()!=Phase.STALK||
-                    tickCount>aggressiveFlankDeadline||unreachable>1||goal==null){
+                    tickCount>aggressiveFlankDeadline||tickCount-lastEvidence>memoryTicks()||unreachable>1||goal==null){
                     aggressiveFlanking=false;
                     aggressiveFlankDeadline=0;
                     aggressiveFlankCooldown=Math.max(aggressiveFlankCooldown,tickCount+24);
@@ -2140,12 +2140,12 @@ public final class Hunter extends Monster {
                     clearPath();goal=null;aggressiveFlanking=false;aggressiveFlankDeadline=0;
                     aggressiveFreezeUntil=tickCount+12;
                     act(LISTEN,12);
-                    face(prey.getEyePosition());
+                    face(visible?prey.getEyePosition():lastKnown);
                     return;
                 }
             }
             if(aggressiveFreezeUntil>tickCount){
-                if(valid(prey))face(prey.getEyePosition());
+                if(prey!=null)face(visible?prey.getEyePosition():lastKnown);
                 return;
             }
             if(visible&&gap<25&&phaseAge>=10){
@@ -2297,7 +2297,9 @@ public final class Hunter extends Monster {
         cling=false;
         aggressiveFlanking=true;
         aggressiveFlankDeadline=tickCount+180;
-        aggressiveFlankCooldown=tickCount+108+random.nextInt(55);
+        // One cut-off per approach. After the short listening pause the
+        // existing challenge decision takes over instead of looping around.
+        aggressiveFlankCooldown=tickCount+240;
         nextPlan=tickCount+16;
         nextChoice=aggressiveFlankCooldown;
         return true;
