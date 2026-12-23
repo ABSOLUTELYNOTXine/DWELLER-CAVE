@@ -1841,8 +1841,9 @@ public final class Hunter extends Monster {
             Surface.Route selected=null;
             BlockPos reachable=null;
             int checked=0;
+            int routeLimit=BehaviorRules.aggressiveFlankRouteChecks(ranked.size());
             for(Map.Entry<BlockPos,Double> candidate:ranked){
-                if(checked>=3)break;
+                if(checked>=routeLimit)break;
                 checked++;
                 Surface.Route route=s.find(blockPosition(),candidate.getKey(),false,
                     Math.min(Vorax.BUDGET.get(),112));
