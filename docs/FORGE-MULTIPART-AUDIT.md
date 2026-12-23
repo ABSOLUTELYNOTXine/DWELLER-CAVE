@@ -1,7 +1,7 @@
 # Forge 1.20.1 multipart entity API audit
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
-**Status:** The Forge multipart API is source-audited and a probe GameTest has been written, but its runtime result is not yet verified. CI runs #59, #62, #65, and #66 reported success even though the GameTest server failed registry loading with `Invalid UUID string: vorax:stunned` and never ran the test. Commit `b3f986a` fixes that UUID and adds a log-marker gate; await a green run containing the marker before treating server registration or packet target resolution as runtime-proven. No multipart parts are implemented in the production `Hunter`; live client/server selection and tracking remain unverified.  
+**Status:** The isolated multipart probe is runtime-verified on the pinned Forge 47.4.28 / Java 17 target. CI run [#75](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51351493315), commit `1c33d14`, started one Forge GameTest, logged `VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage`, and reported `All 1 required tests passed`. The test verified server part registration/removal, child-ID lookup, AABB selection outside the parent bounds, exactly-once parent damage delegation, and `ServerboundInteractPacket` serialization/deserialization resolving HEAD, NECK, and TORSO to the exact child objects. CI also passed its fail-fast log-marker gate before checksum and artifact upload. The earlier runs #59, #62, #65, and #66 were false positives caused by the invalid stun modifier UUID; that startup issue is fixed. This result covers the isolated `MultipartProbe`, not production `Hunter`. Live client tracking, client ray selection, network packet-handler dispatch, and the complete player attack path remain unverified.  
 **Source snapshot inspected:** MinecraftForge `1.20.x`, commit `9bdb05a3ccdf1a2c849013fe3dac646d47083f37`. The pinned Forge build remains the final compatibility check.
 
 ## Parent entity contract
@@ -38,7 +38,7 @@ The intended route is:
 4. The part delegates damage once to the parent.
 5. The parent applies the authoritative region identifier and decides damage effects.
 
-**Present in the GameTest source, but not yet runtime-verified:** for HEAD, NECK, and TORSO, the test constructs `ServerboundInteractPacket.createAttackPacket(part, false)`, writes it to a `FriendlyByteBuf`, reconstructs the packet, calls `getTarget(ServerLevel)`, and asserts reference equality with the original child part. This is the intended runtime assertion. The previous CI steps did not reach it because mod registry loading failed first; the new marker-gated CI run must pass before this is called verified.
+**Runtime-verified by CI #75:** for HEAD, NECK, and TORSO, the test constructs `ServerboundInteractPacket.createAttackPacket(part, false)`, writes it to a `FriendlyByteBuf`, reconstructs the packet, calls `getTarget(ServerLevel)`, and asserts reference equality with the original child part. The actual server log contains the unique completion marker after all assertions, and CI rejects the run if that marker is absent.
 
 **Still open:** this test does not run a real network connection, `ServerGamePacketListenerImpl` dispatch, client ray selection, or `Player.attack`. A dedicated-server/client test must still verify that the client actually selects the intended child part and that the complete attack path applies damage to the parent exactly once.
 
@@ -57,7 +57,7 @@ Forge's debug `PartEntityTest` uses this pattern:
 - Do not spawn child packets independently; the example's `getAddEntityPacket()` throws `UnsupportedOperationException`.
 - Override the parent's `recreateFromPacket(ClientboundAddEntityPacket)` and assign child IDs using the same `i + packet.getId()` pattern as the Forge 1.20.x debug example.
 
-This is a reference pattern, not proof that Raymond's exact pose and multiplayer lifecycle already work. The child ID scheme must be exercised against the pinned Forge build.
+This is a reference pattern, not proof that Raymond's exact pose and multiplayer lifecycle already work. The pinned Forge 47.4.28 child-ID scheme is now exercised by the isolated probe GameTest; production `Hunter` integration and live client tracking remain separate acceptance tests.
 
 ## Raymond implementation boundary
 
@@ -83,7 +83,7 @@ Multipart parts are for hit selection. They are **not** a replacement for the wo
 5. Inspect the four `Multipart*Id` fields to record the server-side IDs. Then confirm `LastPartHit` matches the selected region and `PartHitCount` increments exactly once per accepted hit. CI additionally round-trips `ServerboundInteractPacket` for every part and verifies `getTarget(ServerLevel)` returns that exact child object. The in-game attack still validates client ray selection and complete packet-handler / `Player.attack` behavior.
 6. Repeat with a dedicated server and remote client to verify server target-ID resolution.
 
-The GameTest source is intended to establish server part registration and direct packet target resolution, but no successful runtime execution has been recorded yet. Even after it passes, record the in-game dedicated-server/client results separately.
+CI #75 successfully executed the GameTest and proved server-side registration, AABB lookup, child-ID packet target resolution, exactly-once parent damage delegation, and parent-removal cleanup for the isolated probe. Record live dedicated-server/client results separately; they are not covered by this GameTest.
 
 ## Required acceptance tests
 
