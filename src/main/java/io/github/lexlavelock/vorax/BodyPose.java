@@ -74,10 +74,16 @@ final class BodyPose {
 
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
                               Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation){
+        return fromLocal(frame,torso,neck,head,torsoRotation,neckRotation,headRotation,Map.of());
+    }
+
+    static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
+                              Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation,
+                              Map<AnatomyRegion,MeshPose> appendages){
         return new BodyPose(frame,
             new Segment(torso,.47,torsoRotation),
             new Segment(neck,.28,neckRotation),
-            new Segment(head,.39,headRotation),Map.of());
+            new Segment(head,.39,headRotation),appendages);
     }
 
     private BodyPose withAppendages(Map<AnatomyRegion,MeshPose> solved){
