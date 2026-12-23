@@ -7,7 +7,7 @@
 - **Directional vision:** a 130-degree primary cone and delayed 220-degree total peripheral cone. Visual recognition always requires a clear block ray. Visual range is capped at 32 blocks. The standalone fallback now responds to block light, movement, sprinting, crouching and distance instead of assigning every ordinary visible player maximum alert.
 - **Cave hearing:** hearing is separate from vision and omnidirectional. Walking uses a 22-block sound range, swimming 28, sprinting 44, block placement 48, and block breaking up to 80. Crouch movement emits no footsteps.
 - **Echo route:** the sound is propagated through loaded, collision-free cells with a bounded flood search. It can travel around a connected corner but cannot cross a sealed solid divider. The resulting point is an approximate sound source, not a live player tracker.
-- **Prey lock:** routine scans no longer replace a valid selected prey. Reacquisition happens only after the existing evidence / wait-for-prey lifecycle releases the old target.
+- **Prey lock:** routine scans never replace a valid selected prey, including during open stalking, retreat, standoff, or cover/listen. Reacquisition becomes possible only after the current prey is invalid. The policy is a single explicit predicate rather than phase-specific branches.
 - **Targetless movement:** low-speed cave waypoint wandering is implemented, and an unreachable waypoint is abandoned instead of being retried forever.
 
 ## Approved behavior still to implement
@@ -18,7 +18,7 @@
 - **Ordinary (ID 1):** preserves the current behavior as the compatibility baseline.
 - **Aggressive (ID 2):** stalks more assertively and uses stronger cut-off tactics.
 
-The three profiles must share the exact same model, texture and animation set. The current enum/configuration still carries the legacy CURIOUS / curiousWeight identifiers for compatibility; a player-facing rename should not renumber saved profile IDs or discard existing server configs.
+The three profiles share the same model, texture and animation set. The player-facing label for legacy profile ID 0 is now **Calm**. The enum constant `CURIOUS` and config key `curiousWeight` remain unchanged for save/config compatibility; IDs 0, 1 and 2 are not renumbered.
 
 ### 2. Aggressive stalking
 

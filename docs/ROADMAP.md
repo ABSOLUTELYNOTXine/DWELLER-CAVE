@@ -70,7 +70,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
 - [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains for torso, waist, neck/skull assembly, and both arm / leg chains; verify key round-trips and bilateral identity in `checkBehavior`. This is metadata, not live hitboxes.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
-- [x] Add shared oriented-mesh AABB, point-containment, and finite-segment intersection math from `AnatomyGeometry.Shape`; verify rotated broad bounds and narrow-phase hits / misses. This geometry layer is not yet wired into production damage selection.
+- [x] Add shared oriented-mesh AABB, point-containment, finite-segment intersection, and earliest segment-hit fraction math from `AnatomyGeometry.Shape`; verify rotated broad bounds and narrow-phase hits / misses.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
@@ -89,7 +89,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Preserve the last perceived head yaw/pitch after GAZE is cleared; continue bounded independent head searches around the remembered bearing (BehaviorCheck).
 - [ ] In-game verify that head direction remains natural after sight breaks and during targetless autonomous wandering.
 - [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
-- [ ] Move all gameplay-relevant head, neck, torso and limb transforms into one server-authoritative anatomy pose before treating rendered geometry and hit regions as identical.
+- [x] Add an immutable shared `AnatomyPose` snapshot for the currently solved TORSO / NECK / SKULL anchors. Client interpolation and production Hunter multipart placement consume the same anchors; oriented bounds, point tests and nearest-region segment ray queries are exposed and verified by `checkBehavior` and Forge GameTests.
+- [ ] Extend `AnatomyPose` to all independently rendered meshes using actual procedural IK, gaze, jaw, and clearance transforms, then route live client selection and server damage validation through the complete shared snapshot. The current three broad PartEntity regions are still proxies.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
