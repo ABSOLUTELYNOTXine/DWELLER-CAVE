@@ -338,7 +338,7 @@ public final class MultipartProbeGameTests {
                 require(part.isPickable(),
                     "Every solved anatomical child must be pickable.");
                 require(ids.add(part.getId())&&part.getId()!=hunter.getId(),
-                    "All sixteen child IDs must be unique and distinct from the parent ID.");
+                    "All eighteen child IDs must be unique and distinct from the parent ID.");
                 require(level.getPartEntities().contains(part)&&
                         level.getEntityOrPart(part.getId())==part,
                     "Every anatomical child ID must resolve to the exact registered PartEntity.");
@@ -385,7 +385,7 @@ public final class MultipartProbeGameTests {
 
         // Space accepted generic hits beyond vanilla's hurt-resistance window.
         // This verifies every region's independent parent-damage route and enum mapping.
-        for(int i=1;i<16;i++){
+        for(int i=1;i<18;i++){
             final int index=i;
             helper.runAtTickTime(1+23*i,()->{
                 require(hunter.lastHitRegion()==Hunter.HitRegion.values()[index-1]&&
@@ -399,7 +399,7 @@ public final class MultipartProbeGameTests {
             });
         }
 
-        helper.runAtTickTime(1+23*16,()->{
+        helper.runAtTickTime(1+23*18,()->{
             PartEntity<?>[] parts=hunter.getParts();
             require(hunter.hitSequence()==18&&hunter.lastHitRegion()==Hunter.HitRegion.RIGHT_FOOT,
                 "All eighteen anatomical regions must route one accepted hit to the parent.");
