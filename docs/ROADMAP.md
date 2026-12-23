@@ -8,19 +8,33 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Preserve the existing code and resource blobs during the structural move.
 - [x] Record the inherited architecture and its known constraints.
 - [x] Separate the original-code license from third-party asset terms.
-- [ ] Establish a reproducible build result on the current repository head.
+- [x] Establish a reproducible Forge 1.20.1 / JDK 17 build on the active port branch.
 - [ ] Record a clean in-game baseline before changing movement or rendering.
 
 ## 1. Establish a trustworthy baseline
 
-- [ ] Run the Windows Gradle build with JDK 21.
-- [ ] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build`.
-- [ ] Run the registry and pursuit trials described in `DEVELOPMENT.md`.
+- [x] Run the Windows Gradle build with JDK 17 on Forge 47.4.28.
+- [x] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build` (CI run #23).
+- [ ] Run registry, pursuit, and client checks adapted to Forge 1.20.1.
+- [ ] Port and run the former registry, pursuit, and client trials against Forge 1.20.1.
 - [ ] Test a disposable single-player world and a dedicated-server / multiplayer world.
 - [ ] Capture current behavior for stalking, sound tracking, wall / ceiling traversal, attacks, grabs, feeding, and remains.
 - [ ] Record regressions and known quirks before refactoring.
 
-## 2. Refactor without losing the working creature
+## 2. Personality and environmental interaction
+
+- [x] Add three same-species profiles: curious, ordinary, and aggressive.
+- [x] Persist and synchronize the profile with each entity; legacy entities without a profile default to ordinary.
+- [x] Add bounded per-player familiarity memory for curious individuals.
+- [x] Add a body-posture-sized glass opening planner and the default vanilla glass tag.
+- [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures.
+- [ ] Add cautious familiar-shelter door breaking for curious individuals.
+- [ ] Add chase-speed shoulder breaching for wooden doors.
+- [ ] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
+- [ ] Add route-aware cobweb clearing and low-obstacle traversal.
+- [ ] Add a dedicated obstacle-jump planner separate from combat pounce.
+
+## 3. Refactor without losing the working creature
 
 - [ ] Extract behavior-phase orchestration from `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
@@ -29,7 +43,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Add characterization tests before changing algorithms.
 - [ ] Keep public behavior stable during extraction unless a change is explicitly part of the design.
 
-## 3. Raymond body simulation
+## 4. Raymond body simulation
 
 - [ ] Define one authoritative body-pose state with head, neck, and torso transforms.
 - [ ] Implement tick-based inertia from head to neck to torso, with separate response rates, damping, limits, and mass weighting.
@@ -37,7 +51,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Interpolate that state on the client without making the renderer authoritative.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
-## 4. Collision and regional damage
+## 5. Collision and regional damage
 
 - [ ] Define the logical root anchor, head-only world collider, and damage hit regions as separate systems.
 - [ ] Prove whether a custom head sweep with a non-blocking root can preserve entity tracking, movement, fluids, and multiplayer behavior.
@@ -48,7 +62,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.
 - [ ] Test every posture, turn, wall contact, ceiling contact, and transition.
 
-## 5. Obstacle-clearing jump
+## 6. Obstacle-clearing jump
 
 - [ ] Detect when the planned surface route is blocked by a finite obstacle.
 - [ ] Classify the obstacle by height, width, overhead clearance, landing surface, and approach space.
@@ -58,7 +72,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Add cooldown, failure recovery, route replanning, and anti-spam rules.
 - [ ] Keep this maneuver separate from attack pounce and elevated drop-leap behavior.
 
-## 6. Audio and presentation
+## 7. Audio and presentation
 
 - [ ] Trace every sound cue to its gameplay emitter.
 - [ ] Design a smaller event vocabulary for breathing, movement, warning, pursuit, impact, attack, and death.
@@ -67,13 +81,13 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Validate levels, overlap, cooldowns, distance attenuation, and multiplayer playback.
 - [ ] Keep camera tremor and other accessibility-sensitive presentation configurable.
 
-## 7. Identity and release migration
+## 8. Identity and release migration
 
 - [ ] Decide the final display name and mod identity.
 - [ ] Plan migration for entity IDs, resource locations, translation keys, sound event IDs, data/resource directories, configuration file and UI names, commands (`/vorax` and the legacy `/maw` alias), saved entities, and existing worlds.
 - [ ] Include Gradle `rootProject.name`, Maven `group`, archive name, mod metadata, package namespace, and integrations in the same identity migration plan.
 - [ ] Keep compatibility aliases or explicit data migration for existing worlds and server configurations.
-- [x] Add a Windows / JDK 21 CI workflow for the supported build and verification tasks.
+- [x] Add a Windows / JDK 17 CI workflow for the Forge 1.20.1 port build and verification tasks.
 - [ ] Record a successful run on the final post-migration commit.
 - [ ] Publish asset provenance and contribution rules before accepting redistributed media.
 - [ ] Produce a release only after server, client, single-player, and multiplayer checks pass.

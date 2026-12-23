@@ -8,9 +8,10 @@ Read this file before making changes to DWELLER-CAVE.
 2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
 3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
 4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-5. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
-6. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
-7. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
+5. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
+6. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
+7. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
+8. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
 
 ## Repository identity
 
@@ -22,9 +23,11 @@ Read this file before making changes to DWELLER-CAVE.
 
 ## Runtime baseline
 
-- Minecraft Java Edition 1.21.1.
-- NeoForge 21.1; development version 21.1.268.
-- JDK 21.
+- Active port target: Minecraft Java Edition 1.20.1.
+- Active port loader: Forge 47.4.28.
+- Active port Java: JDK 17.
+- Working branch: `port/forge-1.20.1`.
+- The untouched `main` branch remains the NeoForge 1.21.1 / JDK 21 baseline until the Forge port is reviewed and accepted.
 - Legacy mod ID: `vorax`.
 - Entity ID: `vorax:vorax`.
 - Main entity: `io.github.lexlavelock.vorax.Hunter`.
@@ -37,7 +40,9 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 - `Hunter` owns the primary server-side behavior state machine and custom movement.
 - `Surface` provides a custom support-surface route graph for floors, walls, and ceilings.
 - `Pounce` handles attack lunges and selected elevated drops; it is not a general obstacle-jump planner.
-- `VoraxClient`, `Rig`, and `Clearance` handle procedural rendering and client-side geometry fitting.
+- `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
+- `BehaviorProfile` defines curious, ordinary and aggressive temperaments; `SocialMemory` stores bounded, per-player familiarity for curious individuals.
+- `GlassBreaching` plans a posture-sized opening through tagged glass. Its in-game behavior remains unverified until tested in the port target.
 - `HeadMotion` has damped head-motion response; it is not a complete server-authoritative head/neck/torso chain.
 - The server currently uses one posture-dependent whole-entity AABB. There is no dedicated head-only world collider and no independent head, neck, or torso damage hitbox.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material that must not be redistributed without permission.
@@ -65,11 +70,11 @@ Before changing a central system:
 2. identify server/client ownership;
 3. add characterization coverage for existing behavior;
 4. implement the change with explicit failure and recovery behavior;
-5. run `.gradlew.bat --no-daemon build` on Windows with JDK 21;
+5. run `.\\gradlew.bat --no-daemon build` on Windows with JDK 17;
 6. test the relevant behavior in a disposable game world;
 7. update the architecture, design, and roadmap documents.
 
-The GitHub Actions workflow uses `windows-2022` and JDK 21. A passing build is necessary but not sufficient for physics, navigation, collision, or animation changes.
+The GitHub Actions workflow uses `windows-2022` and JDK 17 for the Forge 1.20.1 port branch. A passing build is necessary but not sufficient for physics, navigation, collision, or animation changes.
 
 ## Code and documentation hygiene
 

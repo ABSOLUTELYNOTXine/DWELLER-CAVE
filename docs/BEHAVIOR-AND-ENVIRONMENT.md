@@ -1,0 +1,81 @@
+# Behavior and environmental interaction
+
+## Three personalities, one species
+
+Raymond has three individual behavior profiles. They are not separate entity types and do not use separate navigation or animation systems.
+
+| Profile | Purpose | Main distinction |
+| --- | --- | --- |
+| Curious | Investigates people and their activity before deciding what to do. | Strong exploration and social interest; a sudden close approach may frighten it. |
+| Ordinary | Preserves the inherited Vorax behavior. | This is the compatibility baseline. |
+| Aggressive | Treats possible threats as urgent and pursues more readily. | Faster recognition and less time spent observing; retreat is uncommon unless badly weakened. |
+
+Natural encounter weights are configurable. The initial defaults are 25 / 50 / 25 for curious, ordinary, and aggressive. A direct summon uses the ordinary profile unless entity data is supplied. The chosen profile is synchronized and saved with the entity, so unloading or restarting a world does not reroll its personality. Older saved entities without a profile load as ordinary.
+
+All profiles continue to share the same perception, route graph, locomotion, procedural pose, collision and combat implementation. Profile-specific decisions should stay small and explicit rather than growing into three copies of the AI.
+
+## Curious profile
+
+A curious individual is not tame and does not obey commands. It may observe a player, choose a nearby route point, approach to investigate, and watch from a short distance. Calm encounters gradually build a small, individual familiarity record keyed to the player's UUID. Threatening the creature reduces that familiarity.
+
+Familiarity is not an ownership flag or a guaranteed friendship state. It changes the preferred observation distance and can influence later reactions. The current implementation is a foundation for longer-term social behavior, not a complete attachment system.
+
+Sudden movement directly toward a nearby creature can trigger a startle response. Depending on its state, it may retreat or become defensive. A curious individual avoids the inherited execution-style bite. Its rare grab uses a short inspection pause and a low-force release, after which it tries to leave the encounter. It can still defend itself when provoked.
+
+## Ordinary profile
+
+The ordinary profile retains the inherited Vorax behavior as closely as possible. Its stalking, pursuit, attack timing, grab probability, memory and retreat logic remain the baseline against which future changes are compared.
+
+Avoid changing these defaults while adding behavior to the other profiles. A shared fix to navigation or collision should affect all three consistently.
+
+## Aggressive profile
+
+An aggressive individual recognizes potential threats sooner, spends less time in the initial observation phase, and is more likely to continue a pursuit. It uses the existing strike and grab systems with stronger weighting. The profile does not create a separate movement system or bypass collision checks. It may still retreat when severely weakened or when the encounter becomes untenable.
+
+## Social memory
+
+The current memory stores a bounded set of player UUIDs with familiarity and recent interaction timestamps. It is saved in the entity's NBT. It is intentionally small and does not store private player information beyond the game UUID already associated with the interaction.
+
+Future work can expand the model with remembered shelters, repeated encounters, player actions, and learned preferences. It must remain independent from taming, ownership, and command-following.
+
+## Glass breaching
+
+Glass is a weak obstruction, not a narrow doorway. The creature should make an opening large enough for the complete current body posture and then cross it.
+
+The dedicated `GlassBreaching` planner:
+1. checks that glass is the immediate route obstruction;
+2. derives the opening width and height from the current body AABB;
+3. scans contiguous glass layers along the travel direction;
+4. refuses to destroy non-glass blocks or protected blocks;
+5. checks that the complete body can occupy the space beyond the opening;
+6. destroys only the glass blocks selected by the plan.
+
+The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stained glass plus their pane variants. Mod authors can add compatible glass blocks through the same tag. The current implementation is a first in-game-testable pass; openings on wall and ceiling attachment faces still need dedicated tests.
+
+## Other environmental interactions
+
+These are design requirements, not all completed features:
+
+- Doors: retain momentum and shoulder-breach a wooden door during a committed chase; a curious individual near a familiar shelter may stop, inspect and break it more cautiously.
+- Trapdoors: open wooden trapdoors instead of destroying them. Iron trapdoors continue to obey their normal redstone restrictions.
+- Fence gates: open them when possible rather than breaking them.
+- Cobwebs: remove them only when they obstruct the selected route; otherwise avoid unnecessary destruction.
+- Low obstacles: step or climb over them when the existing movement system can do so.
+- Obstacle jumps: use a separate planner from combat pounce, and only when ordinary movement and a valid alternate route cannot clear a finite obstruction.
+
+All destructive behavior must respect `mobGriefing`, Forge destruction hooks, block entity restrictions, and block-specific protections. The entity must not destroy surrounding wall material simply because it wants to pass through glass.
+
+## Verification still required
+
+A successful build is not in-game proof. Test each profile separately in a disposable Forge 1.20.1 world and check:
+- that profiles persist through save, unload and reload;
+- that the ordinary profile matches the inherited behavior;
+- that a calm curious encounter does not immediately turn into combat;
+- that a sudden approach can produce both retreat and defensive reactions;
+- that a curious grab releases gently and does not inherit the ordinary throw;
+- that aggressive recognition does not create a wall-penetrating shortcut;
+- that glass openings scale with posture and clear the whole body;
+- that multi-layer glass is handled without destroying stone, wood or other surrounding blocks;
+- that cancelled destruction events leave the world unchanged and trigger a safe retry.
+
+Do not mark a behavior complete until its failure and cancellation paths have also been exercised in game.

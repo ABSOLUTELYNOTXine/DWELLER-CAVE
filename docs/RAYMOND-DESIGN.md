@@ -75,7 +75,7 @@ The head, neck, and torso each need an independent server-authoritative damage r
 
 These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. The server must determine which region was hit using an authoritative body pose and validated attack geometry.
 
-The system must account for the fact that vanilla entity attack selection begins with entity targeting bounds. A promising implementation path exists in the target loader version: NeoForge 21.1 exposes multipart entities through `IEntityExtension.isMultipartEntity()` and `getParts()`, with `PartEntity` children. The Ender Dragon demonstrates independently selectable regions that delegate damage to the parent. Raymond should prototype three host-managed part entities for head, neck, and torso before implementing custom attack-ray interception.
+The system must account for the fact that vanilla entity attack selection begins with entity targeting bounds. The earlier 1.21.1 audit identified NeoForge's `IEntityExtension.isMultipartEntity()` / `getParts()` and `PartEntity` path as a promising option. That is a historical API lead, not an implementation decision for this port. The active target is Forge 1.20.1 (47.4.28); first verify its multipart extension methods, part lifecycle, hit-selection behavior, tracking, and damage delegation before choosing the same approach. Prototype three host-managed parts for head, neck, and torso only after that API check.
 
 The part instances must be cached and moved by the parent on both logical sides. NeoForge documents that these children are not saved independently and do not maintain their own tracked client/server counterparts. Their positions therefore must be derived from the authoritative body pose and kept consistent with the renderer. Each part's `hurt(...)` path should pass its stable region identifier to the parent, where health, armor, damage multipliers, and effects are decided server-side. `PartEntity` bounds are axis-aligned broad-phase volumes; if very accurate rotated-region selection is required, use the part to identify the candidate region and refine the final impact against a server-side oriented volume.
 
@@ -166,9 +166,6 @@ No client-only geometry calculation may decide authoritative damage or movement.
 
 Each step must have automated checks where possible and an in-game regression scenario. A successful compilation alone does not complete a physics or movement feature.
 
-## API references
+## API verification note
 
-- [NeoForge 1.21.1 `IEntityExtension`](https://lexxie.dev/neoforge/1.21.1/net/neoforged/neoforge/common/extensions/IEntityExtension.html) — multipart flags and host-managed parts.
-- [NeoForge 1.21.1 `PartEntity`](https://lexxie.dev/neoforge/1.21.1/net/neoforged/neoforge/entity/PartEntity.html) — parent relationship and part entity base class.
-- [NeoForge entity documentation](https://docs.neoforged.net/docs/1.21.1/entities/) — entity picking and the Ender Dragon's use of multiple selectable parts.
-- [Minecraft 1.21.1 `Entity`](https://lexxie.dev/neoforge/1.21.1/net/minecraft/world/entity/Entity.html) — protected `makeBoundingBox()` and root movement APIs.
+The multipart references from the original audit target NeoForge 1.21.1. They must not be assumed to apply unchanged to Forge 1.20.1. Before implementing body-part damage, inspect the exact Forge 47.4.28 source/API and add a dedicated multipart lifecycle and multiplayer test. Until then, the current single root AABB remains the verified implementation.

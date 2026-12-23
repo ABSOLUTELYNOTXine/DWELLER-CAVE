@@ -67,7 +67,7 @@ public final class Hunter extends Monster {
     public float biteAge(float partial){
         return action()==BITE?(int)level().getGameTime()-strikeTick()+CHOMP+partial:-1;
     }
-    static final EntityDataAccessor<Integer> BODY=data(), SIDE=data(), MOOD=data(), ACT=data(), HANDS=data(), AIM=data(), EAR=data(), GAZE=data(), GRADE=data(), CAPTIVE=data(), ARM=data(),ENTRY=data(),ENTRY_TIME=data();
+    static final EntityDataAccessor<Integer> BODY=data(), SIDE=data(), MOOD=data(), ACT=data(), HANDS=data(), AIM=data(), EAR=data(), GAZE=data(), GRADE=data(), CAPTIVE=data(), ARM=data(),ENTRY=data(),ENTRY_TIME=data(),TEMPERAMENT=data();
     // Relative coordinates preserve the hit plane even far from world spawn.
     static final EntityDataAccessor<org.joml.Vector3f> CONTACT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
@@ -314,6 +314,9 @@ public final class Hunter extends Monster {
     private static final Phase[] PHASES=Phase.values();
     private int phaseAge,watchFor,attackAt,nextGrab,nextScan,nextPlan,nextChoice,lost,noPrey,patience,dryTicks;
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
+    private final SocialMemory socialMemory=new SocialMemory();
+    private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
+    private boolean gentleRelease;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
     private int hiddenTicks,lastEvidence,quietUntil;
     private static final class Exposure { int first,last; }
@@ -337,6 +340,7 @@ public final class Hunter extends Monster {
         entityData.define(GRIP_BLOCK,BlockPos.ZERO);entityData.define(PEEK,0);entityData.define(RIM_TIME,0);entityData.define(RIM_INFO,-1);entityData.define(RIM,BlockPos.ZERO);
         entityData.define(PLUG,BlockPos.ZERO);entityData.define(CONTACT,new org.joml.Vector3f());entityData.define(STRIKE_TICK,0);entityData.define(ENTRY,0);entityData.define(ENTRY_TIME,0);entityData.define(CAST,new org.joml.Vector3f());
         entityData.define(BODY,TALL);entityData.define(SIDE,0);entityData.define(MOOD,0);entityData.define(ACT,0);entityData.define(HANDS,0);entityData.define(AIM,0);
+        entityData.define(TEMPERAMENT,BehaviorProfile.ORDINARY.id());
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
     public int body(){int posture=entityData.get(BODY);return posture==4?LOOM:posture;}
@@ -352,7 +356,11 @@ public final class Hunter extends Monster {
     }
     public Direction side(){return Surface.DIR[entityData.get(SIDE)];}
     public Phase phase(){return PHASES[entityData.get(MOOD)];}
-    public String report(){return phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+(prey==null?"-":prey.getScoreboardName())+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
+    public BehaviorProfile temperament(){return BehaviorProfile.fromId(entityData.get(TEMPERAMENT));}
+    private boolean curious(){return temperament()==BehaviorProfile.CURIOUS;}
+    private boolean aggressive(){return temperament()==BehaviorProfile.AGGRESSIVE;}
+    public int familiarity(UUID player){return socialMemory.familiarity(player);}
+    public String report(){return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+(prey==null?"-":prey.getScoreboardName())+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
     protected EntityDimensions getDefaultDimensions(Pose pose){return SIZE[body()];}
     @Override public float getEyeHeight(Pose pose){return switch(body()){case BENT->1.48f;case LOW->.49f;case LOOM->3.42f;default->2.44f;};}
     Vec3 interpolationTarget(){return hasNetworkTarget?new Vec3(networkTargetX,networkTargetY,networkTargetZ):position();}
@@ -374,6 +382,7 @@ public final class Hunter extends Monster {
         boolean accepted=super.hurt(source,amount);
         if(accepted&&!level().isClientSide&&isAlive()&&getHealth()<before&&
             source.getEntity() instanceof ServerPlayer attacker&&valid(attacker)){
+            if(curious())socialMemory.threatened(attacker.getUUID(),level().getGameTime());
             if(phase()==Phase.HUNT&&attacker==prey){
                 hits=tickCount>hitUntil?1:hits+1;
                 hitUntil=tickCount+130;
@@ -399,12 +408,15 @@ public final class Hunter extends Monster {
     public void checkDespawn(){if(level().getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL)discard();}
     public void addAdditionalSaveData(CompoundTag tag){
         super.addAdditionalSaveData(tag);tag.putBoolean("EncounterSpawn",encounterSpawn);tag.putInt("MawAge",tickCount);tag.putInt("MawPhase",phase().ordinal());
+        tag.putInt("MawTemperament",temperament().id());socialMemory.save(tag);
         tag.putInt("MawTime",phaseAge);tag.putInt("Watch",watchFor);
         tag.putBoolean("Feinted",feinted);tag.putInt("Stares",stares);
         if(lastKnown!=null)tag.putLong("Trail",BlockPos.containing(lastKnown).asLong());
     }
     public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);
+        entityData.set(TEMPERAMENT,BehaviorProfile.fromId(tag.contains("MawTemperament")?tag.getInt("MawTemperament"):BehaviorProfile.ORDINARY.id()).id());
+        socialMemory.load(tag);
         encounterSpawn=tag.contains("EncounterSpawn")?tag.getBoolean("EncounterSpawn"):tag.contains("Trail");
         var power=getAttribute(Attributes.ATTACK_DAMAGE);
         if(power!=null&&power.getBaseValue()==6)power.setBaseValue(Vorax.DAMAGE);
@@ -420,7 +432,13 @@ public final class Hunter extends Monster {
     }
     void prepare(ServerPlayer p){
         encounterSpawn=true;
-        target(p);watchFor=(Vorax.WATCH.get()+random.nextInt(13))*20;
+        entityData.set(TEMPERAMENT,BehaviorProfile.roll(random,Vorax.CURIOUS_WEIGHT.get(),
+            Vorax.ORDINARY_WEIGHT.get(),Vorax.AGGRESSIVE_WEIGHT.get()).id());
+        target(p);
+        double wait=Vorax.WATCH.get()+random.nextInt(13);
+        if(curious())wait*=1.6;
+        else if(aggressive())wait*=.52;
+        watchFor=Math.max(40,(int)(wait*20));
         fit(Vec3.ZERO,Direction.DOWN);face(lastKnown);
     }
     private void target(ServerPlayer p){
@@ -488,14 +506,15 @@ public final class Hunter extends Monster {
     private boolean recognizes(ServerPlayer p,double alert){
         double d=distanceToSqr(p);
         boolean following=p==prey&&hasSeen&&phase()==Phase.HUNT&&lost<60;
+        double sensitivity=aggressive()?.72:1.0;
         boolean immediate=(p==prey&&tickCount<attackerUntil)||(p.isInvisible()?d<=4:
-            p.isCrouching()?d<=9||alert>=(following?45:75):
-            alert>=(following?16:p.isSprinting()?32:75)||
-            d<=(following?32*32:p.isSprinting()?22*22:3.5*3.5));
+            p.isCrouching()?d<=9||alert>=(following?45:75)*sensitivity:
+            alert>=(following?16:p.isSprinting()?32:75)*sensitivity||
+            d<=(following?32*32:p.isSprinting()?22*22:3.5*3.5)/sensitivity);
         // HnS suspicion may stay at zero if the observer is looking away.
         // Give unhidden players time to cross an opening, but do not ignore
         // someone standing in it. Each player builds exposure independently.
-        boolean exposed=!p.isInvisible()&&!p.isCrouching()&&d<=32*32;
+        boolean exposed=!p.isInvisible()&&!p.isCrouching()&&d<=32*32*(aggressive()?1.4:1.0);
         int id=p.getId();
         if(!(immediate||exposed)||!sightLine(p)){
             exposure.remove(id);
@@ -505,7 +524,9 @@ public final class Hunter extends Monster {
         Exposure e=exposure.computeIfAbsent(id,k->new Exposure());
         if(e.last==0||tickCount-e.last>15)e.first=tickCount;
         e.last=tickCount;
-        return tickCount-e.first>=(d<=16*16?12:d<=24*24?20:32);
+        int required=d<=16*16?12:d<=24*24?20:32;
+        if(aggressive())required=Math.max(5,required*2/3);
+        return tickCount-e.first>=required;
     }
     private boolean sightLine(ServerPlayer p){
         if(corner!=null&&exposeAt>0)return Encounter.clear(level(),watchEyes(),p.getEyePosition(),this);
@@ -546,6 +567,90 @@ public final class Hunter extends Monster {
             if(remaining==BREATH_TICKS||remaining==2*BREATH_TICKS)vocal(SNIFF_CUE);
         }
     }
+    private void updateSocialMemory(ServerLevel level){
+        if(!curious()||tickCount%20!=0)return;
+        for(ServerPlayer player:level.players()){
+            if(!player.isAlive()||player.isSpectator()||distanceToSqr(player)>14*14)continue;
+            boolean clear=Encounter.clear(level,getEyePosition(),player.getEyePosition(),this)||
+                Encounter.clear(level,getEyePosition(),player.position().add(0,.28,0),this);
+            if(!clear)continue;
+            boolean calm=!player.isSprinting()&&player.getDeltaMovement().horizontalDistanceSqr()<.055&&!player.isBlocking();
+            socialMemory.observe(player,level.getGameTime(),calm);
+        }
+    }
+    private int memoryTicks(){
+        int base=20*Vorax.MEMORY.get();
+        if(aggressive())return base+base/2;
+        if(curious())return prey!=null&&socialMemory.familiar(prey.getUUID())?base*2:base+base/2;
+        return base;
+    }
+    private boolean startledByApproach(double gap){
+        if(tickCount<nextStartle||prey==null||gap>8.5||!prey.isSprinting())return false;
+        Vec3 toward=position().subtract(prey.position()).multiply(1,0,1).normalize();
+        Vec3 movement=prey.getDeltaMovement().multiply(1,0,1);
+        return movement.horizontalDistanceSqr()>.04&&movement.dot(toward)>.12;
+    }
+    private boolean investigatePlayer(ServerLevel level,double gap){
+        if(!curious()||!visible||prey==null||provoked||gap>14.5)return false;
+        if(gap<=3.2){
+            clearPath();goal=null;face(prey.getEyePosition());lookAtPrey(true);
+            if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
+            if(tickCount>=nextCuriosityVoice&&tickCount>=voiceBusy){
+                nextCuriosityVoice=tickCount+95+random.nextInt(95);
+                murmur(MUTTER,92);
+            }
+            return true;
+        }
+        if(tickCount>=nextCuriosityChoice||goal==null||
+            Vec3.atBottomCenterOf(goal).distanceTo(prey.position())>8.5){
+            Surface graph=new Surface(level);
+            BlockPos pick=null;Surface.Route pickedRoute=null;
+            double best=Double.POSITIVE_INFINITY;
+            int known=socialMemory.familiarity(prey.getUUID());
+            double preferred=known>=75?3.1:known>=35?3.7:4.4;
+            for(int i=0;i<10;i++){
+                double angle=i*2.399963+random.nextDouble()*.16;
+                double radius=preferred+(i%3-1)*.55;
+                BlockPos candidate=graph.nearFloor(BlockPos.containing(prey.position().add(
+                    Math.cos(angle)*radius,0,Math.sin(angle)*radius)),2);
+                if(candidate==null||level.canSeeSky(candidate))continue;
+                Vec3 eye=Vec3.atBottomCenterOf(candidate).add(0,1.35,0);
+                if(!Encounter.clear(level,eye,prey.getEyePosition(),this))continue;
+                Surface.Route route=graph.find(blockPosition(),candidate,false,Math.min(128,Vorax.BUDGET.get()));
+                searches++;visited+=route.expanded();
+                if(!route.reached()||route.steps().size()>18)continue;
+                double distance=Vec3.atBottomCenterOf(candidate).distanceTo(prey.position());
+                double score=route.steps().size()+Math.abs(distance-preferred)*2.0+
+                    (known>=75?-.8:0)+random.nextDouble()*.35;
+                if(score<best){best=score;pick=candidate;pickedRoute=route;}
+            }
+            if(pick!=null&&pickedRoute!=null){
+                clearPath();goal=planned=pick;path=pickedRoute.steps();connected=true;unreachable=0;
+                nextPlan=tickCount+12;nextCuriosityChoice=tickCount+52+random.nextInt(30);
+            }else nextCuriosityChoice=tickCount+30;
+        }
+        if(goal!=null&&position().distanceToSqr(Vec3.atBottomCenterOf(goal))>.13){
+            walk(.145);
+            if(intent.lengthSqr()<.0001)face(prey.getEyePosition());
+        }else{
+            goal=null;clearPath();face(prey.getEyePosition());
+        }
+        lookAtPrey(true);
+        return true;
+    }
+    private boolean glassBreach(ServerLevel level){
+        if(!Vorax.BREAK.get()||goal==null||block!=null||tickCount<nextGlassBreach||
+            !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)||
+            !ForgeEventFactory.getMobGriefingEvent(level,this))return false;
+        GlassBreaching.Plan plan=GlassBreaching.plan(this,level,goal);
+        if(plan==null||!GlassBreaching.destroy(this,level,plan))return false;
+        stopMining();clearPath();nextGlassBreach=tickCount+18;
+        breachOut=plan.direction();breachUntil=tickCount+20;openedUntil=tickCount+140;
+        breachSettle=0;ambush=null;cling=false;nextCry=Math.max(nextCry,tickCount+28);
+        act(POUND,8);vocal(SNARL);
+        return true;
+    }
+
     private boolean followPrint(Encounter.Trail trail){
         var it=trail.marks.descendingIterator();
         while(it.hasNext()){
@@ -647,6 +752,7 @@ public final class Hunter extends Monster {
     protected void customServerAiStep(){
         ServerLevel l=(ServerLevel)level();
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;
+        updateSocialMemory(l);
         if(biteTarget!=null){bite();return;}
         if(phase()==Phase.HUNT&&valid(prey)&&getTarget()==prey&&held==null&&jump==null&&
             side()==Direction.DOWN&&!prey.isInWater()&&distanceToSqr(prey)<1.98*1.98&&
@@ -692,6 +798,7 @@ public final class Hunter extends Monster {
         if(action()==BITE)return;
         if(action()==RELEASE){lookAtPrey(valid(prey)&&see(prey));return;}
         if(phase()==Phase.FLEE){
+            if(curious()&&phaseAge>=80){waitForPrey();quietUntil=tickCount+200;return;}
             if(phaseAge%8==0){
                 if(!valid(prey)&&phaseAge>=80)scan(l);
                 if(phaseAge>=80&&valid(prey)&&!prey.isInWater()&&see(prey)){
@@ -777,7 +884,7 @@ public final class Hunter extends Monster {
                 return;
             }
         }
-        int memory=20*Vorax.MEMORY.get();
+        int memory=memoryTicks();
         boolean followingRoute=connected&&edge!=null&&tickCount-lastWalk<=2&&stalls==0&&exit==null;
         if(lost>memory&&tickCount-lastEvidence>memory&&block==null&&tickCount>=breachUntil&&
             !(followingRoute&&tickCount-lastEvidence<memory+100)){stage(Phase.FLEE);return;}
@@ -818,7 +925,10 @@ public final class Hunter extends Monster {
         }
         if(!visible&&tickCount%5==0)listen(l);
         goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
-        if((!visible||!connected)&&(block!=null||tickCount%4==0)&&mine(l))return;
+        if(!visible||!connected){
+            if((block!=null||tickCount%4==0)&&glassBreach(l))return;
+            if((block!=null||tickCount%4==0)&&mine(l))return;
+        }
         if(block!=null)stopMining();
         if(!visible&&lost>20&&tickCount-lastEvidence>20&&tickCount>=breachUntil){
             // Reach the turn before searching. Cutting this short by two
@@ -1159,6 +1269,8 @@ public final class Hunter extends Monster {
         walk(f.meal==null?.104:.138);return true;
     }
     private boolean readyToHunt(double gap){
+        if(curious())return provoked;
+        if(aggressive()&&visible&&gap<28&&phaseAge>=10)return true;
         // Standoffs don't reset patience. A sustained opening can end
         // the random extra wait, but a single frame at a bend cannot.
         observing++;
@@ -1178,12 +1290,22 @@ public final class Hunter extends Monster {
             (gap<=14||phaseAge>=watchFor+65);
     }
     private void stalk(ServerLevel level,double gap){
+        if(curious()&&visible&&!provoked){
+            if(startledByApproach(gap)){
+                nextStartle=tickCount+100;
+                int retreatChance=socialMemory.familiar(prey.getUUID())?42:72;
+                if(random.nextInt(100)<retreatChance&&beginRetreat(gap))return;
+                provoked=true;challenge();return;
+            }
+            if(investigatePlayer(level,gap))return;
+        }
+        if(aggressive()&&visible&&gap<25&&phaseAge>=10){challenge();return;}
         if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
             if(!springAtPrey())challenge();
             return;
         }
         if(provoked||readyToHunt(gap)){challenge();return;}
-        int memory=20*Vorax.MEMORY.get();
+        int memory=memoryTicks();
         if(!visible&&phaseAge>=watchFor&&tickCount-lastEvidence>memory&&
             !(closing&&tickCount-lastWalk<=2&&stalls==0&&tickCount-lastEvidence<memory+100)){
             stage(Phase.FLEE);return;
@@ -1264,6 +1386,7 @@ public final class Hunter extends Monster {
         if(intent.lengthSqr()<.0001)face(lastKnown);
     }
     private void standoff(double gap){
+        if(curious()&&!provoked){stage(Phase.STALK);nextStare=tickCount+85;nextChoice=tickCount+10;return;}
         if(corner!=null&&tickCount%5==0&&!corner.intact(new Surface(level()))){
             stage(Phase.STALK);return;
         }
@@ -1285,6 +1408,7 @@ public final class Hunter extends Monster {
         if(phaseAge==53&&stareFor>=80)murmur(GROWL,40);
         if(phaseAge<stareFor||lookAway!=0)return;
         if(bluff&&beginRetreat(gap))return;
+        if(curious()&&!provoked){stage(Phase.STALK);nextStare=tickCount+110;nextChoice=tickCount+12;return;}
         if(observing<20*Vorax.WATCH.get()||stares==1&&watchFor>120&&random.nextBoolean()){
             stage(Phase.STALK);
             nextStare=tickCount+135;orbit=-orbit;hesitate=tickCount+8;
@@ -1294,6 +1418,7 @@ public final class Hunter extends Monster {
     // One committed feint per encounter. Score a short fan of dry landings,
     // favoring occlusion. Validate only the winner and reuse the resulting path.
     private boolean beginRetreat(double gap){
+        if(aggressive()&&getHealth()>getMaxHealth()*.25f)return false;
         if(feinted||!stable()||gap>20.5||prey.isInWater())return false;
         Surface surface=new Surface(level());
         double bearing=Math.atan2(getZ()-lastKnown.z,getX()-lastKnown.x);
@@ -1811,7 +1936,7 @@ public final class Hunter extends Monster {
         return !lowPosture()&&!bracing()&&entry()==0&&tickCount>=uprightAfter;
     }
     private boolean windBite(){
-        if(!upright())return false;
+        if(curious()||!upright())return false;
         if(!valid(prey)||prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||!see(prey)||prey.isInWater()||Impact.busy(prey)||getTarget()!=prey||
             side()!=Direction.DOWN||Math.abs(prey.getY()-getY())>.38||
             !space(SIZE[TALL].makeBoundingBox(position())))return false;
@@ -1883,6 +2008,7 @@ public final class Hunter extends Monster {
         setTarget(null);
     }
     private void attack(){
+        if(curious()&&!provoked)return;
         if(lowPosture()){
             if(entry()!=0||bracing())return;
             // Grounded jaws only. This is a normal hit, distinct from the rare lift and execution.
@@ -1893,8 +2019,11 @@ public final class Hunter extends Monster {
         }
         if(!upright())return;
         if(closeTicks>=CLOSE_TICKS&&tickCount>=nextBite&&random.nextInt(100)<7&&windBite())return;
-        if(tickCount>=nextGrab&&side()==Direction.DOWN&&random.nextInt(100)<Vorax.GRABS.get()&&!Impact.busy(prey)&&lift(random.nextInt(Impact.Style.values().length))){
-            nextGrab=tickCount+190;return;
+        int grabChance=Vorax.GRABS.get();
+        if(curious())grabChance=Math.max(3,grabChance/7);
+        else if(aggressive())grabChance=Math.min(90,grabChance*2);
+        if(tickCount>=nextGrab&&side()==Direction.DOWN&&random.nextInt(100)<grabChance&&!Impact.busy(prey)&&lift(random.nextInt(Impact.Style.values().length))){
+            nextGrab=tickCount+(aggressive()?125:curious()?260:190);return;
         }
         beginStrike(selectStrike());
     }
@@ -1986,10 +2115,12 @@ public final class Hunter extends Monster {
         // Extend the grasp away from the snout before the body rises.
         // Decline the pickup rather than shorten it against a wall.
         Vec3 base=position().add(d.scale(GRASP));
-        gripEnd=base.add(0,.82,0);
+        boolean gentle=curious();
+        gripEnd=base.add(0,gentle?.55:.82,0);
         if(!space(prey.getBoundingBox().expandTowards(gripEnd.subtract(gripStart)))||!see(prey))return false;
-        choice=Impact.choose(prey,gripEnd,d,roll);
-        boolean slam=choice.style()==Impact.Style.SLAM;
+        choice=gentle?new Impact.Cast(Impact.Style.ARC,d.scale(.30).add(0,.16,0)):
+            Impact.choose(prey,gripEnd,d,roll);
+        boolean slam=!gentle&&choice.style()==Impact.Style.SLAM;
         if(slam){
             for(double high:new double[]{2.16,1.88,1.46,1.14,1.0}){
                 Vec3 raised=base.add(0,high,0);
@@ -1997,7 +2128,8 @@ public final class Hunter extends Monster {
             }
         }
         entityData.set(ARM,sign);cast(choice.velocity());
-        heldFor=slam?SLAM_LIFT:LIFT;
+        heldFor=gentle?24:slam?SLAM_LIFT:LIFT;
+        gentleRelease=gentle;
         entityData.set(STRIKE_TICK,(int)level().getGameTime()+heldFor);
         held=prey;heldTicks=0;act(HOLD,heldFor+1);Impact.stun(prey,heldFor+1);
         entityData.set(CAPTIVE,random.nextInt(100)<Vorax.FOCUS.get()?prey.getId():-1);
@@ -2024,6 +2156,13 @@ public final class Hunter extends Monster {
         }
         carry(held,p);
         if(heldTicks>=heldFor){
+            if(gentleRelease){
+                Impact.releaseGently(held,forward.scale(.30).add(0,.16,0));
+                held=null;choice=null;gentleRelease=false;
+                entityData.set(CAPTIVE,-1);lookAtPrey(false);
+                stage(Phase.FLEE);withdrawUntil=tickCount+8;quietUntil=tickCount+200;
+                return;
+            }
             act(RELEASE,16);vocal(THROW);attackAt=tickCount+58;
             cast(Impact.throwPlayer(this,held,choice));held=null;choice=null;
         }

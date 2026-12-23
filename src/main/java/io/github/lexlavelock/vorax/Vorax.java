@@ -62,6 +62,9 @@ public final class Vorax {
     static final ForgeConfigSpec.IntValue GRABS=CFG.defineInRange("grabPercent",27,0,100);
     static final ForgeConfigSpec.BooleanValue DOLL=CFG.define("impactRagdoll",true);
     static final ForgeConfigSpec.BooleanValue FEED=CFG.comment("Vorax can stalk an ordinary adult zombie in darkness and leave temporary remains.").define("feedOnZombies",true);
+    static final ForgeConfigSpec.IntValue CURIOUS_WEIGHT=CFG.comment("Natural encounter weight for curious individuals.").defineInRange("curiousWeight",25,0,1000);
+    static final ForgeConfigSpec.IntValue ORDINARY_WEIGHT=CFG.comment("Natural encounter weight for ordinary individuals.").defineInRange("ordinaryWeight",50,0,1000);
+    static final ForgeConfigSpec.IntValue AGGRESSIVE_WEIGHT=CFG.comment("Natural encounter weight for aggressive individuals.").defineInRange("aggressiveWeight",25,0,1000);
     static final ForgeConfigSpec SPEC=CFG.build();
     public Vorax(){
         IEventBus bus=FMLJavaModLoadingContext.get().getModEventBus();

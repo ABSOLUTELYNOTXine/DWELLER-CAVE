@@ -4,7 +4,7 @@
 
 This document describes the code that was moved into this repository from the earlier Vorax project. It records what the code currently does, what should be preserved, and where the new Raymond design requires additional systems.
 
-The audit is source-based. It does not claim that a Gradle build or an in-game test was run during this audit.
+The audit is source-based and describes the imported NeoForge 1.21.1 code before the active Forge port. The current working branch targets Forge 47.4.28 / Minecraft 1.20.1 / JDK 17; loader-specific API notes below are historical leads and must be rechecked against that target. A passing port build is not live-game verification.
 
 ## Runtime baseline
 
@@ -132,7 +132,7 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 The current server entity is represented by one entity bounding box whose dimensions vary with posture. `Hunter.getDefaultDimensions(...)` selects among TALL (0.90 × 2.94), BENT (0.76 × 1.79), LOW (0.76 × 0.82), and LOOM (0.98 × 3.95) block profiles. The custom `travel(...)` path checks and moves this entity-wide box. It is not a dedicated head collider. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
 
-The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect. NeoForge 21.1 provides a promising native option: `IEntityExtension.isMultipartEntity()` / `getParts()` together with `PartEntity`. The Ender Dragon uses this model for separately selectable body regions. These part entities are host-managed rather than independently saved or tracked, so the parent must construct/cache them and update their transforms on both sides. This should be prototyped before choosing a custom attack-ray system.
+The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, and torso hitboxes in the current implementation. Part damage therefore requires a deliberate design for server-side transforms and hit testing. Reusing a client-only `Rig.Box` directly would be incorrect. The original NeoForge 21.1 audit identified `IEntityExtension.isMultipartEntity()` / `getParts()` with `PartEntity` as a promising historical API route. The active Forge 1.20.1 port must verify its own multipart API and lifecycle; do not copy the NeoForge implementation by assumption. A Forge-specific prototype must test hit selection, tracking, server damage routing, unload, and parent removal.
 
 The future design must keep three concepts independent:
 

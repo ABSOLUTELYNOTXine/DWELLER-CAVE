@@ -10,10 +10,10 @@ This repository continues the author's earlier **Vorax** codebase, which was mov
 
 | Item | Current value |
 | --- | --- |
-| Minecraft | Java Edition 1.21.1 |
-| Mod loader | NeoForge 21.1 |
-| Development NeoForge | 21.1.268 |
-| Java | JDK 21 |
+| Minecraft | Java Edition 1.20.1 |
+| Mod loader | Forge 47.4.28 |
+| Java | JDK 17 |
+| Active port branch | `port/forge-1.20.1` |
 | Current runtime mod ID | `vorax` |
 | Current entity ID | `vorax:vorax` |
 | Current main entity class | `Hunter` |
@@ -65,7 +65,7 @@ Linux or macOS:
 ./gradlew build
 ```
 
-The first build downloads Gradle and the NeoForge development dependencies. See [DEVELOPMENT.md](DEVELOPMENT.md) for configuration, launch, and verification details.
+The first build downloads Gradle and the Forge development dependencies. See [DEVELOPMENT.md](DEVELOPMENT.md) for configuration, launch, and verification details.
 
 ## Documentation
 
@@ -73,6 +73,7 @@ The first build downloads Gradle and the NeoForge development dependencies. See 
 - [Architecture audit](docs/ARCHITECTURE.md) — what the inherited code does, how its systems connect, and the current technical gaps.
 - [Subsystem map](docs/SUBSYSTEM-MAP.md) — responsibilities and dependencies of the supporting classes.
 - [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy physics, hit regions, and obstacle-jump behavior.
+- [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — the three personality profiles and environmental interaction rules.
 - [Roadmap](docs/ROADMAP.md) — ordered work needed to reach the Raymond design.
 - [Contributing](CONTRIBUTING.md) — engineering and review expectations.
 - [Asset licensing](ASSET-LICENSES.md) — what the MIT license covers and which assets have separate terms.

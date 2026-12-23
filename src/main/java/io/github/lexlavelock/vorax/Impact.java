@@ -83,6 +83,14 @@ final class Impact {
     static void fall(LivingFallEvent e){
         if(e.getEntity() instanceof ServerPlayer p && flying.containsKey(p.getUUID()))e.setCanceled(true);
     }
+    static void releaseGently(ServerPlayer p,Vec3 velocity){
+        p.removeEffect(Vorax.STUN.get());
+        p.resetFallDistance();
+        p.setOnGround(false);
+        p.setDeltaMovement(velocity);
+        p.hurtMarked=true;
+        p.connection.send(new ClientboundSetEntityMotionPacket(p));
+    }
     static void stun(ServerPlayer p,int ticks){
         stun(p,ticks,false);
     }

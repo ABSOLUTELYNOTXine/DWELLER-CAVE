@@ -1,6 +1,6 @@
 # Working on DWELLER-CAVE
 
-The project targets Minecraft Java Edition 1.21.1 and NeoForge 21.1. The development build uses NeoForge 21.1.268 and JDK 21.
+The active port branch targets Minecraft Java Edition 1.20.1, Forge 47.4.28, and JDK 17. The untouched `main` branch remains the previous NeoForge 1.21.1 baseline.
 
 The current source still uses the inherited Vorax runtime namespace: mod ID `vorax`, entity ID `vorax:vorax`, configuration name `vorax-server.toml`, and package `io.github.lexlavelock.vorax`. These identifiers are deliberately retained until a save/config/resource migration is designed. The guide below describes the current runnable baseline, not a completed rename.
 
@@ -26,7 +26,7 @@ The current mod ID is `vorax`. Use `vorax:vorax` for the predator, `vorax:remain
 
 ## Server configuration
 
-Open a single-player world, then choose **Mods → Vorax → Config** in the pause menu. NeoForge enables server settings while the world is loaded. On a dedicated server, edit the server's copy. These values apply to the whole server.
+Forge stores the server config in the world's `serverconfig/vorax-server.toml` file. On a dedicated server, edit the corresponding file inside the active world folder. Restart the world or server after changing values.
 
 | Key | Default | Allowed | Effect |
 | --- | ---: | --- | --- |
@@ -38,11 +38,14 @@ Open a single-player world, then choose **Mods → Vorax → Config** in the pau
 | `shorePatienceSeconds` | 18 | 4–120 | Maximum time spent waiting at the water's edge. |
 | `lostTrailSeconds` | 14 | 4–90 | Search time after the last sight, sound or scent. The hunter can take up to five more seconds to finish a route. |
 | `searchBudget` | 256 | 64–768 | Limit on the number of cells examined per primary route search. Higher values can cost more server time. |
-| `breakBarricades` | true | true / false | Allow strikes to break recent obstructions and closed doors. Also respects `mobGriefing` and NeoForge protection hooks. |
+| `breakBarricades` | true | true / false | Allow strikes to break recent obstructions and closed doors. Also respects `mobGriefing` and Forge destruction hooks. |
 | `grabPercent` | 27 | 0–100 | Chance of an ordinary grab when a standing attack can become one. The execution has its own conditions. |
 | `grabLookPercent` | 60 | 0–100 | Chance of turning the view during a regular grab. Zero also disables the execution camera turn. |
 | `feedOnZombies` | true | true / false | Allow hunting a zombie during the opening roam. |
 | `impactRagdoll` | true | true / false | Allow Ragdollified to handle the tumble after a throw. |
+| `curiousWeight` | 25 | 0–1000 | Natural encounter weight for curious individuals. |
+| `ordinaryWeight` | 50 | 0–1000 | Natural encounter weight for the inherited ordinary behavior. |
+| `aggressiveWeight` | 25 | 0–1000 | Natural encounter weight for more reactive individuals. |
 
 ## Test an encounter
 
@@ -56,17 +59,15 @@ For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creatu
 
 ## Verification
 
-The Gradle `check` task runs as part of `build`. The repository also includes a GitHub Actions workflow at `.github/workflows/build.yml` configured to run this build on Windows Server 2022 with JDK 21 for pushes to `main`, pull requests, and manual dispatches.
+The Gradle `check` task runs as part of `build`. GitHub Actions runs the build on Windows Server 2022 with JDK 17 for pushes to `main` and `port/**`, pull requests, and manual dispatches.
 
 - `checkAtlas` reads the skin from the finished JAR and checks coverage, tooth length, eye sockets and nail placement.
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
 
-Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lifetime checks.
+CI run #23 passed all three checks on the Forge 1.20.1 port baseline. This validates packaging and the existing geometry/audio checks, not live gameplay.
 
-Run the client checks with `-Dvorax.registryTrial=true` for a short test of the mod ID, entities, stun effect, skin, translated name and sound events in Minecraft.
-
-The optional [client checks](verification/client/Check.java) create a test world, move the player, construct rooms and close the game when finished. Use a disposable instance. Compile **only** the sources in `verification/client/` on the NeoForge development classpath with the project JAR. Package the compiled classes and that directory's `META-INF` in a separate test mod. Launch it alongside the project. Results go to `result.txt` in the test instance. Add `-Dvorax.poses=true` to the JVM arguments for the pose sweep. Neither test mod nor test world ships in the regular JAR.
+The separate `verification/client/Check.java` harness is still tied to the older NeoForge source and is not part of the Forge 1.20.1 build. Port those tests before using them; do not compile the old harness against the Forge development classpath.
 
 ## Assets
 
