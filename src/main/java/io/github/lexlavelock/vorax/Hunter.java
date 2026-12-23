@@ -636,34 +636,31 @@ public final class Hunter extends Monster {
             BodyPose.MeshPose source=entry.getValue();
             AnatomyGeometry.Shape shape=region.geometry();
             Vec3 localCenter=source.resolvedLocalCenter();
-            Vec3 worldCenter=frame.toWorld(localCenter);
-            org.joml.Quaternionf worldOrientation=BodyPose.combineOrientation(
-                frame.rotation(),source.localOrientation());
+            // Clearance works in the same root-relative support frame as the
+            // renderer's Rig matrices. Feeding world coordinates here would
+            // compare block-space voxels against local-space mesh bounds.
             org.joml.Matrix4f transform=new org.joml.Matrix4f()
-                .rotation(worldOrientation)
-                .setTranslation(worldCenter.x,worldCenter.y,worldCenter.z);
+                .rotation(source.localOrientation())
+                .setTranslation((float)localCenter.x,(float)localCenter.y,(float)localCenter.z);
 
             if(source.proximalLocal().distanceToSqr(source.distalLocal())<1.0e-12){
                 anatomyClearance.beginRigid();
                 anatomyClearance.include(transform,shape.width(),shape.height(),shape.depth());
                 anatomyClearance.fitRigid(transform);
-                Vec3 adjustedWorld=new Vec3(transform.m30(),transform.m31(),transform.m32());
-                org.joml.Quaternionf adjustedWorldRotation=transform.getNormalizedRotation(
+                Vec3 adjustedLocal=new Vec3(transform.m30(),transform.m31(),transform.m32());
+                org.joml.Quaternionf adjustedLocalRotation=transform.getNormalizedRotation(
                     new org.joml.Quaternionf());
-                org.joml.Quaternionf adjustedLocalRotation=new org.joml.Quaternionf(frame.rotation())
-                    .conjugate().mul(adjustedWorldRotation).normalize();
-                fitted.put(region,BodyPose.MeshPose.point(
-                    frame.toLocal(adjustedWorld),adjustedLocalRotation));
+                fitted.put(region,BodyPose.MeshPose.point(adjustedLocal,adjustedLocalRotation));
             }else{
                 // Use the same oriented-mesh bone solver as Skin.Rig.Box.fit().
                 // It may slide the bone or rotate it into a free cave axis, but
                 // it never changes the authored mesh length or its pixel density.
                 anatomyClearance.bone(transform,shape.width(),shape.height(),shape.depth());
-                Vec3 adjustedWorld=new Vec3(transform.m30(),transform.m31(),transform.m32());
-                Vec3 worldAxis=new Vec3(transform.m10(),transform.m11(),transform.m12()).normalize();
+                Vec3 adjustedLocal=new Vec3(transform.m30(),transform.m31(),transform.m32());
+                Vec3 localAxis=new Vec3(transform.m10(),transform.m11(),transform.m12()).normalize();
                 double halfLength=(shape.height()-.065)*.5;
-                Vec3 proximal=frame.toLocal(adjustedWorld.subtract(worldAxis.scale(halfLength)));
-                Vec3 distal=frame.toLocal(adjustedWorld.add(worldAxis.scale(halfLength)));
+                Vec3 proximal=adjustedLocal.subtract(localAxis.scale(halfLength));
+                Vec3 distal=adjustedLocal.add(localAxis.scale(halfLength));
                 fitted.put(region,BodyPose.MeshPose.link(proximal,distal));
             }
         }
