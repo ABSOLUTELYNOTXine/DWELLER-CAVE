@@ -1,20 +1,25 @@
 package io.github.lexlavelock.vorax;
 
+import io.netty.buffer.Unpooled;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.gametest.GameTestHolder;
 
 /**
- * Server-side integration coverage for Forge multipart registration, AABB queries,
- * child-ID resolution, and exactly-once damage delegation.
+ * Server-side integration coverage for Forge multipart registration, packet target
+ * resolution, AABB queries, and exactly-once damage delegation.
  *
  * This intentionally tests the isolated probe. It does not claim that Hunter itself
- * has production multipart hit regions.
+ * has production multipart hit regions or that a live client connection is covered.
  */
 @GameTestHolder(Vorax.ID)
 public final class MultipartProbeGameTests {
@@ -39,16 +44,21 @@ public final class MultipartProbeGameTests {
                     "The server must resolve each child ID back to its part.");
             }
 
+            ServerLevel level = helper.getLevel();
+            assertPacketTarget(level, parts[0], "HEAD");
+            assertPacketTarget(level, parts[1], "NECK");
+            assertPacketTarget(level, parts[2], "TORSO");
+
             PartEntity<?> head = parts[0];
             var headBounds = head.getBoundingBox();
             require(!probe.getBoundingBox().intersects(headBounds),
                 "The head query region must not overlap the root pig AABB.");
-            require(helper.getLevel().getEntities(probe, headBounds.inflate(0.01), entity -> entity == head)
+            require(level.getEntities(probe, headBounds.inflate(0.01), entity -> entity == head)
                     .contains(head),
                 "AABB queries must find a part even when the parent AABB is outside the query.");
 
-            DamageSource source = helper.getLevel().damageSources().generic();
-            require(head.hurt(source, 1.0F), "HEAD part must delegate damage to its parent.");
+            DamageSource damage = level.damageSources().generic();
+            require(head.hurt(damage, 1.0F), "HEAD part must delegate damage to its parent.");
             assertHit(probe, "HEAD", 1);
         });
 
@@ -77,6 +87,19 @@ public final class MultipartProbeGameTests {
             require(probe.isRemoved(), "The probe parent must be removed.");
             helper.succeed();
         });
+    }
+
+    private static void assertPacketTarget(ServerLevel level, PartEntity<?> part, String region) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            ServerboundInteractPacket.createAttackPacket(part, false).write(buffer);
+            ServerboundInteractPacket decoded = new ServerboundInteractPacket(buffer);
+            Entity target = decoded.getTarget(level);
+            require(target == part,
+                "Decoded ServerboundInteractPacket must resolve the " + region + " child ID to the exact part.");
+        } finally {
+            buffer.release();
+        }
     }
 
     private static void assertHit(MultipartProbe probe, String region, int count) {
