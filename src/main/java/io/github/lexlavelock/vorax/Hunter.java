@@ -21,6 +21,9 @@ import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.*;
@@ -28,6 +31,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.event.ForgeEventFactory;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -35,7 +39,7 @@ import org.joml.Quaternionf;
 public final class Hunter extends Monster {
     public enum Phase { STALK, ROAR, HUNT, BANK, FLEE, STANDOFF, RETREAT }
     enum HitRegion {
-        HEAD, NECK, TORSO, WAIST,
+        HEAD, MUZZLE, BRIDGE, NECK, TORSO, WAIST,
         LEFT_UPPER_ARM, LEFT_FOREARM, LEFT_PALM,
         RIGHT_UPPER_ARM, RIGHT_FOREARM, RIGHT_PALM,
         LEFT_THIGH, LEFT_SHIN, LEFT_FOOT,
@@ -378,6 +382,8 @@ public final class Hunter extends Monster {
     private Vec3 previousPosePosition;
     private final HunterPart[] anatomyParts;
     private final PartEntity<?>[] multipartParts;
+    private DamageSource lastMultipartDamageSource;
+    private long lastMultipartDamageGameTime=Long.MIN_VALUE;
 
     public Hunter(EntityType<? extends Hunter> type,Level level){
         super(type,level);
@@ -439,6 +445,8 @@ public final class Hunter extends Monster {
     static AnatomyRegion anatomyRegion(HitRegion region){
         return switch(region){
             case HEAD -> AnatomyRegion.SKULL;
+            case MUZZLE -> AnatomyRegion.MUZZLE;
+            case BRIDGE -> AnatomyRegion.BRIDGE;
             case NECK -> AnatomyRegion.NECK;
             case TORSO -> AnatomyRegion.TORSO;
             case WAIST -> AnatomyRegion.WAIST;
@@ -460,6 +468,8 @@ public final class Hunter extends Monster {
     static HitRegion hitRegion(AnatomyRegion region){
         return switch(region){
             case SKULL -> HitRegion.HEAD;
+            case MUZZLE -> HitRegion.MUZZLE;
+            case BRIDGE -> HitRegion.BRIDGE;
             case NECK -> HitRegion.NECK;
             case TORSO -> HitRegion.TORSO;
             case WAIST -> HitRegion.WAIST;
@@ -485,25 +495,98 @@ public final class Hunter extends Monster {
         return hit!=null&&hit.region()==anatomyRegion(region);
     }
 
+    private AnatomyPose.RayHit clearAnatomicalProjectileHit(Projectile projectile,
+                                                              Vec3 start,Vec3 end){
+        AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
+        if(hit==null||!Encounter.clear(level(),start,hit.point(),projectile))return null;
+        return hit;
+    }
+
+    private AnatomyPose.RayHit projectileHit(Projectile projectile){
+        Vec3 current=projectile.position();
+        Vec3 next=current.add(projectile.getDeltaMovement());
+        AnatomyPose.RayHit hit=clearAnatomicalProjectileHit(projectile,current,next);
+        if(hit!=null)return hit;
+
+        Vec3 previous=projectile.getPosition(0.0F);
+        if(previous.distanceToSqr(current)>1.0e-10){
+            hit=clearAnatomicalProjectileHit(projectile,previous,current);
+            if(hit!=null)return hit;
+        }
+        return clearAnatomicalProjectileHit(projectile,current,current);
+    }
+
+    static float playerCriticalDamageModifier(Player attacker,Entity selectedPart){
+        boolean vanillaCritical=attacker.fallDistance>0.0F&&
+            !attacker.onGround()&&!attacker.onClimbable()&&!attacker.isInWater()&&
+            !attacker.hasEffect(MobEffects.BLINDNESS)&&!attacker.isPassenger()&&
+            !attacker.isSprinting();
+        var critical=ForgeHooks.getCriticalHit(attacker,selectedPart,
+            vanillaCritical,vanillaCritical?1.5F:1.0F);
+        float modifier=critical==null?1.0F:critical.getDamageModifier();
+        return Float.isFinite(modifier)&&modifier>=0.0F?modifier:1.0F;
+    }
+
     private boolean hurtFromPart(HitRegion requestedRegion,DamageSource source,float amount){
+        if(requestedRegion==null||source==null||!Float.isFinite(amount)||amount<=0.0F)return false;
         HitRegion resolvedRegion=requestedRegion;
-        // A melee packet contains a child ID, not its hit point. Reconstruct
-        // the authoritative player ray and resolve the nearest actual mesh.
-        if(source.getEntity() instanceof ServerPlayer attacker&&source.getDirectEntity()==attacker){
+        Vec3 impactPoint=null;
+        float criticalModifier=1.0F;
+        boolean playerMelee=source.getEntity() instanceof Player&&
+            source.getDirectEntity()==source.getEntity();
+        Entity direct=source.getDirectEntity();
+
+        if(direct instanceof Projectile projectile){
+            AnatomyPose.RayHit hit=projectileHit(projectile);
+            if(hit==null)return false;
+            resolvedRegion=hitRegion(hit.region());
+            impactPoint=hit.point();
+            if(resolvedRegion==null)return false;
+        }else if(playerMelee){
+            Player attacker=(Player)source.getEntity();
             Vec3 start=attacker.getEyePosition();
             double reach=attacker.getAttributeValue(ForgeMod.ENTITY_REACH.get());
-            if(reach<=0)return false;
+            if(reach<=0.0)return false;
             if(attacker.getAbilities().instabuild)reach+=3.0;
-            Vec3 end=start.add(attacker.getViewVector(1.0f).scale(reach));
+            Vec3 end=start.add(attacker.getViewVector(1.0F).scale(reach));
             AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
             if(hit==null||!Encounter.clear(level(),start,hit.point(),attacker))return false;
             resolvedRegion=hitRegion(hit.region());
+            impactPoint=hit.point();
             if(resolvedRegion==null)return false;
+
+            // Forge's normal Player.attack critical branch requires a
+            // LivingEntity target. Multipart children are PartEntity, so
+            // reproduce the Forge CriticalHitEvent against the selected child.
+            amount+=EnchantmentHelper.getDamageBonus(attacker.getMainHandItem(),getMobType())*
+                attacker.getAttackStrengthScale(.5F);
+            criticalModifier=playerCriticalDamageModifier(attacker,anatomyParts[resolvedRegion.ordinal()]);
+            amount*=criticalModifier;
+        }else{
+            // Explosions and area damage can query several overlapping child
+            // bounds. A shared DamageSource is delegated only once per server
+            // tick so anatomical broad-phase overlap cannot multiply damage.
+            long now=level().getGameTime();
+            if(source==lastMultipartDamageSource&&now==lastMultipartDamageGameTime)return false;
         }
+
+        if(!Float.isFinite(amount)||amount<=0.0F)return false;
         boolean accepted=hurt(source,amount);
         if(accepted&&!level().isClientSide){
             entityData.set(HIT_REGION,resolvedRegion.ordinal());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
+            if(!playerMelee&&!(direct instanceof Projectile)){
+                lastMultipartDamageSource=source;
+                lastMultipartDamageGameTime=level().getGameTime();
+            }
+            if(playerMelee&&impactPoint!=null&&criticalModifier>1.0F){
+                ServerLevel serverLevel=(ServerLevel)level();
+                serverLevel.sendParticles(ParticleTypes.CRIT,impactPoint.x,impactPoint.y,
+                    impactPoint.z,6,.14,.14,.14,.025);
+                level().playSound(null,impactPoint.x,impactPoint.y,impactPoint.z,
+                    net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_CRIT,
+                    net.minecraft.sounds.SoundSource.PLAYERS,.85F,1.0F);
+            }
         }
         return accepted;
     }
@@ -3308,6 +3391,8 @@ public final class Hunter extends Monster {
         HunterPart(Hunter parent,HitRegion region){
             super(parent);
             this.region=region;
+            setNoGravity(true);
+            setNoPhysics(true);
             refreshDimensions();
         }
 
@@ -3333,6 +3418,8 @@ public final class Hunter extends Monster {
         @Override protected void readAdditionalSaveData(CompoundTag tag){}
         @Override protected void addAdditionalSaveData(CompoundTag tag){}
         @Override public boolean isPickable(){return pickable;}
+        @Override public boolean isPushable(){return false;}
+        @Override public boolean isPushedByFluid(){return false;}
 
         @Override
         public boolean hurt(DamageSource source,float amount){

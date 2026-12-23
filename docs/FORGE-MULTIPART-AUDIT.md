@@ -1,7 +1,7 @@
 # Forge 1.20.1 multipart entity API audit
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
-**Status:** Both the isolated multipart probe and production Hunter multipart are runtime-tested on Forge 47.4.28 / Java 17. CI run [#204](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51440004864), commit `f77a1b6`, passed `checkBehavior`, all ten required Forge GameTests, checksum generation and JAR upload. Production Hunter now exposes sixteen independent `PartEntity` children; the 16-region test checks unique IDs, server registration, packet target lookup, OBB bounds, nearest-region ray selection, one accepted parent-damage route per child and full child cleanup. The isolated `MultipartProbe` remains a separate three-part API regression test. Live client tracking, client ray selection, network packet-handler dispatch and the full player attack path remain unverified.  
+**Status:** Both the isolated multipart probe and production Hunter multipart are runtime-tested on Forge 47.4.28 / Java 17. CI run [#204](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51440004864), commit `f77a1b6`, passed `checkBehavior`, all ten required Forge GameTests, checksum generation and JAR upload. Production Hunter now exposes eighteen independent `PartEntity` children; the 16-region test checks unique IDs, server registration, packet target lookup, OBB bounds, nearest-region ray selection, one accepted parent-damage route per child and full child cleanup. The isolated `MultipartProbe` remains a separate three-part API regression test. Live client tracking, client ray selection, network packet-handler dispatch and the full player attack path remain unverified.  
 **Source snapshot inspected:** MinecraftForge `1.20.x`, commit `9bdb05a3ccdf1a2c849013fe3dac646d47083f37`. The pinned Forge build remains the final compatibility check.
 
 ## Parent entity contract
@@ -38,13 +38,13 @@ The intended route is:
 4. The part delegates damage once to the parent.
 5. The parent applies the authoritative region identifier and decides damage effects.
 
-**Runtime-verified:** the isolated probe round-trips HEAD, NECK and TORSO packet targets. The production Hunter test performs the same child-ID lookup for all sixteen regions, checks nearest OBB ray selection, and verifies that every child delegates one accepted damage call to the parent. CI #200/#204 passed the marker-gated production multipart test.
+**Runtime-verified:** the isolated probe round-trips HEAD, NECK and TORSO packet targets. The production Hunter test performs the same child-ID lookup for all eighteen regions, checks nearest OBB ray selection, and verifies that every child delegates one accepted damage call to the parent. CI #200/#204 passed the marker-gated production multipart test.
 
 **Still open:** these server tests do not run a real network connection, `ServerGamePacketListenerImpl` dispatch, client ray selection or the complete `Player.attack` path. Dedicated-server/client coverage must prove the client selects the intended child and the network attack applies damage exactly once.
 
 ## Part construction and packet IDs
 
-This repository retains a separate `vorax:multipart_probe` test entity based on the Forge debug example. It has HEAD, NECK and TORSO parts and records `LastPartHit` / `PartHitCount` in parent persistent data. Production `Hunter` has its own sixteen cached children driven by `AnatomyPose` and `BodyPose`; the probe remains a small Forge API regression test.
+This repository retains a separate `vorax:multipart_probe` test entity based on the Forge debug example. It has HEAD, NECK and TORSO parts and records `LastPartHit` / `PartHitCount` in parent persistent data. Production `Hunter` has its own eighteen cached children driven by `AnatomyPose` and `BodyPose`; the probe remains a small Forge API regression test.
 
 Forge's debug `PartEntityTest` uses this pattern:
 
@@ -57,13 +57,13 @@ Forge's debug `PartEntityTest` uses this pattern:
 - Do not spawn child packets independently; the example's `getAddEntityPacket()` throws `UnsupportedOperationException`.
 - Override the parent's `recreateFromPacket(ClientboundAddEntityPacket)` and assign child IDs using the same `i + packet.getId()` pattern as the Forge 1.20.x debug example.
 
-This is a reference pattern, not proof of a fully accepted client lifecycle. The pinned Forge 47.4.28 child-ID scheme is exercised by both the isolated probe and the production Hunter's sixteen-part GameTest. Live client tracking, interpolation under latency and full network attack routing remain separate acceptance tests.
+This is a reference pattern, not proof of a fully accepted client lifecycle. The pinned Forge 47.4.28 child-ID scheme is exercised by both the isolated probe and the production Hunter's eighteen-part GameTest. Live client tracking, interpolation under latency and full network attack routing remain separate acceptance tests.
 
 ## Raymond implementation boundary
 
-The current runtime still has one posture-sized root `Hunter` AABB for world movement. It is separate from the sixteen damage-only children. `BodyPose` and `AnatomyPose` publish server-authored transforms for four central regions and twelve limb regions; shared two-bone kinematics drives the limbs, server clearance fits their OBBs against cave geometry, and packed limb transforms are synchronized for client interpolation. The renderer consumes synchronized limb transforms when the complete set is present. Muzzle, bridge and jaw remain unresolved; the central head/neck/trunk still needs live visual calibration.
+The current runtime still has one posture-sized root `Hunter` AABB for world movement. It is separate from the eighteen damage-only children (HEAD, MUZZLE, BRIDGE, NECK, TORSO, WAIST and twelve appendage regions). `BodyPose` and `AnatomyPose` publish server-authored transforms for four central regions and twelve limb regions; shared two-bone kinematics drives the limbs, server clearance fits their OBBs against cave geometry, and packed limb transforms are synchronized for client interpolation. The renderer consumes synchronized limb transforms when the complete set is present. Muzzle and bridge now have independent renderer-derived mesh transforms and production PartEntity regions. The animated jaw remains grouped with SKULL until its hinge angle is moved into the shared server-authoritative pose; the central head/neck/trunk still needs live visual calibration.
 
-The implemented order is: stable root anchor and six-face BodyFrame; server central/appendage transforms; shared two-bone IK; sixteen cached PartEntity children; geometry-sized broad-phase bounds; nearest-hit OBB selection and parent damage routing. Parts remain separate from block collision and independent saving. Remaining work includes facial submeshes, arrows, live client selection, multiplayer and the final head-led world-collision solution.
+The implemented order is: stable root anchor and six-face BodyFrame; server central/appendage transforms; shared two-bone IK; sixteen cached PartEntity children; geometry-sized broad-phase bounds; nearest-hit OBB selection and parent damage routing. Parts remain separate from block collision and independent saving. Remaining work includes the dynamic jaw, arrow attachment, live client selection, multiplayer and the final head-led world-collision solution.
 
 Multipart parts are for hit selection. They are **not** a replacement for the world-block collider, soft body constraints, or a server-authoritative head sweep.
 
@@ -84,14 +84,14 @@ CI #204 passed the production sixteen-region GameTest and the separate isolated 
 - Client parent tracking adds/removes the same part IDs.
 - Parent unload, reload, death, discard, and chunk-border transitions leave no stale entries.
 - AABB queries find a part even when the parent root bounds do not overlap the query.
-- All sixteen implemented central/limb regions are selectable through broad-phase AABBs and nearest OBB selection; live testing must extend coverage to standing, crouching, turning, climbing and jumping.
+- All eighteen implemented central/facial/limb regions are selectable through broad-phase AABBs and nearest OBB selection; live testing must extend coverage to standing, crouching, turning, climbing and jumping.
 - A serverbound attack resolves the correct child ID and causes exactly one parent damage call with the correct region.
 - Parent-root interaction still works and does not double-apply a child hit.
 - Parts do not block players, push entities, affect pathfinding, or collide with blocks.
 - No child is independently saved, spawned, or ticked.
 - Tracking and interpolation remain correct in multiplayer at different latencies.
 
-Server-side sixteen-region damage selection is implemented and automatically tested. Regional damage is not release-complete until live client ray selection, network attack routing, facial submeshes, arrow attachment and in-world behavior are verified.
+Server-side eighteen-region damage selection is implemented and automatically tested. Projectile sweep resolution and Forge critical-hit modifiers are covered by marker-gated GameTests. Regional damage is not release-complete until live client ray selection, network attack routing, facial submeshes, arrow attachment and in-world behavior are verified.
 
 ## Source references
 

@@ -95,8 +95,23 @@ final class AnatomyPose {
         addLink(regions,frame,supportRotation,AnatomyRegion.WAIST,hip,hip,spine,torsoLocal);
         addLink(regions,frame,supportRotation,AnatomyRegion.TORSO,spine,spine,neckPivot,torsoLocal);
         addLink(regions,frame,supportRotation,AnatomyRegion.NECK,neckPivot,neckPivot,headPivot,neckJointLocal);
+        Vec3 skullCenter=pose.head().localCenter();
         addPoint(regions,frame,supportRotation,AnatomyRegion.SKULL,
-            pose.head().localCenter(),headPivot,skullLocal);
+            skullCenter,headPivot,skullLocal);
+
+        // Fixed facial meshes use the renderer's authored offsets relative to
+        // the skull transform. The animated lower jaw remains part of SKULL
+        // until its hinge angle is moved into the shared server-authoritative pose.
+        Vec3 muzzleOffset=new Vec3(0,-2/12.0,7/12.0);
+        addPoint(regions,frame,supportRotation,AnatomyRegion.MUZZLE,headPivot,
+            skullCenter.add(rotate(skullLocal,muzzleOffset)),skullLocal);
+
+        Quaternionf bridgeJoint=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
+        Quaternionf bridgeLocal=new Quaternionf(skullLocal).mul(bridgeJoint).normalize();
+        Vec3 bridgeOffset=new Vec3(0,-1/12.0,10/12.0).add(
+            rotate(bridgeJoint,new Vec3(0,-1/12.0,-3.5/12.0)));
+        addPoint(regions,frame,supportRotation,AnatomyRegion.BRIDGE,headPivot,
+            skullCenter.add(rotate(skullLocal,bridgeOffset)),bridgeLocal);
 
         // Appendage transforms are authored by the same server-side
         // two-bone kinematics that the procedural renderer uses.
@@ -128,6 +143,12 @@ final class AnatomyPose {
         Quaternionf world=BodyPose.combineOrientation(supportRotation,local);
         regions.put(region,new PartPose(region,anchorLocal,resolvedLocal,
             frame.toWorld(resolvedLocal),local,world,region.geometry()));
+    }
+
+    private static Vec3 rotate(Quaternionf rotation,Vec3 value){
+        org.joml.Vector3f transformed=rotation.transform(new org.joml.Vector3f(
+            (float)value.x,(float)value.y,(float)value.z));
+        return new Vec3(transformed.x,transformed.y,transformed.z);
     }
 
     private static Quaternionf directionOrientation(Vec3 start,Vec3 end,Quaternionf fallback){

@@ -16,16 +16,18 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Server-side integration coverage for Forge multipart registration, packet target
- * resolution, AABB queries, and exactly-once damage delegation.
- *
- * This intentionally tests the isolated probe. It does not claim that Hunter itself
- * has production multipart hit regions or that a live client connection is covered.
+ * Server-side integration coverage for the isolated Forge multipart probe and
+ * production Hunter anatomy regions, OBB queries, projectile damage and critical hits.
+ * Live client tracking and network attack dispatch remain separate acceptance tests.
  */
 @GameTestHolder(Vorax.ID)
 public final class MultipartProbeGameTests {
@@ -303,7 +305,7 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 400)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 500)
     public static void hunterPartsFollowBodyPoseAndRouteDamage(GameTestHelper helper) {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(1,2,1));
         hunter.setNoAi(true);
@@ -313,14 +315,15 @@ public final class MultipartProbeGameTests {
             PartEntity<?>[] parts=hunter.getParts();
             Hunter.HitRegion[] hitRegions=Hunter.HitRegion.values();
             AnatomyRegion[] anatomyRegions={
-                AnatomyRegion.SKULL,AnatomyRegion.NECK,AnatomyRegion.TORSO,AnatomyRegion.WAIST,
+                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE,
+                AnatomyRegion.NECK,AnatomyRegion.TORSO,AnatomyRegion.WAIST,
                 AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,
                 AnatomyRegion.RIGHT_UPPER_ARM,AnatomyRegion.RIGHT_FOREARM,AnatomyRegion.RIGHT_PALM,
                 AnatomyRegion.LEFT_THIGH,AnatomyRegion.LEFT_SHIN,AnatomyRegion.LEFT_FOOT,
                 AnatomyRegion.RIGHT_THIGH,AnatomyRegion.RIGHT_SHIN,AnatomyRegion.RIGHT_FOOT
             };
-            require(parts.length==16&&hitRegions.length==parts.length&&anatomyRegions.length==parts.length,
-                "Hunter must expose one registered child for every solved anatomical region.");
+            require(parts.length==18&&hitRegions.length==parts.length&&anatomyRegions.length==parts.length,
+                "Hunter must expose one registered child for every solved anatomical damage region.");
             require(!hunter.isPickable(),
                 "The broad root AABB must not compete with the individual anatomical parts.");
 
@@ -355,6 +358,10 @@ public final class MultipartProbeGameTests {
             }
 
             AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
+            AnatomyPose.PartPose muzzle=anatomy.require(AnatomyRegion.MUZZLE);
+            AnatomyPose.PartPose bridge=anatomy.require(AnatomyRegion.BRIDGE);
+            require(muzzle.contains(muzzle.worldCenter())&&bridge.contains(bridge.worldCenter()),
+                "Facial child regions must use their exact oriented mesh geometry.");
             org.joml.Vector3f forward=skull.worldOrientation().transform(new org.joml.Vector3f(0,0,1));
             Vec3 rayStart=skull.worldCenter().subtract(forward.x*2,forward.y*2,forward.z*2);
             Vec3 rayEnd=skull.worldCenter().add(forward.x*2,forward.y*2,forward.z*2);
@@ -394,18 +401,104 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(1+23*16,()->{
             PartEntity<?>[] parts=hunter.getParts();
-            require(hunter.hitSequence()==16&&hunter.lastHitRegion()==Hunter.HitRegion.RIGHT_FOOT,
-                "All sixteen anatomical regions must route one accepted hit to the parent.");
+            require(hunter.hitSequence()==18&&hunter.lastHitRegion()==Hunter.HitRegion.RIGHT_FOOT,
+                "All eighteen anatomical regions must route one accepted hit to the parent.");
             for(PartEntity<?> part:parts){
                 require(helper.getLevel().getPartEntities().contains(part),
                     "Every anatomical child must remain registered while its parent exists.");
             }
+
+            ServerLevel level=helper.getLevel();
+            var shooter=FakePlayerFactory.getMinecraft(level);
+            AnatomyPose.PartPose muzzlePose=hunter.anatomyPose().require(AnatomyRegion.MUZZLE);
+            org.joml.Vector3f muzzleForward=muzzlePose.worldOrientation().transform(
+                new org.joml.Vector3f(0,0,1));
+            Vec3 muzzleDirection=new Vec3(muzzleForward.x,muzzleForward.y,muzzleForward.z).normalize();
+            Vec3 arrowStart=muzzlePose.worldCenter().subtract(muzzleDirection.scale(.4));
+            Arrow arrow=new Arrow(level,shooter);
+            arrow.setPos(arrowStart.x,arrowStart.y,arrowStart.z);
+            arrow.setDeltaMovement(muzzleDirection.scale(.8));
+            require(parts[1].hurt(level.damageSources().arrow(arrow,shooter),4.0F),
+                "An arrow's swept segment must reach the transformed muzzle mesh.");
+            require(hunter.lastHitRegion()==Hunter.HitRegion.MUZZLE&&hunter.hitSequence()==19,
+                "Arrow damage must be assigned to the actual nearest anatomical region.");
+        });
+
+        helper.runAtTickTime(1+23*19,()->{
+            AnatomyPose.PartPose neckPose=hunter.anatomyPose().require(AnatomyRegion.NECK);
+            org.joml.Vector3f neckForward=neckPose.worldOrientation().transform(
+                new org.joml.Vector3f(0,0,1));
+            Vec3 neckDirection=new Vec3(neckForward.x,neckForward.y,neckForward.z).normalize();
+            Vec3 snowballStart=neckPose.worldCenter().subtract(neckDirection.scale(.4));
+            ServerLevel level=helper.getLevel();
+            var shooter=FakePlayerFactory.getMinecraft(level);
+            Snowball snowball=new Snowball(level,shooter);
+            snowball.setPos(snowballStart.x,snowballStart.y,snowballStart.z);
+            snowball.setDeltaMovement(neckDirection.scale(.8));
+            require(hunter.getParts()[3].hurt(level.damageSources().thrown(snowball,shooter),2.0F),
+                "A non-arrow projectile must use the same transformed-mesh hit selection.");
+            require(hunter.lastHitRegion()==Hunter.HitRegion.NECK&&hunter.hitSequence()==20,
+                "Non-arrow projectile damage must retain the actual anatomical region.");
+        });
+
+        helper.runAtTickTime(1+23*20,()->{
+            require(hunter.hitSequence()==20,"Both projectile types must delegate exactly one hit.");
+            PartEntity<?>[] parts=hunter.getParts();
             hunter.discard();
             for(PartEntity<?> part:parts){
                 require(!helper.getLevel().getPartEntities().contains(part),
-                    "Removing the parent must unregister all sixteen anatomical children.");
+                    "Removing the parent must unregister all eighteen anatomical children.");
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage");
+            helper.succeed();
+        });
+    }
+
+    private static void aimAt(Player player,AnatomyPose.PartPose target){
+        Vec3 eye=target.worldCenter().add(0,0,-2);
+        player.setPos(eye.x,eye.y-player.getEyeHeight(),eye.z);
+        Vec3 direction=target.worldCenter().subtract(player.getEyePosition()).normalize();
+        player.setYRot((float)Math.toDegrees(Math.atan2(-direction.x,direction.z)));
+        player.setXRot((float)-Math.toDegrees(Math.asin(direction.y)));
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void hunterMultipartCriticalHits(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(1,2,1));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+        var attacker=FakePlayerFactory.getMinecraft(helper.getLevel());
+        float[] ordinaryDamage={0.0F};
+
+        helper.runAtTickTime(1,()->{
+            aimAt(attacker,hunter.anatomyPose().require(AnatomyRegion.SKULL));
+            attacker.setSprinting(false);
+            attacker.setOnGround(true);
+            attacker.fallDistance=0.0F;
+            float before=hunter.getHealth();
+            require(hunter.getParts()[0].hurt(
+                helper.getLevel().damageSources().playerAttack(attacker),10.0F),
+                "A grounded melee strike must damage the parent through its skull part.");
+            ordinaryDamage[0]=before-hunter.getHealth();
+            require(Math.abs(ordinaryDamage[0]-10.0F)<.05F,
+                "A grounded multipart strike must retain ordinary damage.");
+        });
+
+        helper.runAtTickTime(24,()->{
+            hunter.setHealth(hunter.getMaxHealth());
+            aimAt(attacker,hunter.anatomyPose().require(AnatomyRegion.SKULL));
+            attacker.setSprinting(false);
+            attacker.setOnGround(false);
+            attacker.fallDistance=1.0F;
+            float before=hunter.getHealth();
+            require(hunter.getParts()[0].hurt(
+                helper.getLevel().damageSources().playerAttack(attacker),10.0F),
+                "A falling melee strike must damage the parent through its skull part.");
+            float criticalDamage=before-hunter.getHealth();
+            require(criticalDamage>ordinaryDamage[0]*1.45F&&criticalDamage<ordinaryDamage[0]*1.55F,
+                "Multipart melee must apply the standard 1.5x critical modifier exactly once.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterMultipartCriticalHits");
             helper.succeed();
         });
     }

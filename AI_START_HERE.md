@@ -39,7 +39,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine and custom movement.
-- Forge multipart APIs are source-audited and a separate `MultipartProbe` tests three regions; `Hunter` still has one root AABB. Do not assume production regional hitboxes are implemented.
+- Production `Hunter` exposes eighteen damage-only `PartEntity` regions: skull, muzzle, bridge, neck, torso, waist and twelve appendage regions. Their broad-phase bounds are followed by server OBB selection; they do not replace the root world collider. Jaw hinge alignment, persistent arrow embedding and live client attack dispatch remain open.
 - `Surface` provides a custom support-surface route graph for floors, walls, and ceilings. Route costs are keyed by both block position and attachment face, with a deterministic check for all six attachment states.
 - `Pounce` handles attack lunges and selected elevated drops with both body and head/neck clearance checks; it is not a general obstacle-jump planner.
 - `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
@@ -49,7 +49,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 - `TraversalGeometry` contains registry-independent door, glass-depth, and diagonal obstacle-projection helpers shared with deterministic tests.
 - `BodyFrame` provides the shared six-direction coordinate basis used by the renderer. `BodyPose` now contains posture anchors, server gait/turn/impact/support-balance inputs, and mass-weighted head → neck → torso spring chains for centers and root-relative segment rotation vectors. `Hunter` synchronizes three segment centers and three orientation vectors. Each orientation converts to a normalized quaternion. The renderer blends synchronized centers over its procedural pose; client orientation interpolation/application, detailed contact constraints, production multipart hitboxes, and live client/server attack routing remain unfinished.
 - `HeadMotion` has damped head-motion response; it is not a complete server-authoritative head/neck/torso chain.
-- The server currently uses one posture-dependent whole-entity AABB. There is no dedicated head-only world collider and no independent head, neck, or torso damage hitbox.
+- The server still uses one posture-dependent whole-entity AABB for block movement. Eighteen separate damage-only anatomical regions are selectable, but the dedicated head-only world collider and articulated physical body are not implemented.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material that must not be redistributed without permission.
 - Existing automated verification includes atlas, tunnel-pull, sound-bank, and behavior-profile/social-memory checks. The older registry, pursuit and client harness remains tied to the previous NeoForge code and still needs a Forge 1.20.1 migration.
 
@@ -60,7 +60,7 @@ Source inspection does not prove that the current project builds or works in a l
 - Server owns AI, navigation, movement decisions, body simulation, and damage.
 - Client rendering may interpolate synchronized body state but may not decide authoritative gameplay.
 - The world collider, regional damage volumes, and soft anatomical constraints are separate systems.
-- The target design uses a hard head/world collider, soft neck and torso constraints, and independent head/neck/torso damage regions. This is a future architecture change, not current behavior. The Forge multipart source audit is in `docs/FORGE-MULTIPART-AUDIT.md`; packet-ID runtime verification and the actual prototype remain open.
+- The target design uses a hard head/world collider, soft neck and torso constraints, and damage-only anatomical regions. The eighteen-region server prototype is implemented, but jaw transform parity, real client selection and the separate head/world collider remain open. See `docs/FORGE-MULTIPART-AUDIT.md`.
 - Obstacle-clearing jumps must be distinct from combat pounce and elevated drop-leap behavior.
 - Preserve the custom `Surface` graph unless tests demonstrate a replacement is correct.
 - Trace every sound cue before reducing the sound bank. Do not redistribute third-party media without a license that permits it.

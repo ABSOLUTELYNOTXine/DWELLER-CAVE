@@ -56,7 +56,11 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Validate rear-flank timing in a live world; add obscured micro-appearances and the behind-the-player freeze/attack decision.
 - [ ] Add the separate freeze sound once supplied and its redistribution terms are clear.
 - [x] Add the first damage-only anatomical OBB pass for sixteen server regions, independent of the root block collider; nearest-region selection and per-part damage routing pass Forge GameTests (CI #200/#204).
-- [ ] Add separate muzzle, bridge and jaw regions, then implement arrow embedding that follows the struck part without changing block collision or movement physics.
+- [x] Add separate muzzle and bridge damage regions with renderer-derived local mesh transforms; verify their OBB containment and production PartEntity registration.
+- [x] Reconstruct nearest server-side anatomy hits for arrows and other Projectile damage sources; verify muzzle-arrow and neck-thrown-projectile routing in Forge GameTests.
+- [x] Restore Forge CriticalHitEvent handling for multipart melee targets and verify ordinary versus 1.5x falling critical damage.
+- [ ] Move the animated jaw hinge into the shared server-authored anatomy pose, then add its independently aligned hit region.
+- [ ] Add persistent arrow embedding that follows the struck body region without changing block collision or movement physics.
 
 ## 3. Refactor without losing the working creature
 
