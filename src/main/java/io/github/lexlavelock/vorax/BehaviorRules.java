@@ -111,6 +111,10 @@ final class BehaviorRules {
         };
     }
 
+    static int aggressiveFlankRouteChecks(int candidateCount){
+        return Math.max(0,Math.min(3,candidateCount));
+    }
+
     /** Uniform full-circle angular offset for an aggressive flank candidate. */
     static double aggressiveFlankOffset(double sample){
         if(!Double.isFinite(sample))return 0;

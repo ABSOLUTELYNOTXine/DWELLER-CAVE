@@ -180,6 +180,56 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 100)
+    public static void surfaceFlankRouteUsesOnlyCaveOpening(GameTestHelper helper) {
+        for(int x=1;x<=11;x++)for(int z=1;z<=9;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
+        }
+        for(int y=2;y<=6;y++){
+            for(int z=1;z<=9;z++){
+                helper.setBlock(new BlockPos(1,y,z),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(11,y,z),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
+            }
+            for(int x=2;x<=10;x++){
+                helper.setBlock(new BlockPos(x,y,1),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x,y,9),Blocks.STONE.defaultBlockState());
+            }
+        }
+        // One deliberate side opening is the only connection between rooms.
+        for(int y=2;y<=6;y++)
+            helper.setBlock(new BlockPos(6,y,5),Blocks.AIR.defaultBlockState());
+
+        helper.runAtTickTime(1,()->{
+            BlockPos start=helper.absolutePos(new BlockPos(3,2,5));
+            BlockPos target=helper.absolutePos(new BlockPos(9,2,5));
+            Surface openCave=new Surface(helper.getLevel());
+            Surface.Route openRoute=openCave.find(start,target,false,512);
+            require(openRoute.reached(),
+                "a rear flank waypoint behind a cave divider must be reachable through its only opening");
+            boolean usedOpening=false;
+            for(Surface.Step step:openRoute.steps()){
+                require(openCave.open(step.pos()),
+                    "a flank route may not enter a solid divider cell");
+                usedOpening|=step.pos().getX()==helper.absolutePos(new BlockPos(6,2,5)).getX()&&
+                    step.pos().getZ()==helper.absolutePos(new BlockPos(6,2,5)).getZ();
+            }
+            require(usedOpening,
+                "the connected flank route must cross the deliberate cave opening rather than cut through the divider");
+
+            for(int y=2;y<=6;y++)
+                helper.setBlock(new BlockPos(6,y,5),Blocks.STONE.defaultBlockState());
+            Surface sealedCave=new Surface(helper.getLevel());
+            Surface.Route sealedRoute=sealedCave.find(start,target,false,512);
+            require(!sealedRoute.reached(),
+                "a fully sealed cave divider must reject the flank route instead of routing through solid blocks");
+            LOGGER.info("VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
     public static void surfaceRouteTransitionsFloorWallCeiling(GameTestHelper helper) {
         for(int x=1;x<=5;x++){

@@ -27,6 +27,7 @@ public final class BehaviorCheck {
         checkNoiseProfile();
         checkPreyCommitment();
         checkAggressiveFlankScoring();
+        checkAggressiveFlankRouteBudget();
         checkIdleWanderRouteExhaustion();
         checkIdleWanderPauseActions();
         checkBodySupportBalance();
@@ -722,6 +723,14 @@ public final class BehaviorCheck {
                 "full-circle aggressive sampling must be monotonic, bounded and non-biased by sector");
             previous=offset;
         }
+    }
+
+    private static void checkAggressiveFlankRouteBudget(){
+        require(BehaviorRules.aggressiveFlankRouteChecks(0)==0&&
+                BehaviorRules.aggressiveFlankRouteChecks(1)==1&&
+                BehaviorRules.aggressiveFlankRouteChecks(3)==3&&
+                BehaviorRules.aggressiveFlankRouteChecks(26)==3,
+            "aggressive flank must cap expensive connected-route checks at three candidates");
     }
 
     private static void checkIdleWanderRouteExhaustion(){

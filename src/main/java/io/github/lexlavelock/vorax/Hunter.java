@@ -1788,6 +1788,7 @@ public final class Hunter extends Monster {
         BlockPos pick=null;
         boolean creeping=!fleeing&&tickCount<creepUntil;
         boolean aggressiveFlank=!fleeing&&aggressive()&&visible&&prey!=null;
+        Map<BlockPos,Double> flankScores=aggressiveFlank?new LinkedHashMap<>():Map.of();
         Vec3 playerLook=aggressiveFlank?prey.getLookAngle():Vec3.ZERO;
         double playerLookAngle=aggressiveFlank?
             BehaviorRules.horizontalLookAngle(playerLook.x,playerLook.z,prey.getYRot()):0;
@@ -1821,6 +1822,7 @@ public final class Hunter extends Monster {
                 if(aggressiveFlank){
                     double candidateAngle=Math.atan2(to.z-anchor.z,to.x-anchor.x);
                     score+=BehaviorRules.aggressiveFlankBonus(candidateAngle,playerLookAngle);
+                    flankScores.merge(q,score,Math::max);
                 }
                 if(creeping)score-=Math.abs(d-distance)*1.25+position().distanceTo(to)*.55;
                 else if(to.distanceToSqr(position())<5)score-=5;
@@ -1830,9 +1832,41 @@ public final class Hunter extends Monster {
         if(pick==null&&fleeing)pick=BlockPos.containing(position().add(position().subtract(anchor).normalize().scale(11)));
         if(pick==null&&!fleeing&&position().distanceTo(anchor)>21)pick=BlockPos.containing(anchor.lerp(position(),.5));
         if(pick==null&&!fleeing&&radius<12)pick=BlockPos.containing(position().add(position().subtract(anchor).normalize().scale(5)));
-        goal=pick;cling=fleeing&&random.nextFloat()<.32f;
+        if(aggressiveFlank&&!flankScores.isEmpty()){
+            ArrayList<Map.Entry<BlockPos,Double>> ranked=new ArrayList<>(flankScores.entrySet());
+            ranked.sort((a,b)->{
+                int scoreOrder=Double.compare(b.getValue(),a.getValue());
+                return scoreOrder!=0?scoreOrder:Long.compare(a.getKey().asLong(),b.getKey().asLong());
+            });
+            Surface.Route selected=null;
+            BlockPos reachable=null;
+            int checked=0;
+            for(Map.Entry<BlockPos,Double> candidate:ranked){
+                if(checked>=3)break;
+                checked++;
+                Surface.Route route=s.find(blockPosition(),candidate.getKey(),false,
+                    Math.min(Vorax.BUDGET.get(),112));
+                searches++;visited+=route.expanded();
+                if(route.reached()){
+                    selected=route;reachable=candidate.getKey();break;
+                }
+            }
+            // Never commit an aggressive flank point that the cave graph
+            // cannot reach. Keep the existing route rather than walking into
+            // a sealed divider or inventing a straight-line teleport.
+            if(selected==null){
+                nextChoice=Math.min(nextChoice,tickCount+18);
+                return;
+            }
+            pick=reachable;
+            goal=pick;cling=false;
+            edge=null;path=selected.steps();planned=pick;connected=true;
+            unreachable=0;blockedRouteTicks=0;nextPlan=tickCount+5;
+        }else{
+            goal=pick;cling=fleeing&&random.nextFloat()<.32f;
+            nextPlan=0;
+        }
         if(!fleeing)hesitate=tickCount+(creeping?0:random.nextInt(26));
-        nextPlan=0;
     }
     private BlockPos highRoute(){
         Surface s=new Surface(level());
