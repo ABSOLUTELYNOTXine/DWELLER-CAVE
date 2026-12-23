@@ -14,6 +14,10 @@ The event flow is:
 
 This division is useful: server lifecycle data is not owned by the renderer, and client presentation hooks are not registered as the source of authoritative gameplay.
 
+## Forge multipart API status
+
+The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). Forge provides parent-managed `PartEntity` children, server/client registration, part-aware AABB queries, and parent-directed player attack handling. This repository has not yet added multipart children to `Hunter`; the network target-ID resolver and dedicated multiplayer lifecycle test remain open.
+
 ## Personality and environmental systems
 
 - `BehaviorProfile` defines the curious, ordinary, and aggressive individual profiles. The value is synchronized and saved on the parent entity.

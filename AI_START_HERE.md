@@ -8,10 +8,11 @@ Read this file before making changes to DWELLER-CAVE.
 2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
 3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
 4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-5. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
-6. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
-7. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
-8. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
+5. [Forge multipart audit](docs/FORGE-MULTIPART-AUDIT.md) — verified Forge part lifecycle, damage routing, and the remaining runtime test.
+6. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
+7. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
+8. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
+9. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
 
 ## Repository identity
 
@@ -38,6 +39,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine and custom movement.
+- Forge multipart APIs are source-audited, but `Hunter` still has one root AABB; do not assume regional hitboxes are implemented.
 - `Surface` provides a custom support-surface route graph for floors, walls, and ceilings. Route costs are keyed by both block position and attachment face, with a deterministic check for all six attachment states.
 - `Pounce` handles attack lunges and selected elevated drops with both body and head/neck clearance checks; it is not a general obstacle-jump planner.
 - `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
@@ -57,7 +59,7 @@ Source inspection does not prove that the current project builds or works in a l
 - Server owns AI, navigation, movement decisions, body simulation, and damage.
 - Client rendering may interpolate synchronized body state but may not decide authoritative gameplay.
 - The world collider, regional damage volumes, and soft anatomical constraints are separate systems.
-- The target design uses a hard head/world collider, soft neck and torso constraints, and independent head/neck/torso damage regions. This is a future architecture change, not current behavior.
+- The target design uses a hard head/world collider, soft neck and torso constraints, and independent head/neck/torso damage regions. This is a future architecture change, not current behavior. The Forge multipart source audit is in `docs/FORGE-MULTIPART-AUDIT.md`; packet-ID runtime verification and the actual prototype remain open.
 - Obstacle-clearing jumps must be distinct from combat pounce and elevated drop-leap behavior.
 - Preserve the custom `Surface` graph unless tests demonstrate a replacement is correct.
 - Trace every sound cue before reducing the sound bank. Do not redistribute third-party media without a license that permits it.

@@ -75,9 +75,9 @@ The head, neck, and torso each need an independent server-authoritative damage r
 
 These regions are for hit selection and damage attribution only. They must not block movement or be confused with rigid world collision. The server must determine which region was hit using an authoritative body pose and validated attack geometry.
 
-The system must account for the fact that vanilla entity attack selection begins with entity targeting bounds. The earlier 1.21.1 audit identified NeoForge's `IEntityExtension.isMultipartEntity()` / `getParts()` and `PartEntity` path as a promising option. That is a historical API lead, not an implementation decision for this port. The active target is Forge 1.20.1 (47.4.28); first verify its multipart extension methods, part lifecycle, hit-selection behavior, tracking, and damage delegation before choosing the same approach. Prototype three host-managed parts for head, neck, and torso only after that API check.
+The Forge 1.20.1 source audit confirms the native `IForgeEntity.isMultipartEntity()` / `getParts()` contract and `net.minecraftforge.entity.PartEntity`. Forge's level queries include child parts, and `Player.attack(...)` contains an explicit PartEntity-to-parent path. This is the correct API family for a three-part head/neck/torso hit-selection prototype. The current mod does not yet implement it; see [Forge multipart audit](FORGE-MULTIPART-AUDIT.md) for source findings and the unresolved server packet-ID check.
 
-The part instances must be cached and moved by the parent on both logical sides. NeoForge documents that these children are not saved independently and do not maintain their own tracked client/server counterparts. Their positions therefore must be derived from the authoritative body pose and kept consistent with the renderer. Each part's `hurt(...)` path should pass its stable region identifier to the parent, where health, armor, damage multipliers, and effects are decided server-side. `PartEntity` bounds are axis-aligned broad-phase volumes; if very accurate rotated-region selection is required, use the part to identify the candidate region and refine the final impact against a server-side oriented volume.
+Forge documents that child parts are not saved or independently tracked: the parent caches, moves, and manages them on both logical sides. Forge's ServerLevel and ClientLevel maintain part-ID maps while the parent is present/tracked. `PartEntity` bounds are axis-aligned broad-phase volumes; use them to identify a candidate region, then refine against a server-side oriented volume if pose accuracy requires it. Each part's `hurt(...)` path should pass a stable region identifier to the parent so health and damage effects remain authoritative. A cached array, deterministic child IDs, and the parent's `recreateFromPacket(...)` path are part of the prototype contract.
 
 Damage multipliers and special effects are not prescribed here. First make region selection reliable, visible, and testable.
 
@@ -116,7 +116,7 @@ Before committing, evaluate:
 - the landing surface and the space needed to recover;
 - loaded chunks, world border, fluids, and unsafe terrain.
 
-The existing `Pounce` checks for swept space, headroom, chunk availability, world border, and fluids may be reused as low-level validation utilities. Note that the current attack-lunge path checks `headRoom(...)`, but the elevated-drop search `Pounce.find(...)` checks only `clear(...)`; validate that compact sweep against the actual required pose before reusing it. The new obstacle jump must have its own planner, action state, decision conditions, and recovery rules. It must not trigger attack damage or inherit the target-seeking semantics of a combat pounce.
+The existing `Pounce` checks for swept space, headroom, chunk availability, world border, and fluids may be reused as low-level validation utilities. Both `Pounce.spring(...)` and the elevated-drop search `Pounce.find(...)` now check `headRoom(...)` for every trajectory segment in addition to the compact body sweep. The new obstacle jump has its own planner, action state, decision conditions, and recovery rules. It must not trigger attack damage or inherit the target-seeking semantics of a combat pounce.
 
 ### Failure behavior
 
@@ -168,4 +168,4 @@ Each step must have automated checks where possible and an in-game regression sc
 
 ## API verification note
 
-The multipart references from the original audit target NeoForge 1.21.1. They must not be assumed to apply unchanged to Forge 1.20.1. Before implementing body-part damage, inspect the exact Forge 47.4.28 source/API and add a dedicated multipart lifecycle and multiplayer test. Until then, the current single root AABB remains the verified implementation.
+The Forge multipart API family is now source-audited for the 1.20.x line. Runtime integration is still unverified: the target-ID resolver used by `ServerboundInteractPacket#getTarget(...)` must be confirmed in the pinned Forge 47.4.28 build, then tested in a dedicated server/client scenario. The current mod still uses one root AABB and has no multipart child implementation. Do not mark regional damage complete until the tests in [Forge multipart audit](FORGE-MULTIPART-AUDIT.md) pass.

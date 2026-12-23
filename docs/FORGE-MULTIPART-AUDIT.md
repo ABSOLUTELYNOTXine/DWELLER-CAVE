@@ -1,0 +1,97 @@
+# Forge 1.20.1 multipart entity API audit
+
+**Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
+**Status:** API path inspected; no multipart parts are implemented in the runtime entity yet.  
+**Source snapshot inspected:** MinecraftForge `1.20.x`, commit `9bdb05a3ccdf1a2c849013fe3dac646d47083f37`. The pinned Forge build remains the final compatibility check.
+
+## Parent entity contract
+
+Forge extends Minecraft entities through `IForgeEntity`:
+
+- `isMultipartEntity()` returns `true` for a multipart parent.
+- `getParts()` returns the cached `PartEntity<?>[]`.
+- Child parts are not saved or independently tracked. The parent owns their lifetime, positions, and client/server counterpart arrangement.
+- The parent moves the child parts on both logical sides.
+
+This fits Raymond as one real `Hunter` entity with child regions for head, neck, and torso. It does not require three separately spawned or saved mobs.
+
+## World registration and queries
+
+The Forge 1.20.x source patches show:
+
+- `ServerLevel` maintains an ID-indexed part map. Its entity-added callback inserts the parent's parts; its removal callback removes them.
+- The server avoids ticking each `PartEntity` as an independent entity.
+- `ClientLevel` maintains its own part map. Parent tracking start inserts the parts, and tracking end removes them.
+- `IForgeLevel#getPartEntities()` exposes the parts in the level.
+- `Level` AABB queries consider both parts returned by a multipart parent and the level's part collection. The second path matters when a part overlaps the query but its parent bounds do not.
+- `IForgeLevel` exposes `increaseMaxEntityRadius(double)`; the prototype must set an adequate query radius for the actual part layout instead of assuming the default is sufficient.
+
+## Selection and damage routing
+
+The Forge patch to `Player.attack(Entity)` explicitly recognizes `PartEntity<?> ` and resolves its parent for attack processing. Forge's debug `PartEntityTest` demonstrates a selectable part that delegates `hurt(DamageSource, float)` to its parent.
+
+The intended route is:
+
+1. Client ray selection returns one child part.
+2. The interaction packet carries that part's entity ID.
+3. Server resolution returns the matching child part.
+4. The part delegates damage once to the parent.
+5. The parent applies the authoritative region identifier and decides damage effects.
+
+**Open verification item:** JavaDocs expose `ServerboundInteractPacket#getTarget(ServerLevel)` and `ServerLevel#getEntityOrPart(int)`, but the inspected source material did not establish the exact ID lookup used by `getTarget` in Forge 47.4.28. Do not mark packet routing complete until a dedicated server test attacks a child part and confirms that the expected region reaches the parent exactly once.
+
+## Part construction and packet IDs
+
+Forge's debug `PartEntityTest` uses this pattern:
+
+- Construct and cache child objects in the parent constructor.
+- Return the same array from `getParts()`.
+- Make parts pickable.
+- Override `hurt` to delegate to the parent.
+- Override `is(Entity)` so the part recognizes itself and its parent.
+- Return `false` from `shouldBeSaved()`.
+- Do not spawn child packets independently; the example's `getAddEntityPacket()` throws `UnsupportedOperationException`.
+- Override the parent's `recreateFromPacket(ClientboundAddEntityPacket)` and assign deterministic child IDs relative to the parent packet ID.
+
+This is a reference pattern, not proof that Raymond's exact pose and multiplayer lifecycle already work. The child ID scheme must be exercised against the pinned Forge build.
+
+## Raymond implementation boundary
+
+The current runtime still has one root `Hunter` AABB. The procedural renderer is client-side and does not supply server-authoritative segment positions. Multipart support must wait for a stable body-pose source.
+
+The planned order is:
+
+1. Define the stable root/navigation anchor and a shared head/neck/torso pose representation.
+2. Derive cached head, neck, and torso part positions from that pose on server and client.
+3. Add the parent multipart contract and deterministic child ID assignment.
+4. Route each part hit through one parent damage entry point with a stable region enum.
+5. Keep parts out of block collision, movement resolution, and independent saving.
+6. Refine broad AABB candidates against oriented hit regions only if in-game tests require it.
+
+Multipart parts are for hit selection. They are **not** a replacement for the world-block collider, soft body constraints, or a server-authoritative head sweep.
+
+## Required acceptance tests
+
+- Parent add/remove registers and unregisters every part on the server.
+- Client parent tracking adds/removes the same part IDs.
+- Parent unload, reload, death, discard, and chunk-border transitions leave no stale entries.
+- AABB queries find a part even when the parent root bounds do not overlap the query.
+- Head, neck, and torso are selectable independently while standing, crouching, turning, climbing, and jumping.
+- A serverbound attack resolves the correct child ID and causes exactly one parent damage call with the correct region.
+- Parent-root interaction still works and does not double-apply a child hit.
+- Parts do not block players, push entities, affect pathfinding, or collide with blocks.
+- No child is independently saved, spawned, or ticked.
+- Tracking and interpolation remain correct in multiplayer at different latencies.
+
+Until these checks pass, regional damage remains a design target rather than a completed gameplay feature.
+
+## Source references
+
+- [Forge `IForgeEntity`](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/src/main/java/net/minecraftforge/common/extensions/IForgeEntity.java)
+- [Forge `IForgeLevel`](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/src/main/java/net/minecraftforge/common/extensions/IForgeLevel.java)
+- [Forge `PartEntity`](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/src/main/java/net/minecraftforge/entity/PartEntity.java)
+- [Forge multipart debug example](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/src/test_old/java/net/minecraftforge/debug/entity/PartEntityTest.java)
+- [Server-side part registration](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/patches/minecraft/net/minecraft/server/level/ServerLevel.java.patch)
+- [Client-side part tracking](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/patches/minecraft/net/minecraft/client/multiplayer/ClientLevel.java.patch)
+- [Level part selection queries](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/patches/minecraft/net/minecraft/world/level/Level.java.patch)
+- [Player attack redirection](https://github.com/MinecraftForge/MinecraftForge/blob/9bdb05a3ccdf1a2c849013fe3dac646d47083f37/patches/minecraft/net/minecraft/world/entity/player/Player.java.patch)
