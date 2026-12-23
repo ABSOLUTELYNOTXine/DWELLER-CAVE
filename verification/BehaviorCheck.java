@@ -33,6 +33,7 @@ public final class BehaviorCheck {
         checkIdleWanderRouteExhaustion();
         checkBodySupportBalance();
         checkBodyPoseCodec();
+        checkBodyPoseSnapshots();
         checkObstacleJumpTimeline();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
@@ -1170,6 +1171,57 @@ public final class BehaviorCheck {
             rejected=true;
         }
         require(rejected,"The encoder must reject local coordinates outside the documented pose bounds.");
+    }
+
+    private static void checkBodyPoseSnapshots(){
+        AnatomyRegion region=AnatomyRegion.SKULL;
+        BodyPose.MeshPose first=BodyPose.MeshPose.point(
+            net.minecraft.world.phys.Vec3.ZERO,new org.joml.Quaternionf());
+        BodyPose.MeshPose second=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(2,0,0),
+            new org.joml.Quaternionf().rotationZ(1.2f));
+        BodyPoseSnapshots snapshots=new BodyPoseSnapshots();
+        snapshots.update(java.util.Map.of(region,first),40);
+        snapshots.update(java.util.Map.of(region,second),40);
+        BodyPose.MeshPose middle=snapshots.interpolate(.5).get(region);
+        require(Math.abs(middle.resolvedLocalCenter().x-1)<1.0e-9,
+            "A pose packet arriving after the render tick must update the current-tick snapshot.");
+        require(Math.abs(middle.localOrientation().dot(
+                new org.joml.Quaternionf().rotationZ(.6f)))>.9999,
+            "Same-tick snapshot interpolation must blend orientation as well as position.");
+
+        snapshots.update(java.util.Map.of(region,second),40);
+        BodyPose.MeshPose stable=snapshots.interpolate(.5).get(region);
+        require(Math.abs(stable.resolvedLocalCenter().x-1)<1.0e-9,
+            "Repeated identical network data must not reset the interpolation history each render.");
+
+        BodyPose.MeshPose third=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(4,0,0),
+            new org.joml.Quaternionf().rotationZ(1.6f));
+        snapshots.update(java.util.Map.of(region,third),40);
+        BodyPose.MeshPose rapid=snapshots.interpolate(.5).get(region);
+        require(Math.abs(rapid.resolvedLocalCenter().x-3)<1.0e-9,
+            "Multiple pose changes in one client tick must advance from the last accepted snapshot.");
+
+        snapshots.update(java.util.Map.of(region,third),41);
+        BodyPose.MeshPose nextTick=snapshots.interpolate(.25).get(region);
+        require(nextTick.resolvedLocalCenter().distanceTo(third.resolvedLocalCenter())<1.0e-9,
+            "A new tick with unchanged authoritative data must not create artificial motion.");
+
+        BodyPose.MeshPose linkA=BodyPose.MeshPose.link(
+            new net.minecraft.world.phys.Vec3(0,0,0),new net.minecraft.world.phys.Vec3(0,1,0));
+        BodyPose.MeshPose linkB=BodyPose.MeshPose.link(
+            new net.minecraft.world.phys.Vec3(2,0,0),new net.minecraft.world.phys.Vec3(2,2,0));
+        BodyPoseSnapshots links=new BodyPoseSnapshots();
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA),7);
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkB),7);
+        BodyPose.MeshPose halfway=links.interpolate(.5).get(AnatomyRegion.LEFT_FOREARM);
+        require(halfway.proximalLocal().distanceTo(new net.minecraft.world.phys.Vec3(1,0,0))<1.0e-9&&
+                halfway.distalLocal().distanceTo(new net.minecraft.world.phys.Vec3(1,1.5,0))<1.0e-9,
+            "Link endpoints must interpolate independently without breaking the articulated span.");
+
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> empty=links.interpolate(1.0);
+        require(empty.size()==1,"Snapshot interpolation must retain every current solved region.");
     }
 
     private static void checkObstacleJumpTimeline(){

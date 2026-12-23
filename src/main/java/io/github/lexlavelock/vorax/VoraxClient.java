@@ -65,11 +65,8 @@ final class Skin extends EntityRenderer<Hunter> {
         Direction gripFront;
         boolean wrap;
         final Matrix4f[] pad={new Matrix4f(),new Matrix4f()},fore={new Matrix4f(),new Matrix4f()};
-        final EnumMap<AnatomyRegion,BodyPose.MeshPose> previousAppendages=new EnumMap<>(AnatomyRegion.class);
-        final EnumMap<AnatomyRegion,BodyPose.MeshPose> currentAppendages=new EnumMap<>(AnatomyRegion.class);
+        final BodyPoseSnapshots appendageSnapshots=new BodyPoseSnapshots();
         final EnumMap<AnatomyRegion,BodyPose.MeshPose> renderedAppendages=new EnumMap<>(AnatomyRegion.class);
-        int appendagePoseTick=Integer.MIN_VALUE;
-        boolean appendagePoseReady;
         final Vec3[] loose=new Vec3[2];
         final boolean[] fitted=new boolean[2];
         final Rig rig=new Rig(fore,pad);
@@ -403,45 +400,9 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     private void updateAppendageSnapshots(Motion motion,
             Map<AnatomyRegion,BodyPose.MeshPose> incoming,int tick,float partial){
-        if(motion.appendagePoseTick!=tick){
-            if(!motion.appendagePoseReady){
-                motion.previousAppendages.clear();
-                motion.previousAppendages.putAll(incoming);
-                motion.appendagePoseReady=true;
-            }else{
-                motion.previousAppendages.clear();
-                motion.previousAppendages.putAll(motion.currentAppendages);
-            }
-            motion.currentAppendages.clear();
-            motion.currentAppendages.putAll(incoming);
-            motion.appendagePoseTick=tick;
-        }
-
+        motion.appendageSnapshots.update(incoming,tick);
         motion.renderedAppendages.clear();
-        double alpha=Mth.clamp(partial,0,1);
-        for(Map.Entry<AnatomyRegion,BodyPose.MeshPose> entry:motion.currentAppendages.entrySet()){
-            AnatomyRegion region=entry.getKey();
-            BodyPose.MeshPose current=entry.getValue();
-            BodyPose.MeshPose previous=motion.previousAppendages.getOrDefault(region,current);
-            motion.renderedAppendages.put(region,interpolateMeshPose(previous,current,alpha));
-        }
-    }
-
-    private static BodyPose.MeshPose interpolateMeshPose(
-            BodyPose.MeshPose previous,BodyPose.MeshPose current,double amount){
-        boolean previousPoint=previous.proximalLocal().distanceToSqr(previous.distalLocal())<1.0e-12;
-        boolean currentPoint=current.proximalLocal().distanceToSqr(current.distalLocal())<1.0e-12;
-        if(previousPoint!=currentPoint)return current;
-        double t=Mth.clamp(amount,0,1);
-        if(currentPoint){
-            Quaternionf orientation=BodyPose.interpolateOrientation(
-                previous.localOrientation(),current.localOrientation(),t);
-            Vec3 center=previous.resolvedLocalCenter().lerp(current.resolvedLocalCenter(),t);
-            return BodyPose.MeshPose.point(center,orientation);
-        }
-        Vec3 proximal=previous.proximalLocal().lerp(current.proximalLocal(),t);
-        Vec3 distal=previous.distalLocal().lerp(current.distalLocal(),t);
-        return BodyPose.MeshPose.link(proximal,distal);
+        motion.renderedAppendages.putAll(motion.appendageSnapshots.interpolate(partial));
     }
 
     private static boolean hasCompleteAppendagePose(Motion motion){
