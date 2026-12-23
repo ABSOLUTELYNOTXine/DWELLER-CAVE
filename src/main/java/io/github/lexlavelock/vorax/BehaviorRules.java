@@ -34,4 +34,11 @@ final class BehaviorRules {
         double rearAlignment=Math.cos(candidateAngle-playerLookAngle-Math.PI);
         return Math.max(0,Math.min(1,rearAlignment))*7.0;
     }
+
+    /** Uniform full-circle angular offset for an aggressive flank candidate. */
+    static double aggressiveFlankOffset(double sample){
+        if(!Double.isFinite(sample))return 0;
+        double unit=Math.max(0,Math.min(Math.nextDown(1.0),sample));
+        return (unit-.5)*Math.PI*2.0;
+    }
 }

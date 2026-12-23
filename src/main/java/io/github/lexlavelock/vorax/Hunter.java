@@ -1805,8 +1805,9 @@ public final class Hunter extends Monster {
             // Include the straight passage in narrow caves where side steps aren't viable.
             // An aggressive visible stalk samples the full ring, so a rear waypoint
             // is reachable even when the initial bearing points into the player's view.
-            double turn=i<3?0:(random.nextDouble()-.2)*orbit*
-                (aggressiveFlank?Math.PI*2.0:creeping?.92:1.94);
+            double turn=i<3?0:aggressiveFlank?
+                BehaviorRules.aggressiveFlankOffset(random.nextDouble()):
+                (random.nextDouble()-.2)*orbit*(creeping?.92:1.94);
             double a=angle+(fleeing?(random.nextDouble()-.5)*1.95:turn);
             double d=distance+(creeping?random.nextInt(3)-1:random.nextInt(7)-2);
             if(!fleeing&&(d<12.4||d>20.5))continue;

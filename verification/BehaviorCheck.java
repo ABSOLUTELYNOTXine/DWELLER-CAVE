@@ -698,6 +698,19 @@ public final class BehaviorCheck {
             require(bonus>=0&&bonus<=7.0,
                 "aggressive flank scoring must remain bounded for every candidate direction");
         }
+        double[] samples={0,.25,.5,.75,.999999,1,-1,Double.NaN};
+        double[] expected={-Math.PI,-Math.PI*.5,0,Math.PI*.5,
+            (Math.nextDown(1.0)-.5)*Math.PI*2.0,Math.nextDown(1.0)*Math.PI*2.0-Math.PI,-Math.PI,0};
+        for(int i=0;i<samples.length;i++)
+            require(Math.abs(BehaviorRules.aggressiveFlankOffset(samples[i])-expected[i])<1.0e-9,
+                "aggressive flank sampling must map the random unit interval uniformly over a full circle");
+        double previous=Double.NEGATIVE_INFINITY;
+        for(int i=0;i<360;i++){
+            double offset=BehaviorRules.aggressiveFlankOffset(i/360.0);
+            require(offset>previous&&offset>=-Math.PI&&offset<Math.PI,
+                "full-circle aggressive sampling must be monotonic, bounded and non-biased by sector");
+            previous=offset;
+        }
     }
 
     private static void checkIdleWanderRouteExhaustion(){
