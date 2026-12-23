@@ -232,6 +232,26 @@ public final class BehaviorCheck {
             "peak segment angular inertia must diminish from head to neck to heavier torso");
         require(Math.abs(headChain.head().localOrientation().lengthSquared()-1)<1.0e-5,
             "head orientation quaternion must remain normalized");
+        require(Math.abs(headChain.neck().localOrientation().lengthSquared()-1)<1.0e-5,
+            "neck orientation quaternion must remain normalized");
+        require(Math.abs(headChain.torso().localOrientation().lengthSquared()-1)<1.0e-5,
+            "torso orientation quaternion must remain normalized");
+
+        org.joml.Quaternionf quarterTurn=BodyPose.orientation(
+            new net.minecraft.world.phys.Vec3(0,Math.PI/2,0));
+        net.minecraft.world.phys.Vec3 rotated=BodyPose.rotateAround(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,1),quarterTurn);
+        require(rotated.distanceTo(new net.minecraft.world.phys.Vec3(1,0,0))<1.0e-5,
+            "segment orientation must rotate a local forward offset around its joint");
+        require(Math.abs(rotated.length()-1)<1.0e-5,
+            "segment orientation must preserve the joint-to-anchor length");
+        org.joml.Quaternionf halfTurn=BodyPose.interpolateOrientation(
+            new org.joml.Quaternionf(),quarterTurn,.5);
+        require(Math.abs(halfTurn.lengthSquared()-1)<1.0e-5,
+            "interpolated segment orientation must remain normalized");
+        org.joml.Vector3f halfForward=halfTurn.transform(new org.joml.Vector3f(0,0,1));
+        require(Math.abs(halfForward.x-.7071068f)<1.0e-4&&Math.abs(halfForward.z-.7071068f)<1.0e-4,
+            "segment orientation interpolation must follow the shortest quaternion arc");
 
         BodyPose.Simulation impactSimulation=new BodyPose.Simulation();
         impactSimulation.advance(frame,Hunter.TALL,net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);

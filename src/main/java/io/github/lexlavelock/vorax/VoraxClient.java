@@ -50,7 +50,8 @@ final class Skin extends EntityRenderer<Hunter> {
         Quaternionf rotation;
         Vec3 pos;
         Vec3 poseTorsoOffset=Vec3.ZERO,poseNeckOffset=Vec3.ZERO,poseHeadOffset=Vec3.ZERO;
-        boolean poseOffsetsReady;
+        Quaternionf poseTorsoOrientation=new Quaternionf(),poseNeckOrientation=new Quaternionf(),poseHeadOrientation=new Quaternionf();
+        boolean poseOffsetsReady,poseOrientationsReady;
         final org.joml.Matrix4f inverse=new org.joml.Matrix4f();
         final org.joml.Vector3f look=new org.joml.Vector3f();
         float feeding,swallow,chewing,mealHeight,stareTime,landedAt=-100;
@@ -338,6 +339,23 @@ final class Skin extends EntityRenderer<Hunter> {
         motion.poseTorsoOffset=motion.poseTorsoOffset.lerp(torso,blend);
         motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);
         motion.poseHeadOffset=motion.poseHeadOffset.lerp(head,blend);
+
+        Quaternionf torsoOrientation=tracked.torso().localOrientation();
+        Quaternionf neckOrientation=tracked.neck().localOrientation();
+        Quaternionf headOrientation=tracked.head().localOrientation();
+        if(!motion.poseOrientationsReady){
+            motion.poseTorsoOrientation.set(torsoOrientation);
+            motion.poseNeckOrientation.set(neckOrientation);
+            motion.poseHeadOrientation.set(headOrientation);
+            motion.poseOrientationsReady=true;
+        }else{
+            motion.poseTorsoOrientation.set(BodyPose.interpolateOrientation(
+                motion.poseTorsoOrientation,torsoOrientation,blend));
+            motion.poseNeckOrientation.set(BodyPose.interpolateOrientation(
+                motion.poseNeckOrientation,neckOrientation,blend));
+            motion.poseHeadOrientation.set(BodyPose.interpolateOrientation(
+                motion.poseHeadOrientation,headOrientation,blend));
+        }
         motion.poseOffsetsReady=true;
     }
     static float damp(float dt,float speed){return 1-(float)Math.exp(-speed*dt);}
@@ -874,6 +892,9 @@ final class Skin extends EntityRenderer<Hunter> {
         // the client gait, contact and action layers above.
         hip=hip.add(m.poseTorsoOffset);
         neck=neck.add(m.poseNeckOffset);
+        // The torso's root-relative rotation carries the neck and everything
+        // above it around the pelvis without replacing the procedural gait.
+        neck=BodyPose.rotateAround(hip,neck,m.poseTorsoOrientation);
         hip=clearance.joint(hip,.24);
         float leanIn=Stride.ease(m.stare)*(1-Math.max(m.slot,m.low));
         neck=neck.add(.042*m.restSide*leanIn,-.095*leanIn,.13*leanIn);
@@ -1069,6 +1090,8 @@ final class Skin extends EntityRenderer<Hunter> {
             skull=skull.lerp(neck.add(.16*h.swingSide()*(1-m.follow),.26-.11*m.follow,.26+.20*m.follow),m.force);
         skull=skull.add(0,.087*m.snapOpen*(1-m.slot),.18*m.snapDrive-.08*m.snapOpen);
         skull=skull.add(m.poseHeadOffset);
+        // Rotate the head anchor with the neck while preserving the neck pivot.
+        skull=BodyPose.rotateAround(neck,skull,m.poseNeckOrientation);
         // The stair mesh raises the feet in discrete treads. Carry the
         // head on a short world-space suspension while the shoulders rise.
         // Bound neck travel and reset for teleports, grabs and surface changes.
@@ -1121,6 +1144,8 @@ final class Skin extends EntityRenderer<Hunter> {
             m.head.turn(0,bitePitch,rollBite,dt,false,true,0,0,0,0);
             skullMatrix.rotation(m.rotation).rotateX(bitePitch).rotateZ(rollBite).setTranslation(bx,by,bz);
         }else face(m,skullMatrix,m.headYaw,chinPitch,true);
+        // Apply the server-authored head orientation after procedural gaze/jaw pose.
+        skullMatrix.rotate(m.poseHeadOrientation);
         m.inverse.set(skullMatrix);
         for(int attempt=0;attempt<8;attempt++){
             skullMatrix.set(m.inverse);
@@ -1136,6 +1161,9 @@ final class Skin extends EntityRenderer<Hunter> {
                     if(attempt>=6)skullMatrix.rotateX(attempt==6?1.5707963f:-1.5707963f);
                     skullMatrix.setTranslation(x,y,z);
                 }
+                // Keep the synchronized anatomical rotation when clearance
+                // falls back to a conservative axis-aligned skull basis.
+                skullMatrix.rotate(m.poseHeadOrientation);
             }
             clearance.beginRigid();
             float fall=attempt>0?1.55f:Mth.lerp(m.slot,.16f-.8f*gape+.095f*run+.045f*sin(t*.23)+.91f*c,1.55f);
@@ -1149,6 +1177,7 @@ final class Skin extends EntityRenderer<Hunter> {
                     if(pass==0&&skullMatrix.m30()==m.inverse.m30()&&skullMatrix.m31()==m.inverse.m31()&&
                         skullMatrix.m32()==m.inverse.m32())break;
                     face(m,skullMatrix,0,0,false);
+                    skullMatrix.rotate(m.poseHeadOrientation);
                     clearance.beginRigid();head(gape,fall,null,h,m);
                     if(!clearance.fitRigid(skullMatrix)){fits=false;break;}
                 }
@@ -1164,6 +1193,7 @@ final class Skin extends EntityRenderer<Hunter> {
                 // A change of axis at arm's length would jerk the captive's view.
                 rig.liftJaw(skullMatrix,(carryHead||hold||fling)&&pass<2?m.rotation:null);
                 if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP)face(m,skullMatrix,0,0,false);
+                    skullMatrix.rotate(m.poseHeadOrientation);
                 clearance.beginRigid();head(gape,fall,null,h,m);
                 if(!clearance.fitRigid(skullMatrix)){fitsRoom=false;break;}
                 rig.mouth(skullMatrix,gape);

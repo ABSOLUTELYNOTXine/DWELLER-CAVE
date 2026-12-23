@@ -52,6 +52,19 @@ final class BodyPose {
             new Segment(head,.39,headRotation));
     }
 
+    static Quaternionf interpolateOrientation(Quaternionf current,Quaternionf target,double amount){
+        double finiteAmount=Double.isFinite(amount)?amount:0;
+        float blend=(float)Math.max(0,Math.min(1,finiteAmount));
+        return new Quaternionf(current).slerp(target,blend).normalize();
+    }
+
+    static Vec3 rotateAround(Vec3 pivot,Vec3 point,Quaternionf orientation){
+        org.joml.Vector3f offset=new org.joml.Vector3f(
+            (float)(point.x-pivot.x),(float)(point.y-pivot.y),(float)(point.z-pivot.z));
+        orientation.transform(offset);
+        return pivot.add(offset.x,offset.y,offset.z);
+    }
+
     static Quaternionf orientation(Vec3 rotationVector){
         double angle=rotationVector.length();
         if(!Double.isFinite(angle)||angle<1.0e-8)return new Quaternionf();
