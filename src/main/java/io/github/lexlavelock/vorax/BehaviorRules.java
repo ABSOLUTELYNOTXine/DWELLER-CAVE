@@ -35,6 +35,14 @@ final class BehaviorRules {
         return Math.max(0,Math.min(1,rearAlignment))*7.0;
     }
 
+    /** Horizontal look bearing in world X/Z coordinates, matching VisionModel and Entity yaw. */
+    static double horizontalLookAngle(double lookX,double lookZ,double yawDegrees){
+        if(Double.isFinite(lookX)&&Double.isFinite(lookZ)&&lookX*lookX+lookZ*lookZ>1.0e-12)
+            return Math.atan2(lookZ,lookX);
+        return Double.isFinite(yawDegrees)?
+            Math.PI*.5+Math.toRadians(yawDegrees):0;
+    }
+
     static double watchMultiplier(BehaviorProfile profile){
         return switch(profile){
             case CURIOUS -> 1.6;

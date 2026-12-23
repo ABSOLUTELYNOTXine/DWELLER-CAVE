@@ -1790,8 +1790,7 @@ public final class Hunter extends Monster {
         boolean aggressiveFlank=!fleeing&&aggressive()&&visible&&prey!=null;
         Vec3 playerLook=aggressiveFlank?prey.getLookAngle():Vec3.ZERO;
         double playerLookAngle=aggressiveFlank?
-            (playerLook.horizontalDistanceSqr()>.0001?Math.atan2(playerLook.z,playerLook.x):
-                Math.PI*.5-Math.toRadians(prey.getYRot())):0;
+            BehaviorRules.horizontalLookAngle(playerLook.x,playerLook.z,prey.getYRot()):0;
         // Alternate between hiding the silhouette and showing it down a dark sight line.
         boolean glimpse=!fleeing&&(creeping||lost>46||!hasSeen||random.nextInt(4)==0);
         double radius=anchor.distanceTo(position());

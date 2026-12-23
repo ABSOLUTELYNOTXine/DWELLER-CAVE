@@ -690,6 +690,16 @@ public final class BehaviorCheck {
             "a perpendicular waypoint must not receive a rearward-only bonus");
         require(BehaviorRules.aggressiveFlankBonus(yaw-Math.PI,yaw)>6.99,
             "rearward scoring must remain stable across wrapped angles");
+        require(Math.abs(BehaviorRules.horizontalLookAngle(0,0,0)-Math.PI*.5)<1.0e-9&&
+                Math.abs(BehaviorRules.horizontalLookAngle(0,0,90)-Math.PI)<1.0e-9&&
+                Math.abs(BehaviorRules.horizontalLookAngle(0,0,-90))<1.0e-9&&
+                Math.abs(BehaviorRules.horizontalLookAngle(0,0,180)+Math.PI*.5)<1.0e-9,
+            "vertical-look fallback must use the same Minecraft yaw handedness for all cardinal directions");
+        require(Math.abs(BehaviorRules.horizontalLookAngle(-1,0,90)-Math.PI)<1.0e-9&&
+                Math.abs(BehaviorRules.horizontalLookAngle(0,1,0)-Math.PI*.5)<1.0e-9,
+            "a valid horizontal look vector must override yaw fallback");
+        require(BehaviorRules.horizontalLookAngle(Double.NaN,Double.POSITIVE_INFINITY,Double.NaN)==0,
+            "invalid look vectors and yaw must fail to a finite neutral angle");
         require(BehaviorRules.aggressiveFlankBonus(Double.NaN,yaw)==0&&
                 BehaviorRules.aggressiveFlankBonus(yaw,Double.POSITIVE_INFINITY)==0,
             "invalid look angles must not poison aggressive waypoint scoring");
