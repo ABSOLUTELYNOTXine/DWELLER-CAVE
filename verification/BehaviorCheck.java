@@ -1367,6 +1367,9 @@ public final class BehaviorCheck {
         require(BehaviorProfile.fromId(1)==BehaviorProfile.ORDINARY,"ordinary profile id");
         require(BehaviorProfile.fromId(2)==BehaviorProfile.AGGRESSIVE,"aggressive profile id");
         require(BehaviorProfile.fromId(-1)==BehaviorProfile.ORDINARY,"legacy profile fallback");
+        require(BehaviorProfile.CURIOUS.displayName().equals("calm"),"legacy profile zero must display as calm");
+        require(BehaviorProfile.ORDINARY.displayName().equals("ordinary"),"ordinary profile display name");
+        require(BehaviorProfile.AGGRESSIVE.displayName().equals("aggressive"),"aggressive profile display name");
         require(BehaviorProfile.roll(RandomSource.create(17),0,0,0)==BehaviorProfile.ORDINARY,
             "zero-weight fallback");
 
