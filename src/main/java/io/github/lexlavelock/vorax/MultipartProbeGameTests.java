@@ -13,6 +13,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Server-side integration coverage for Forge multipart registration, packet target
@@ -28,7 +29,8 @@ public final class MultipartProbeGameTests {
 
     private MultipartProbeGameTests() {}
 
-    @GameTest(template = "minecraft:empty", timeoutTicks = 90)
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = "minecraft", template = "empty", timeoutTicks = 90)
     public static void multipartProbeRegistersAndRoutesDamage(GameTestHelper helper) {
         MultipartProbe probe = helper.spawn(Vorax.MULTIPART_PROBE.get(), new BlockPos(1, 2, 1));
         probe.setNoGravity(true);
