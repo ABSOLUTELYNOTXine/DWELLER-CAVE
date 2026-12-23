@@ -226,6 +226,10 @@ public final class MultipartProbeGameTests {
         // force-load chunks in normal gameplay.
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
             testLevel.getChunkAt(helper.absolutePos(new BlockPos(x,3,z)));
+        // The GameTest template is placed in natural terrain. Carve the
+        // interior first so the only acoustic route is the deliberate gap.
+        for(int x=1;x<12;x++)for(int y=2;y<=5;y++)for(int z=1;z<12;z++)
+            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
@@ -246,13 +250,18 @@ public final class MultipartProbeGameTests {
             BlockPos listener=helper.absolutePos(new BlockPos(10,3,5));
             var openField=CaveAcoustics.flood(level,source,24,8192);
             BlockPos opening=helper.absolutePos(new BlockPos(6,3,10));
-            LOGGER.info("Acoustic GameTest: source="+BlockPos.containing(source)+
-                ", listener="+listener+", opening="+opening+", visited="+openField.size()+
-                ", chunks="+level.hasChunkAt(BlockPos.containing(source))+"/"+level.hasChunkAt(opening)+
-                "/"+level.hasChunkAt(listener)+", openingState="+level.getBlockState(opening)+
-                ", listenerState="+level.getBlockState(listener));
-            require(openField.contains(listener),
-                "A loud cave echo must route around the connected corner within its range.");
+            BlockPos direct=helper.absolutePos(new BlockPos(6,3,5));
+            BlockPos sourceBlock=BlockPos.containing(source);
+            require(level.getBlockState(sourceBlock).isAir()&&level.getBlockState(listener).isAir(),
+                "The source and listener cells must be carved out as air.");
+            require(level.getBlockState(opening).isAir(),
+                "The only opening through the divider must be air.");
+            require(!level.getBlockState(direct).getCollisionShape(level,direct).isEmpty(),
+                "The direct source-to-listener divider cell must remain solid.");
+            require(openField.contains(opening)&&openField.contains(listener),
+                "A loud cave echo must route through the deliberate connected-corner opening within its range.");
+            require(!openField.contains(direct),
+                "The direct blocked divider cell must not become acoustically passable.");
 
             for(int y=2;y<=5;y++)
                 helper.setBlock(new BlockPos(6,y,10),Blocks.STONE.defaultBlockState());
