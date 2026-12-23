@@ -30,9 +30,11 @@ final class BodyPose {
         }
     }
 
-    record MeshPose(Vec3 anchorLocalCenter,Vec3 resolvedLocalCenter,Quaternionf localOrientation){
+    record MeshPose(Vec3 anchorLocalCenter,Vec3 proximalLocal,Vec3 distalLocal,
+                    Vec3 resolvedLocalCenter,Quaternionf localOrientation){
         MeshPose {
-            if(anchorLocalCenter==null||resolvedLocalCenter==null||localOrientation==null)
+            if(anchorLocalCenter==null||proximalLocal==null||distalLocal==null||
+                resolvedLocalCenter==null||localOrientation==null)
                 throw new IllegalArgumentException("Incomplete anatomical mesh pose");
             localOrientation=new Quaternionf(localOrientation).normalize();
         }
@@ -42,12 +44,12 @@ final class BodyPose {
         }
 
         static MeshPose link(Vec3 start,Vec3 end){
-            return new MeshPose(start,start.add(end).scale(.5),
+            return new MeshPose(start,start,end,start.add(end).scale(.5),
                 AnatomyKinematics.orientationAlongY(start,end,new Quaternionf()));
         }
 
         static MeshPose point(Vec3 center,Quaternionf orientation){
-            return new MeshPose(center,center,orientation);
+            return new MeshPose(center,center,center,center,orientation);
         }
     }
 
@@ -203,11 +205,9 @@ final class BodyPose {
                 .164+.22*legLift+airborne+landing,
                 -.09+.36*legSwing*movement);
             if(posture==Hunter.LOW){
-                foot=foot.add(sign*.10,-.015,-.56);
+                foot=foot.add(sign*.10,-.015,-1.48);
             }else if(posture==Hunter.BENT){
-                foot=foot.add(0,0,-.26);
-            }else if(posture==Hunter.LOOM){
-                foot=foot.add(0,0,.62);
+                foot=foot.add(0,0,-.48);
             }
 
             Vec3 kneePole=legRoot.add(sign*.30,-.36,.55+.12*legSwing);
@@ -228,7 +228,7 @@ final class BodyPose {
             Vec3 shoulder=neck.add(sign*.437,-.04,-.02);
             Vec3 hand=new Vec3(
                 sign*(.58+.055*armSwing),
-                .67+.13*armLift,
+                .78+.13*armLift,
                 .27-.22*armSwing);
 
             double strike=attackBlend(action,actionAge);
