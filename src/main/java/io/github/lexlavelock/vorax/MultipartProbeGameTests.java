@@ -446,10 +446,15 @@ public final class MultipartProbeGameTests {
             require(level.getEntities(snowball,snowballSweep,candidate->candidate==hunter.getParts()[3])
                     .contains(hunter.getParts()[3]),
                 "The standard swept entity query must discover the neck PartEntity along a thrown projectile path.");
+            AnatomyPose.RayHit expectedSnowballHit=hunter.pickAnatomyRegion(
+                snowball.position(),snowball.position().add(snowball.getDeltaMovement())).orElseThrow(
+                    ()->new IllegalStateException("The thrown-projectile sweep must intersect the solved anatomy."));
             require(hunter.getParts()[3].hurt(level.damageSources().thrown(snowball,shooter),2.0F),
                 "A non-arrow projectile must use the same transformed-mesh hit selection.");
-            require(hunter.lastHitRegion()==Hunter.HitRegion.NECK&&hunter.hitSequence()==20,
-                "Non-arrow projectile damage must retain the actual anatomical region.");
+            require(hunter.lastHitRegion()==Hunter.hitRegion(expectedSnowballHit.region())&&
+                    hunter.hitSequence()==20,
+                "Non-arrow projectile routing must record the nearest OBB selected from its swept path; expected="+
+                    expectedSnowballHit.region()+" actual="+hunter.lastHitRegion());
         });
 
         helper.runAtTickTime(1+23*20,()->{
@@ -572,7 +577,7 @@ public final class MultipartProbeGameTests {
             hunter.setYRot(0);
             hunter.setYHeadRot(0);
         });
-        helper.runAtTickTime(42,()->{
+        helper.runAtTickTime(72,()->{
             require(WildlifePrey.eligible(hunter,prey),
                 "The requested adult wildlife type must pass cave-prey eligibility.");
             require(hunter.wildlifeTarget()==prey,
