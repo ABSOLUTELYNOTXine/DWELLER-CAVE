@@ -148,7 +148,7 @@ The chain needs stable simulation state, sensible limits, and deterministic upda
 
 ### 3. No general-purpose obstacle jump
 
-The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver with obstruction classification, candidate landing search, full swept-volume validation, and cooldown / failure handling. There is also a validation difference inside the existing implementation: `Pounce.spring(...)` checks both its compact body sweep and `headRoom(...)`, whereas `Pounce.find(...)` validates its candidate drop arc with `clear(...)` only. The latter should be reviewed against the full intended body pose before it is reused as a template for any new jump.
+The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver; that is now handled separately by `ObstacleJump`. Both `Pounce.spring(...)` and `Pounce.find(...)` validate the compact body sweep and extended head/neck clearance for every trajectory segment. Keep combat pounce, elevated drop-leap, and ordinary obstacle traversal as separate decisions.
 
 ### 4. Collision responsibilities are split across incompatible layers
 

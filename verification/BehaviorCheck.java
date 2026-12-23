@@ -42,16 +42,16 @@ public final class BehaviorCheck {
 
     private static void checkBlockInteractionGeometry(){
         net.minecraft.core.BlockPos upper=new net.minecraft.core.BlockPos(4,72,-2);
-        require(Hunter.doorBottom(upper,true).equals(upper.below()),
+        require(TraversalGeometry.doorBottom(upper,true).equals(upper.below()),
             "upper door half must resolve to the shared lower-half record");
-        require(Hunter.doorBottom(upper,false).equals(upper),
+        require(TraversalGeometry.doorBottom(upper,false).equals(upper),
             "lower door half must retain its own block position");
 
         net.minecraft.world.phys.AABB tallBody=new net.minecraft.world.phys.AABB(0,0,0,.98,3.95,.98);
         net.minecraft.world.phys.AABB lowBody=new net.minecraft.world.phys.AABB(0,0,0,.76,.82,.76);
-        require(GlassBreaching.depthLayers(lowBody,net.minecraft.core.Direction.Axis.X)==2,
+        require(TraversalGeometry.glassDepthLayers(lowBody,net.minecraft.core.Direction.Axis.X)==2,
             "low posture glass depth must cover the complete body length");
-        require(GlassBreaching.depthLayers(tallBody,net.minecraft.core.Direction.Axis.Y)==5,
+        require(TraversalGeometry.glassDepthLayers(tallBody,net.minecraft.core.Direction.Axis.Y)==5,
             "loom posture glass depth must scale with its full body length");
     }
 

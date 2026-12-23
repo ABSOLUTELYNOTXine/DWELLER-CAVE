@@ -4,7 +4,7 @@ import net.minecraft.core.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.*;
 
-/** A committed ballistic arc. A sidestep after takeoff really does evade the landing. */
+/** A committed ballistic arc. Every segment checks the tucked body and extended head/neck clearance. */
 record Pounce(Vec3 start, Vec3 end, int ticks, double lift) {
     Vec3 at(int t){
         double f=Math.min(1.,(double)t/ticks);
@@ -61,7 +61,7 @@ record Pounce(Vec3 start, Vec3 end, int ticks, double lift) {
             double lift=drop+(h.side()==Direction.UP?-.055:.095)*ticks;
             var plan=new Pounce(from,landing,ticks,lift);
             int j=1;
-            for(;j<=ticks;j++)if(!clear(h,plan.at(j-1),plan.at(j)))break;
+            for(;j<=ticks;j++)if(!clear(h,plan.at(j-1),plan.at(j))||!headRoom(h,plan.at(j-1),plan.at(j)))break;
             if(j>ticks)return plan;
         }
         return null;

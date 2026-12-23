@@ -74,6 +74,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Commit only after the complete candidate arc passes validation.
 - [x] Add cooldown, failure recovery, and route replanning.
 - [x] Keep this maneuver separate from attack pounce and elevated drop-leap behavior.
+- [x] Validate head/neck clearance on both combat spring and elevated drop-leap trajectories.
 
 ## 7. Audio and presentation
 

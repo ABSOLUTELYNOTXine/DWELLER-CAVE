@@ -20,6 +20,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 - `SocialMemory` keeps bounded player familiarity records and per-player witnessed wooden-door positions; both are saved with the entity. It is not an ownership or taming system.
 - `GlassBreaching` plans a body-sized opening through tagged glass in all six axis-aligned travel directions and validates the complete exit volume before removing blocks.
 - `ObstacleJump` plans a non-combat grounded hop over a finite low obstruction; it checks the full tucked-body swept volume and a supported landing.
+- `TraversalGeometry` contains pure, registry-independent helpers for two-block door position normalization and body-scaled glass opening depth. The same helpers are exercised by `checkBehavior`.
 - `WorldCollision` provides block-only collision checks with world-border validation. It deliberately does not treat nearby entities as solid terrain.
 - `Surface` stores route-search cost by packed block position and a six-slot face array, keeping multiple valid support states distinct without per-node key allocations.
 

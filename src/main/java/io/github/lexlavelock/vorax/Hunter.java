@@ -1939,14 +1939,11 @@ public final class Hunter extends Monster {
         doorGentle=false;doorInspectUntil=0;
     }
     public void remove(RemovalReason reason){if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
-    static BlockPos doorBottom(BlockPos pos,boolean upperHalf){
-        return upperHalf?pos.below():pos;
-    }
     private BlockPos doorBase(ServerLevel level,BlockPos pos){
         BlockState state=level.getBlockState(pos);
         boolean upperHalf=state.getBlock() instanceof DoorBlock&&
             state.getValue(DoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
-        return doorBottom(pos,upperHalf);
+        return TraversalGeometry.doorBottom(pos,upperHalf);
     }
     private boolean mobGriefing(ServerLevel level){
         return Vorax.BREAK.get()&&level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)&&

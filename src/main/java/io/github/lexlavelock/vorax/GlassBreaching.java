@@ -59,7 +59,7 @@ final class GlassBreaching {
         int directionStep=direction.getAxisDirection().getStep();
         int farLayer=firstAxis;
         int layers=0;
-        int maxDepth=depthLayers(body,normal);
+        int maxDepth=TraversalGeometry.glassDepthLayers(body,normal);
         for(int depth=0;depth<maxDepth;depth++){
             int axis=firstAxis+directionStep*depth;
             boolean hasGlass=false;
@@ -92,9 +92,6 @@ final class GlassBreaching {
         return new Plan(direction,List.copyOf(blocks),exit);
     }
 
-    static int depthLayers(AABB body,Direction.Axis normal){
-        return Mth.clamp(Mth.ceil(axisSize(body,normal))+1,1,8);
-    }
     private static double axisMin(AABB box,Direction.Axis axis){
         return switch(axis){case X->box.minX;case Y->box.minY;case Z->box.minZ;};
     }
