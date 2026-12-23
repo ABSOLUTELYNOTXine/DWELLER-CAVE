@@ -77,7 +77,7 @@ final class AnatomyGeometry {
     /** Exact point containment in the oriented local box, not its broad AABB. */
     static boolean contains(Shape shape,Vec3 center,Quaternionf orientation,Vec3 worldPoint){
         if(!finite(center)||!finite(worldPoint))return false;
-        Vector3f local=toLocal(center,normalized(orientation),worldPoint);
+        Vector3f local=toLocal(center,normalized(orientation).conjugate(),worldPoint);
         return Math.abs(local.x)<=shape.width()*.5+QUERY_EPSILON&&
             Math.abs(local.y)<=shape.height()*.5+QUERY_EPSILON&&
             Math.abs(local.z)<=shape.depth()*.5+QUERY_EPSILON;

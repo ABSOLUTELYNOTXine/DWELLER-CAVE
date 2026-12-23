@@ -65,21 +65,27 @@ public final class BehaviorCheck {
     private static void checkAnatomyShapeQueries(){
         AnatomyGeometry.Shape muzzle=AnatomyGeometry.MUZZLE;
         net.minecraft.world.phys.Vec3 center=new net.minecraft.world.phys.Vec3(4.0,5.0,6.0);
-        org.joml.Quaternionf rotation=new org.joml.Quaternionf().rotationY((float)(Math.PI/2));
-        net.minecraft.world.phys.AABB bounds=AnatomyGeometry.worldBounds(muzzle,center,rotation);
-        require(Math.abs(bounds.getXsize()-muzzle.depth())<1.0e-6&&
-                Math.abs(bounds.getYsize()-muzzle.height())<1.0e-6&&
-                Math.abs(bounds.getZsize()-muzzle.width())<1.0e-6,
+        org.joml.Quaternionf quarterTurn=new org.joml.Quaternionf().rotationY((float)(Math.PI/2));
+        net.minecraft.world.phys.AABB quarterBounds=AnatomyGeometry.worldBounds(muzzle,center,quarterTurn);
+        require(Math.abs(quarterBounds.getXsize()-muzzle.depth())<1.0e-6&&
+                Math.abs(quarterBounds.getYsize()-muzzle.height())<1.0e-6&&
+                Math.abs(quarterBounds.getZsize()-muzzle.width())<1.0e-6,
             "a quarter-turn must swap the muzzle's world X/Z AABB dimensions");
 
-        org.joml.Vector3f insideOffset=rotation.transform(new org.joml.Vector3f(
-            (float)(muzzle.width()*.35),(float)(muzzle.height()*.25),(float)(-muzzle.depth()*.30)));
+        // An oblique rotation and near-edge asymmetric points catch using
+        // the forward quaternion where the inverse is required.
+        org.joml.Quaternionf rotation=new org.joml.Quaternionf().rotationY((float)Math.toRadians(37));
+        org.joml.Vector3f insideLocal=new org.joml.Vector3f(
+            (float)(muzzle.width()*.455),0,(float)(muzzle.depth()*.48));
+        org.joml.Vector3f insideOffset=rotation.transform(new org.joml.Vector3f(insideLocal));
         net.minecraft.world.phys.Vec3 inside=center.add(insideOffset.x,insideOffset.y,insideOffset.z);
+        net.minecraft.world.phys.AABB bounds=AnatomyGeometry.worldBounds(muzzle,center,rotation);
         require(bounds.contains(inside)&&AnatomyGeometry.contains(muzzle,center,rotation,inside),
-            "an oriented mesh point inside the local half-extents must pass narrow-phase containment");
+            "an obliquely rotated near-edge point must pass exact inverse-transform containment");
 
-        org.joml.Vector3f outsideOffset=rotation.transform(new org.joml.Vector3f(
-            (float)(muzzle.width()*.5+.035),0,0));
+        org.joml.Vector3f outsideLocal=new org.joml.Vector3f(
+            (float)(muzzle.width()*.5+.035),0,(float)(muzzle.depth()*.48));
+        org.joml.Vector3f outsideOffset=rotation.transform(new org.joml.Vector3f(outsideLocal));
         net.minecraft.world.phys.Vec3 outside=center.add(outsideOffset.x,outsideOffset.y,outsideOffset.z);
         require(bounds.contains(outside)&&!AnatomyGeometry.contains(muzzle,center,rotation,outside),
             "a point inside the broad AABB but beyond the rotated mesh face must fail narrow phase");
