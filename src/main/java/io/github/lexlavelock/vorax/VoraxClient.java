@@ -11,19 +11,17 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
-@Mod(value=Vorax.ID,dist=Dist.CLIENT)
 public final class VoraxClient {
-    public VoraxClient(){
+    public static void init(){new VoraxClient();}
+    private VoraxClient(){
         var bus=FMLJavaModLoadingContext.get().getModEventBus();
         bus.addListener(VoraxClient::register);
         ClientEffects.init();
@@ -1163,7 +1161,7 @@ final class Skin extends EntityRenderer<Hunter> {
             }
             float follow=damp(dt,m.sight!=null?2.26f:1.3f);
             m.gazeX=Mth.lerp(follow,m.gazeX,x);m.gazeY=Mth.lerp(follow,m.gazeY,y);
-            outer.pushPose();outer.mulPose(skullMatrix);
+            outer.pushPose();outer.mulPoseMatrix(skullMatrix);
             for(int side:SIDES)eye(outer.last(),side*SOCKET_X+m.gazeX,SOCKET_Y+m.gazeY);
             outer.popPose();
             m.renderLevel=m.pos.y+skullMatrix.m31();
@@ -1310,9 +1308,9 @@ final class Skin extends EntityRenderer<Hunter> {
         if(measure){
             clearance.include(transform,p.w,p.h,p.d+(p==HEAD?.0021:0));
         }else{
-            outer.pushPose();outer.mulPose(transform);
+            outer.pushPose();outer.mulPoseMatrix(transform);
             outer.scale(16f/12f,16f/12f,16f/12f);
-            p.mesh.compile(outer.last(),buffer,light,overlay,0xffffffff);
+            p.mesh.compile(outer.last(),buffer,light,overlay,1f,1f,1f,1f);
             outer.popPose();
         }
     }
@@ -1324,8 +1322,8 @@ final class Skin extends EntityRenderer<Hunter> {
         eyeCorner(pose,x+r,y+r);eyeCorner(pose,x-r,y+r);
     }
     private void eyeCorner(PoseStack.Pose pose,float x,float y){
-        buffer.addVertex(pose,x,y,.3343f).setColor(0xffffffff).setUv(37.5f/128f,49.5f/64f)
-            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0,1,0);
+        buffer.vertex(pose.pose(),x,y,.3343f).color(255,255,255,255).uv(37.5f/128f,49.5f/64f)
+            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(pose.normal(),0,1,0).endVertex();
     }
     private static float flinch(float t){
         if(t<=0||t>=7)return 0;

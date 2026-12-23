@@ -57,7 +57,7 @@ final class ClientEffects {
     // transient client body too, including when the local camera is first-person.
     static void recover(net.minecraft.world.entity.player.Player p){
         if(!p.level().isClientSide||remove==null)return;
-        var stun=p.getEffect(Vorax.STUN);
+        var stun=p.getEffect(Vorax.STUN.get());
         if(stun==null||!stun.isAmbient()||!p.isAlive()){recoveries.remove(p);return;}
         int left=stun.getDuration();
         if(left>4||recoveries.containsKey(p))return;
@@ -69,7 +69,7 @@ final class ClientEffects {
     private static void renderPlayer(RenderPlayerEvent.Pre event){
         var player=event.getEntity();
         if(handle==null||!player.isAlive())return;
-        var stun=player.getEffect(Vorax.STUN);
+        var stun=player.getEffect(Vorax.STUN.get());
         if(stun==null||!stun.isAmbient())return;
         try{
             if(((Optional<?>)handle.invoke(null,player.getId())).isPresent()){

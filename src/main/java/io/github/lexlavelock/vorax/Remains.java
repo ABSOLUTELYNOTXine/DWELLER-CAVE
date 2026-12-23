@@ -18,7 +18,6 @@ public final class Remains extends Entity {
     public Remains(EntityType<? extends Remains> type,Level level){super(type,level);}
     @Override
     protected void defineSynchedData(){
-        super.defineSynchedData();
         entityData.define(BORN,0L);
         entityData.define(SOURCE,-1);
         entityData.define(RISE,0f);
@@ -36,7 +35,7 @@ public final class Remains extends Entity {
         AABB volume=AABB.ofSize(position().add(0,.165,0),x?1.66:1.28,.327,x?1.28:1.66);
         if(!level().hasChunksAt(BlockPos.containing(volume.minX,volume.minY,volume.minZ),
                 BlockPos.containing(volume.maxX,volume.maxY,volume.maxZ))||
-            !level().noBlockCollision(this,volume)||level().containsAnyLiquid(volume))return false;
+            !WorldCollision.noBlockCollision(level(),this,volume)||level().containsAnyLiquid(volume))return false;
         for(int i=-1;i<=1;i++){
             BlockPos below=BlockPos.containing(position().relative(getDirection(),.62*i)).below();
             if(!level().getBlockState(below).isFaceSturdy(level(),below,Direction.UP))return false;

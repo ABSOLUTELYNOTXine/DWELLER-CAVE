@@ -164,10 +164,10 @@ final class Clearance {
     // a retreat. A centre inside stone gives contradictory separating planes
     // for every bone. Resolve the visual root first, never the server entity.
     private Vec3 escape(Hunter h,Vec3 pos,AABB wall){
-        Vec3 target=new Vec3(h.lerpTargetX(),h.lerpTargetY(),h.lerpTargetZ());
+        Vec3 target=h.interpolationTarget();
         AABB body=h.getDimensions(h.getPose()).makeBoundingBox(pos).deflate(.001);
         Vec3 delta=target.subtract(pos);
-        if(delta.lengthSqr()<=36&&h.level().noBlockCollision(h,body.move(delta)))return target;
+        if(delta.lengthSqr()<=36&&WorldCollision.noBlockCollision(h.level(),h,body.move(delta)))return target;
 
         // The block can even beat the movement packet. In that case prefer
         // the nearest free face in the direction the entity was travelling.
@@ -179,7 +179,7 @@ final class Clearance {
             double dx=side==0?wall.minX-body.maxX-.02:side==1?wall.maxX-body.minX+.02:0;
             double dz=side==2?wall.minZ-body.maxZ-.02:side==3?wall.maxZ-body.minZ+.02:0;
             double value=dx*dx+dz*dz-1.25*(dx*heading.x+dz*heading.z);
-            if(value<score&&h.level().noBlockCollision(h,body.move(dx,0,dz))){
+            if(value<score&&WorldCollision.noBlockCollision(h.level(),h,body.move(dx,0,dz))){
                 best=pos.add(dx,0,dz);
                 score=value;
             }

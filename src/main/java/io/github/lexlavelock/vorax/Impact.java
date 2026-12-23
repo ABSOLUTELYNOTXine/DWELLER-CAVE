@@ -24,10 +24,10 @@ final class Impact {
     private static final Map<UUID,Doll> dolls=new HashMap<>();
     static void clear(){flying.clear();dolls.clear();}
     static void attack(AttackEntityEvent e){
-        if(e.getEntity().hasEffect(Vorax.STUN))e.setCanceled(true);
+        if(e.getEntity().hasEffect(Vorax.STUN.get()))e.setCanceled(true);
     }
     static void use(PlayerInteractEvent.RightClickItem e){
-        if(e.getEntity().hasEffect(Vorax.STUN))e.setCanceled(true);
+        if(e.getEntity().hasEffect(Vorax.STUN.get()))e.setCanceled(true);
     }
 
     private static final class Bridge {
@@ -53,7 +53,7 @@ final class Impact {
         catch(ReflectiveOperationException|LinkageError e){return false;}
     }
     static boolean busy(ServerPlayer p){
-        if(flying.containsKey(p.getUUID())||p.hasEffect(Vorax.STUN)||p.isPassenger()||p.isSleeping()||p.isFallFlying()||p.isBlocking()||downed(p))return true;
+        if(flying.containsKey(p.getUUID())||p.hasEffect(Vorax.STUN.get())||p.isPassenger()||p.isSleeping()||p.isFallFlying()||p.isBlocking()||downed(p))return true;
         try{return Bridge.live!=null&&(boolean)Bridge.live.invoke(null,p.getId());}
         catch(ReflectiveOperationException|LinkageError e){return true;}
     }
@@ -89,7 +89,7 @@ final class Impact {
     // The ambient flag marks an impact with a confirmed live physics body.
     private static void stun(ServerPlayer p,int ticks,boolean physics){
         p.stopUsingItem();
-        p.addEffect(new MobEffectInstance(Vorax.STUN,ticks,0,physics,false,false));
+        p.addEffect(new MobEffectInstance(Vorax.STUN.get(),ticks,0,physics,false,false));
     }
     enum Style { WALL, SLAM, ARC, LEFT, RIGHT }
     record Cast(Style style,Vec3 velocity){}
@@ -131,10 +131,10 @@ final class Impact {
         for(int tick=0;tick<34;tick++){
             var sweep=box.expandTowards(d);
             if(p.level().containsAnyLiquid(sweep))return false;
-            if(!p.level().noBlockCollision(p,sweep)){
+            if(!WorldCollision.noBlockCollision(p.level(),p,sweep)){
                 // Reject a blocked launch or a head strike. A later dry wall
                 // or floor is a valid backstop, provided it has dry footing.
-                if(tick<1&&velocity.horizontalDistanceSqr()<1.4||d.y>0&&!p.level().noBlockCollision(p,box.move(0,d.y,0)))return false;
+                if(tick<1&&velocity.horizontalDistanceSqr()<1.4||d.y>0&&!WorldCollision.noBlockCollision(p.level(),p,box.move(0,d.y,0)))return false;
                 var foot=box.getCenter().with(net.minecraft.core.Direction.Axis.Y,box.minY+.06);
                 var floor=p.level().clip(new ClipContext(foot,foot.add(0,-4.6,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.ANY,p));
                 return floor.getType()==HitResult.Type.BLOCK&&p.level().getFluidState(floor.getBlockPos()).isEmpty();
@@ -209,7 +209,7 @@ final class Impact {
                 if(!material.isAir())f.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,material),
                     p.getX(),p.getY()+.07,p.getZ(),20,.41,.10,.41,.155);
                 if(!f.owner.isSilent())f.level.playSound(null,p.getX(),p.getY(),p.getZ(),
-                    net.minecraft.sounds.SoundEvents.MACE_SMASH_GROUND_HEAVY,net.minecraft.sounds.SoundSource.HOSTILE,2.3f,.78f);
+                    net.minecraft.sounds.SoundEvents.ANVIL_LAND,net.minecraft.sounds.SoundSource.HOSTILE,2.3f,.78f);
             }
             if(p.isAlive()&&!downed(p)){
                 double down=f.velocity.y>.52?-f.velocity.y:Math.min(-.18,f.velocity.y);

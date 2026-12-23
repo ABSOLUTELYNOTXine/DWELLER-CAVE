@@ -307,10 +307,10 @@ public final class Hunter extends Monster {
     private Vec3 attention;
     static EntityDataAccessor<Integer> data(){return SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.INT);}
     private static final EntityDimensions[] SIZE={
-        EntityDimensions.scalable(.90f,2.94f).withEyeHeight(2.44f),
-        EntityDimensions.scalable(.76f,1.79f).withEyeHeight(1.48f),
-        EntityDimensions.scalable(.76f,.82f).withEyeHeight(.49f),
-        EntityDimensions.scalable(.98f,3.95f).withEyeHeight(3.42f)};
+        EntityDimensions.scalable(.90f,2.94f),
+        EntityDimensions.scalable(.76f,1.79f),
+        EntityDimensions.scalable(.76f,.82f),
+        EntityDimensions.scalable(.98f,3.95f)};
     private static final Phase[] PHASES=Phase.values();
     private int phaseAge,watchFor,attackAt,nextGrab,nextScan,nextPlan,nextChoice,lost,noPrey,patience,dryTicks;
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
@@ -327,6 +327,8 @@ public final class Hunter extends Monster {
     private Surface.Step edge;
     private double falling;
     public int searches,visited;
+    private double networkTargetX,networkTargetY,networkTargetZ;
+    private boolean hasNetworkTarget;
     public Hunter(EntityType<? extends Hunter> type,Level level){super(type,level);xpReward=35;}
     @Override
     protected void defineSynchedData(){
@@ -352,6 +354,8 @@ public final class Hunter extends Monster {
     public Phase phase(){return PHASES[entityData.get(MOOD)];}
     public String report(){return phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+(prey==null?"-":prey.getScoreboardName())+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
     protected EntityDimensions getDefaultDimensions(Pose pose){return SIZE[body()];}
+    @Override public float getEyeHeight(Pose pose){return switch(body()){case BENT->1.48f;case LOW->.49f;case LOOM->3.42f;default->2.44f;};}
+    Vec3 interpolationTarget(){return hasNetworkTarget?new Vec3(networkTargetX,networkTargetY,networkTargetZ):position();}
     public void onSyncedDataUpdated(EntityDataAccessor<?> key){
         super.onSyncedDataUpdated(key);
         if(key.equals(BODY))refreshDimensions();
@@ -603,7 +607,7 @@ public final class Hunter extends Monster {
         shortlist.sort(Comparator.comparingDouble(this::distanceToSqr));
         if(shortlist.size()>3)shortlist.subList(3,shortlist.size()).clear();
         if(valid(prey)&&!shortlist.contains(prey))shortlist.add(prey);
-        if(shortlist.size()==1&&shortlist.getFirst()==prey)return;
+        if(shortlist.size()==1&&shortlist.get(0)==prey)return;
         ServerPlayer pick=null;double best=Double.POSITIVE_INFINITY;
         Surface s=new Surface(l);
         for(ServerPlayer p:shortlist){
@@ -855,7 +859,7 @@ public final class Hunter extends Monster {
         Vec3 retreat=back.scale(Math.min(.18,BUFFER-distance));
         AABB feet=getBoundingBox().move(retreat);
         if(!space(getBoundingBox().expandTowards(retreat))||
-            level().noBlockCollision(this,feet.deflate(.22,0,.22).move(0,-.08,0))||
+            WorldCollision.noBlockCollision(level(),this,feet.deflate(.22,0,.22).move(0,-.08,0))||
             level().containsAnyLiquid(feet.move(0,-.08,0)))return false;
         intent=retreat;
         return true;
@@ -991,7 +995,7 @@ public final class Hunter extends Monster {
     private boolean stable(){
         if(side()!=Direction.DOWN||grade()!=0||entry()!=0||bracing())return false;
         if(edge!=null&&(edge.face()!=Direction.DOWN||edge.grade()!=0))return false;
-        return onGround()||tickCount<=2&&!level().noBlockCollision(this,getBoundingBox().move(0,-.04,0));
+        return onGround()||tickCount<=2&&!WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.04,0));
     }
     private boolean eyeContact(double gap){
         if(!visible||gap>24)return false;
@@ -1609,7 +1613,7 @@ public final class Hunter extends Monster {
     }
     private boolean space(AABB box){
         AABB b=box.deflate(.001);
-        return level().noBlockCollision(this,b)&&!level().containsAnyLiquid(b);
+        return WorldCollision.noBlockCollision(level(),this,b)&&!level().containsAnyLiquid(b);
     }
     private void fit(Vec3 motion,Direction surface){
         // A leap has a tucked collision hull until it lands. Ground locomotion
@@ -1638,7 +1642,8 @@ public final class Hunter extends Monster {
         }
         entityData.set(HANDS,walls);
     }
-    @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps){
+    @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps,boolean teleport){
+        networkTargetX=x;networkTargetY=y;networkTargetZ=z;hasNetworkTarget=true;
         // A long server correction can cross several solid treads. Blending
         // through that stone would leave no space for a wrist or even a torso.
         if(level().isClientSide&&distanceToSqr(x,y,z)>36&&action()!=LEAP){
@@ -1649,7 +1654,7 @@ public final class Hunter extends Monster {
         // Two ticks between tracking packets. Preserve the loaded catch
         // instead of smoothing the next pull over the one before it.
         if(pullMark()!=0)steps=Math.min(steps,2);
-        super.lerpTo(x,y,z,yaw,pitch,steps);
+        super.lerpTo(x,y,z,yaw,pitch,steps,teleport);
     }
     @Override public void travel(Vec3 input){
         if(level().isClientSide){calculateEntityAnimation(true);return;}
@@ -1658,15 +1663,15 @@ public final class Hunter extends Monster {
         // crossing. Switching to upright on selection of the floor node
         // made the model stand on air before it reached the bank.
         if(surface==Direction.DOWN&&edge!=null&&side().getAxis().isHorizontal()&&edge.grade()==0&&
-            level().noBlockCollision(this,getBoundingBox().move(0,-.04,0))&&
+            WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.04,0))&&
             sturdy(blockPosition().relative(side()),side().getOpposite()))surface=side();
         if(!isAlive()||isNoAi())intent=Vec3.ZERO;
         if(edge==null&&surface!=Direction.DOWN){
             var contact=blockPosition().relative(surface);
             if(!level().getBlockState(contact).isFaceSturdy(level(),contact,surface.getOpposite())||
-                !level().noBlockCollision(this,getBoundingBox().deflate(.04,0,.04).move(0,-.035,0)))surface=Direction.DOWN;
+                !WorldCollision.noBlockCollision(level(),this,getBoundingBox().deflate(.04,0,.04).move(0,-.035,0)))surface=Direction.DOWN;
         }
-        if(jump==null&&surface==Direction.DOWN&&edge==null&&level().noBlockCollision(this,getBoundingBox().move(0,-.06,0))){
+        if(jump==null&&surface==Direction.DOWN&&edge==null&&WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.06,0))){
             falling=Math.max(-.72,falling-.08);intent=new Vec3(0,falling,0);
         }else falling=0;
         if(edge==null||jump!=null||block!=null||tickCount>lowerUntil+18)cancelEntry();
@@ -1716,7 +1721,7 @@ public final class Hunter extends Monster {
             (body()==LOW||body()==BENT)&&roof(blockPosition())!=0)mark=pullMark();
         if(mark!=pullMark())entityData.set(PULL_MARK,mark);
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
-        setOnGround(surface==Direction.DOWN&&!level().noBlockCollision(this,getBoundingBox().move(0,-.04,0)));
+        setOnGround(surface==Direction.DOWN&&!WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.04,0)));
     }
     private void stopMining(){
         if(block!=null){entityData.set(CONTACT,new org.joml.Vector3f());level().destroyBlockProgress(getId(),block,-1);block=null;barricade=null;strikes=0;}
@@ -1779,7 +1784,7 @@ public final class Hunter extends Monster {
             l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),v.x,v.y,v.z,5+strikes,.19,.18,.19,.10);
             if(!isSilent()){
                 boolean last=strikes==BLOWS;
-                var boom=last?SoundEvents.MACE_SMASH_GROUND_HEAVY:SoundEvents.MACE_SMASH_GROUND;
+                var boom=SoundEvents.ANVIL_LAND;
                 l.playSound(null,v.x,v.y,v.z,boom,SoundSource.HOSTILE,last?2.95f:2.24f,.87f-.046f*strikes);
                 if(!last)l.playSound(null,v.x,v.y,v.z,state.getSoundType(l,pos,this).getBreakSound(),
                     SoundSource.HOSTILE,.68f+.14f*strikes,.72f);
@@ -1820,8 +1825,8 @@ public final class Hunter extends Monster {
     private void abortBite(){
         lastGrip=null;
         if(clamped&&biteTarget!=null&&biteTarget.isAlive()){
-            var effect=biteTarget.getEffect(Vorax.STUN);
-            if(effect!=null&&!effect.isAmbient()&&effect.getDuration()<=CHOMP-CLASP+2)biteTarget.removeEffect(Vorax.STUN);
+            var effect=biteTarget.getEffect(Vorax.STUN.get());
+            if(effect!=null&&!effect.isAmbient()&&effect.getDuration()<=CHOMP-CLASP+2)biteTarget.removeEffect(Vorax.STUN.get());
         }
         biteTarget=null;clamped=false;act(IDLE,0);closeTicks=0;attackAt=tickCount+26;
         lookAtPrey(false);
@@ -1871,7 +1876,7 @@ public final class Hunter extends Monster {
         if(!isSilent())level().playSound(null,p.getX(),p.getEyeY(),p.getZ(),Vorax.BITE.get(),SoundSource.HOSTILE,2.65f,.74f);
         // A completed execution has one death, without a normal swipe, a
         // secondary impact roll, or a held status carrying into respawn.
-        p.removeEffect(Vorax.STUN);
+        p.removeEffect(Vorax.STUN.get());
         p.setHealth(0);
         Impact.consumeHead(p);
         p.die(damageSources().mobAttack(this));
@@ -1949,7 +1954,7 @@ public final class Hunter extends Monster {
         boolean shield=move==HAMMER&&p.isBlocking()&&p.isDamageSourceBlocked(source);
         float power=(float)getAttributeValue(Attributes.ATTACK_DAMAGE);
         boolean landed=p.hurt(source,power*(move==HAMMER?1.5f:move==MAUL?1.28f:1));
-        if(shield&&p.isBlocking())p.disableShield();
+        if(shield&&p.isBlocking())p.disableShield(true);
         if(!landed&&!shield)return;
         if(!isSilent())level().playSound(null,aim.x,aim.y,aim.z,
             move==MAUL?Vorax.BITE.get():move==HAMMER?Vorax.CRACK.get():Vorax.GRIP.get(),

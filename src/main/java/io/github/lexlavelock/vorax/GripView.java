@@ -21,7 +21,7 @@ final class GripView {
     static void fieldOfView(ViewportEvent.ComputeFov event){
         if(!(event.getCamera().getEntity() instanceof net.minecraft.world.entity.player.Player p))return;
         var mc=Minecraft.getInstance();
-        if(p!=mc.player||!p.hasEffect(Vorax.STUN)||p.isScoping()||p.getAbilities().getWalkingSpeed()<=0||
+        if(p!=mc.player||!p.hasEffect(Vorax.STUN.get())||p.isScoping()||p.getAbilities().getWalkingSpeed()<=0||
             p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)>1.e-6)return;
         float scale=mc.options.fovEffectScale().get().floatValue();
         double movementFov=Mth.lerp(scale,1.0f,.9f);
