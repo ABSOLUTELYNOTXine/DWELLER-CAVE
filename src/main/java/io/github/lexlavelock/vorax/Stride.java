@@ -158,7 +158,7 @@ final class Stride {
     static float pitch(boolean hand,boolean landing){return landing?.54f:hand?.67f:.60f;}
     static float offset(int i){return switch(i){case 1->.51f;case 2->.71f;case 3->.19f;default->0f;};}
     static float cycle(float phase,int i){float p=phase-offset(i);return p-Mth.floor(p);}
-    static float ease(float p){p=Mth.clamp(p,0f,1f);return p*p*(3-2*p);}
+    static float ease(float p){return AnatomyMath.ease(p);}
     static double catchReach(Hunter h,int sign){
         return (h.entry()==Hunter.LOW?1.79:1.54)+(sign==h.firstHand()?.19:-.19);
     }

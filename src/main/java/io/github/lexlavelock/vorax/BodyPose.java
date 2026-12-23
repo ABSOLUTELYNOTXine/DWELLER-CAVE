@@ -109,6 +109,8 @@ final class BodyPose {
             new Segment(head,.39,Vec3.ZERO));
     }
 
+    AnatomyPose anatomy(){return AnatomyPose.fromBodyPose(this);}
+
     BodyFrame frame(){return frame;}
     Segment torso(){return torso;}
     Segment neck(){return neck;}
@@ -121,13 +123,15 @@ final class BodyPose {
 
     Vec3 headAnchorLocal(){
         Vec3 neckPivot=neckAnchorLocal();
-        Vec3 parentHead=rotateAround(torso.localCenter,head.localCenter,torso.localOrientation());
-        return rotateAround(neckPivot,parentHead,neck.localOrientation());
+        Vec3 headAfterTorso=rotateAround(
+            torso.localCenter,head.localCenter,torso.localOrientation());
+        return rotateAround(neckPivot,headAfterTorso,neck.localOrientation());
     }
 
     Vec3 torsoWorld(){return frame.toWorld(torso.localCenter);}
     Vec3 neckWorld(){return frame.toWorld(neckAnchorLocal());}
     Vec3 headWorld(){return frame.toWorld(headAnchorLocal());}
+    AnatomyPose anatomy(){return AnatomyPose.fromBodyPose(this);}
     AABB torsoBounds(){return bounds(torsoWorld(),torso.radius);}
     AABB neckBounds(){return bounds(neckWorld(),neck.radius);}
     AABB headBounds(){return bounds(headWorld(),head.radius);}

@@ -84,8 +84,8 @@ final class Clearance {
         if(y< -2.29)return desired;
         // Use the same wrist-to-edge length as the rotated mesh. Leave
         // a little extra space at the tip for a pitched hand or foot.
-        double end=(hand?Skin.PALM.h():Skin.FOOT.d())*.5;
-        double w=hand?.196:.173,forward=end+Skin.CLAW.h()+.012,rear=end+.004;
+        double end=(hand?AnatomyGeometry.PALM.height():AnatomyGeometry.FOOT.depth())*.5;
+        double w=hand?.196:.173,forward=end+AnatomyGeometry.CLAW.height()+.012,rear=end+.004;
         double x0=Math.abs(fz)*w+Math.max(fx*rear,-fx*forward);
         double x1=Math.abs(fz)*w+Math.max(fx*forward,-fx*rear);
         double z0=Math.abs(fx)*w+Math.max(fz*rear,-fz*forward);
@@ -235,7 +235,7 @@ final class Clearance {
         if(load<=0)return local;
         int dx=face.getStepX(),dy=face.getStepY(),dz=face.getStepZ();
         temp.set(0,1,0).rotate(turn);
-        double aligned=Stride.ease((float)((-temp.x*dx-temp.y*dy-temp.z*dz-.94)/.045));
+        double aligned=AnatomyMath.ease((float)((-temp.x*dx-temp.y*dy-temp.z*dz-.94)/.045));
         if(aligned<=0)return local;
         temp.set((float)local.x,(float)(local.y-.5),(float)local.z).rotate(turn);
         double x=feet.x+temp.x,y=feet.y+temp.y+.5,z=feet.z+temp.z;

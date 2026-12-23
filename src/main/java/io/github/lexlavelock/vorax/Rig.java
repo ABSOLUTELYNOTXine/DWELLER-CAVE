@@ -3,7 +3,7 @@ package io.github.lexlavelock.vorax;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import static io.github.lexlavelock.vorax.Skin.*;
+import static io.github.lexlavelock.vorax.AnatomyGeometry.*;
 
 /**
  * Contact constraints for the actual rotated mesh, after voxel clearance.
@@ -18,13 +18,13 @@ final class Rig {
     boolean extended,braceNeck;
     static double maxGap;
     static final class Box {
-        final Part part;
+        final Shape part;
         final Matrix4f pose;
         final Vector3f[] axis={new Vector3f(),new Vector3f(),new Vector3f()};
         final float x,y,z;
-        Box(Part p){this(p,new Matrix4f());}
-        Box(Part p,Matrix4f m){this(p,m,p.w(),p.h(),p.d());}
-        Box(Part p,Matrix4f m,double w,double h,double d){
+        Box(Shape p){this(p,new Matrix4f());}
+        Box(Shape p,Matrix4f m){this(p,m,p.width(),p.height(),p.depth());}
+        Box(Shape p,Matrix4f m,double w,double h,double d){
             part=p;pose=m;x=(float)(w*.5);y=(float)(h*.5);z=(float)(d*.5);
         }
         void axes(){
@@ -39,14 +39,22 @@ final class Rig {
         float extent(Vector3f n){
             return x*Math.abs(axis[0].dot(n))+y*Math.abs(axis[1].dot(n))+z*Math.abs(axis[2].dot(n));
         }
+        double width(){return x*2.0;}
+        double height(){return y*2.0;}
+        double depth(){return z*2.0;}
+
         void fit(Clearance c){
-            c.bone(pose,part.w(),part.h(),part.d());
+            // Use the same axis-ordered / custom extents used by SAT.
+            // PALM is stored in its rotated wrist frame; JAW includes its
+            // protected extra reach. Re-reading raw Shape dimensions here
+            // silently discarded both adjustments.
+            c.bone(pose,width(),height(),depth());
             axes();
         }
     }
     final Box hips=new Box(WAIST),chest=new Box(BODY),neck=new Box(NECK),skull=new Box(HEAD);
     // Include the full upper reach of the lower teeth in the protected volume.
-    final Box jaw=new Box(JAW,new Matrix4f(),JAW.w()+.004,JAW.h()+2*TEXEL,JAW.d()+.004);
+    final Box jaw=new Box(JAW,new Matrix4f(),JAW.width()+.004,JAW.height()+2*TEXEL,JAW.depth()+.004);
     final Box[] thigh={new Box(THIGH),new Box(THIGH)},shin={new Box(SHIN),new Box(SHIN)},
         foot={new Box(FOOT),new Box(FOOT)},upper={new Box(ARM),new Box(ARM)},fore,palm;
     private final Vector3f delta=new Vector3f(),cross=new Vector3f(),normal=new Vector3f();
@@ -57,8 +65,8 @@ final class Rig {
     Rig(Matrix4f[] arms,Matrix4f[] hands){
         fore=new Box[]{new Box(FOREARM,arms[0]),new Box(FOREARM,arms[1])};
         // Same wrist frame as Skin.digits after the hand's quarter turn.
-        palm=new Box[]{new Box(PALM,hands[0],PALM.w(),PALM.d(),PALM.h()),
-                       new Box(PALM,hands[1],PALM.w(),PALM.d(),PALM.h())};
+        palm=new Box[]{new Box(PALM,hands[0],PALM.width(),PALM.depth(),PALM.height()),
+                       new Box(PALM,hands[1],PALM.width(),PALM.depth(),PALM.height())};
     }
 
     private void axis(Box a,Box b,Vector3f n){
