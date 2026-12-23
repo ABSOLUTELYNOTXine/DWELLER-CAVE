@@ -103,6 +103,14 @@ def verifyBehavior = tasks.register('checkBehavior', JavaExec) {
     mainClass = 'io.github.lexlavelock.vorax.BehaviorCheck'
 }
 
+def verifyIdleWander = tasks.register('checkIdleWander', JavaExec) {
+    group = 'verification'
+    description = 'Check dark, clue-biased targetless waypoint ranking and repeat avoidance.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.lexlavelock.vorax.IdleWanderCheck'
+}
+
 def verifySupportContacts = tasks.register('checkSupportContacts', JavaExec) {
     group = 'verification'
     description = 'Check continuous load distribution from actual planted body-support probes.'
@@ -199,5 +207,5 @@ def verifyAudioTiming = tasks.register('checkSoundTiming', JavaExec) {
 }
 
 tasks.named('check') {
-    dependsOn verifySkin, verifyGait, verifyAudio, verifyAudioTiming, verifyBehavior, verifySupportContacts, verifyMetadata
+    dependsOn verifySkin, verifyGait, verifyAudio, verifyAudioTiming, verifyBehavior, verifySupportContacts, verifyIdleWander, verifyMetadata
 }

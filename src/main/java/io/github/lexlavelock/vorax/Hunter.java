@@ -1638,35 +1638,14 @@ public final class Hunter extends Monster {
 
         if(goal==null&&idleSense(level))return;
         if(goal==null&&tickCount>=nextIdleWander){
-            Surface graph=new Surface(level);
-            BlockPos origin=blockPosition();
-            BlockPos choice=null;
-            double best=Double.POSITIVE_INFINITY;
+            if(idleClue!=null&&tickCount>idleClueUntil)idleClue=null;
             int budget=Math.min(Vorax.BUDGET.get(),96);
-
-            for(int attempt=0;attempt<9;attempt++){
-                double angle=random.nextDouble()*Math.PI*2;
-                int radius=3+random.nextInt(6);
-                BlockPos probe=BlockPos.containing(position().add(
-                    Math.cos(angle)*radius,0,Math.sin(angle)*radius));
-                BlockPos candidate=graph.nearFloor(probe,2);
-                if(candidate==null||candidate.distManhattan(origin)<3||
-                    !graph.open(candidate)||!graph.open(candidate.above())||
-                    !graph.open(candidate.above(2))||level.canSeeSky(candidate))continue;
-
-                Surface.Route route=graph.find(origin,candidate,false,budget);
-                searches++;visited+=route.expanded();
-                if(!route.reached()||route.steps().isEmpty()||route.steps().size()>14)continue;
-
-                double score=route.cost()+level.getBrightness(LightLayer.BLOCK,candidate)*.18+
-                    random.nextDouble()*1.4;
-                if(idleClue!=null){
-                    if(tickCount>idleClueUntil)idleClue=null;
-                    else score+=Math.min(14,Vec3.atBottomCenterOf(candidate).distanceTo(idleClue)*.72);
-                }
-                if(lastWanderGoal!=null&&candidate.distSqr(lastWanderGoal)<12)score+=3.5;
-                if(score<best){best=score;choice=candidate;}
-            }
+            IdleWanderPlanner.Result result=IdleWanderPlanner.choose(
+                level,position(),blockPosition(),lastWanderGoal,idleClue,
+                idleClue!=null&&tickCount<=idleClueUntil,budget,random);
+            searches+=result.searches();
+            visited+=result.visited();
+            BlockPos choice=result.goal();
 
             nextIdleWander=tickCount+(choice==null?34:100+random.nextInt(65));
             if(choice!=null){
