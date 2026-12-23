@@ -41,7 +41,7 @@ enum BehaviorProfile {
 
     String displayName(){
         return switch(this){
-            case CURIOUS -> "curious";
+            case CURIOUS -> "calm";
             case ORDINARY -> "ordinary";
             case AGGRESSIVE -> "aggressive";
         };
