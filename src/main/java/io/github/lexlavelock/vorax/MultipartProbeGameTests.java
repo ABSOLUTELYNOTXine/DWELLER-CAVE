@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -569,6 +570,7 @@ public final class MultipartProbeGameTests {
         Mob prey=helper.spawn(preyType,new BlockPos(38,2,10));
         prey.setNoAi(true);
         prey.setPersistenceRequired();
+        if(prey instanceof AgeableMob ageable)ageable.setAge(0);
         float initialHealth=prey.getHealth();
 
         // Keep the deterministic test cone aligned while still exercising the server's
@@ -578,8 +580,20 @@ public final class MultipartProbeGameTests {
             hunter.setYHeadRot(0);
         });
         helper.runAtTickTime(72,()->{
+            ServerLevel preyLevel=helper.getLevel();
+            boolean baby=prey instanceof AgeableMob ageable&&ageable.isBaby();
+            String eligibilityState="type="+prey.getType()+" pos="+prey.blockPosition()+
+                " alive="+prey.isAlive()+" removed="+prey.isRemoved()+
+                " invulnerable="+prey.isInvulnerable()+" invisible="+prey.isInvisible()+
+                " onFire="+prey.isOnFire()+" inWater="+prey.isInWater()+
+                " passenger="+prey.isPassenger()+" vehicle="+prey.isVehicle()+
+                " named="+prey.hasCustomName()+" baby="+baby+
+                " blockLight="+preyLevel.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,prey.blockPosition())+
+                " skyLight="+preyLevel.getBrightness(net.minecraft.world.level.LightLayer.SKY,prey.blockPosition())+
+                " canSeeSky="+preyLevel.canSeeSky(prey.blockPosition())+
+                " chunkLoaded="+preyLevel.hasChunkAt(prey.blockPosition());
             require(WildlifePrey.eligible(hunter,prey),
-                "The requested adult wildlife type must pass cave-prey eligibility.");
+                "The requested adult wildlife type must pass cave-prey eligibility: "+eligibilityState);
             require(hunter.wildlifeTarget()==prey,
                 "An ordinary Hunter must select and commit to the visible cave wildlife target.");
             require(hunter.getTarget()==null,
