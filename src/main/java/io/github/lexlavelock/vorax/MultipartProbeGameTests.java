@@ -490,8 +490,8 @@ public final class MultipartProbeGameTests {
         });
 
         helper.runAtTickTime(220, () -> {
-            LOGGER.info("IDLE WANDER DEBUG: {} pos={} goal={} searches={} visited={} start={}",
-                hunter.report(),hunter.position(),hunter.goal,hunter.searches,hunter.visited,start);
+            LOGGER.info("IDLE WANDER DEBUG: {} pos={} searches={} visited={} start={}",
+                hunter.report(),hunter.position(),hunter.searches,hunter.visited,start);
             require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
             require(hunter.position().distanceToSqr(start) > 1.0,
                 "A targetless Hunter must choose and walk a cave route instead of freezing.");
