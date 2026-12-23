@@ -1,13 +1,12 @@
 package io.github.lexlavelock.vorax;
 
 import net.minecraft.world.phys.AABB;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Posture-dependent anatomical anchors in a shared support frame.
- * The server advances small spring offsets and synchronizes the local centers.
- * The model is not yet the full gait/contact solver or final collision volume.
+ * The server advances gait, turning and impact response and synchronizes local centers.
+ * The model is not yet the full support-contact solver or final collision volume.
  */
 final class BodyPose {
     record Segment(Vec3 localCenter,double radius){
@@ -91,24 +90,74 @@ final class BodyPose {
     static final class Simulation {
         private Vec3 torsoOffset=Vec3.ZERO,neckOffset=Vec3.ZERO,headOffset=Vec3.ZERO;
         private Vec3 torsoVelocity=Vec3.ZERO,neckVelocity=Vec3.ZERO,headVelocity=Vec3.ZERO;
+        private Vec3 previousMovement=Vec3.ZERO;
+        private double gaitPhase,turnMomentum,headTurnMomentum,impact;
+        private float previousYaw,previousHeadYaw;
+        private int previousPosture=-1,previousAction=Hunter.IDLE;
+        private boolean initialized;
 
-        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,float relativeHeadYaw,int action){
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action){
             BodyPose base=rest(frame,posture);
-            double forward=Mth.clamp(localMovement.z*1.8,-.8,.8);
-            double lateral=Mth.clamp(localMovement.x*1.8,-.8,.8);
-            double yaw=Math.toRadians(Mth.clamp(relativeHeadYaw,-85,85));
+            double travel=Math.min(.75,Math.sqrt(localMovement.x*localMovement.x+
+                localMovement.z*localMovement.z));
+            if(!Double.isFinite(travel))travel=0;
+
+            double strideLength=switch(posture){
+                case Hunter.LOW -> 1.82;
+                case Hunter.BENT -> 2.12;
+                case Hunter.LOOM -> 3.10;
+                default -> 2.62;
+            };
+            gaitPhase=(gaitPhase+travel*(Math.PI*2.0/strideLength))%(Math.PI*2.0);
+            double gait=Math.sin(gaitPhase);
+            double bob=Math.cos(gaitPhase*2.0);
+            double strideWeight=clamp(travel*3.6,0,1);
+
+            double yaw=Math.toRadians(clamp(relativeHeadYaw,-85,85));
             double turn=Math.sin(yaw);
-            double reach=action==Hunter.LEAP||action==Hunter.COIL||action==Hunter.OBSTACLE_JUMP?.16:
-                action==Hunter.LAND?.07:(action==Hunter.SWIPE||action==Hunter.HAMMER||action==Hunter.REEL||action==Hunter.MAUL)?.10:
-                action==Hunter.HOLD||action==Hunter.BITE?.08:0;
+            double yawDelta=initialized?wrapDegrees(bodyYaw-previousYaw):0;
+            double headDelta=initialized?wrapDegrees(relativeHeadYaw-previousHeadYaw):0;
+            double turnInput=clamp(yawDelta/20.0,-1,1);
+            double headInput=clamp(headDelta/18.0,-1,1);
+            turnMomentum=clamp(turnMomentum*.62+turnInput*.38,-1,1);
+            headTurnMomentum=clamp(headTurnMomentum*.66+headInput*.34,-1,1);
+
+            double forward=clamp(localMovement.z*1.8,-.8,.8);
+            double lateral=clamp(localMovement.x*1.8,-.8,.8);
+            double braking=clamp(-(localMovement.z-previousMovement.z)*4.0,0,1);
+            double lateralShift=clamp((localMovement.x-previousMovement.x)*4.0,-1,1);
+
             boolean airborne=action==Hunter.LEAP||action==Hunter.COIL||action==Hunter.OBSTACLE_JUMP;
             boolean landing=action==Hunter.LAND;
+            if(initialized&&action!=previousAction){
+                if(action==Hunter.LAND)impact=1;
+                else if(action==Hunter.HAMMER||action==Hunter.MAUL||action==Hunter.SWIPE)
+                    impact=Math.max(impact,.42);
+            }
+            if(braking>.55)impact=Math.max(impact,braking*.38);
+            if(initialized&&posture!=previousPosture)impact=Math.max(impact,.18);
+            impact*=landing?.82:.72;
 
-            Vec3 torsoTarget=new Vec3(lateral*.035,landing?-.055:airborne?-.025:0,forward*.055);
-            Vec3 neckTarget=new Vec3(turn*.045+lateral*.018,airborne?.035:landing?-.018:0,
-                forward*.075+reach*.42);
-            Vec3 headTarget=new Vec3(turn*.12,airborne?.055:landing?.018:0,
-                (Math.cos(yaw)-1)*.12+forward*.085+reach);
+            double reach=airborne?.16:
+                action==Hunter.LAND?.07:
+                action==Hunter.SWIPE||action==Hunter.HAMMER||action==Hunter.REEL||action==Hunter.MAUL?.10:
+                action==Hunter.HOLD||action==Hunter.BITE?.08:0;
+            double gaitBlend=airborne?strideWeight*.28:strideWeight;
+
+            Vec3 torsoTarget=new Vec3(
+                lateral*.035-turnMomentum*.020+lateralShift*.018,
+                (landing?-.055:airborne?-.025:0)+bob*gaitBlend*.018-impact*.075,
+                forward*.055+gait*gaitBlend*.030+braking*.045);
+            Vec3 neckTarget=new Vec3(
+                turn*.045+lateral*.018+turnMomentum*.065+headTurnMomentum*.018,
+                airborne?.035:landing?-.018:bob*gaitBlend*.012,
+                forward*.075+reach*.42+gait*gaitBlend*.016+braking*.035-impact*.035);
+            Vec3 headTarget=new Vec3(
+                turn*.12+turnMomentum*.075+headTurnMomentum*.065,
+                airborne?.055:landing?.018:bob*gaitBlend*.009,
+                (Math.cos(yaw)-1)*.12+forward*.085+reach+
+                    braking*.05-impact*.065);
 
             Spring torso=spring(torsoOffset,torsoVelocity,torsoTarget,.22,.72);
             torsoOffset=torso.position;torsoVelocity=torso.velocity;
@@ -117,10 +166,28 @@ final class BodyPose {
             Spring head=spring(headOffset,headVelocity,headTarget,.28,.68);
             headOffset=head.position;headVelocity=head.velocity;
 
+            previousMovement=localMovement;
+            previousYaw=bodyYaw;
+            previousHeadYaw=relativeHeadYaw;
+            previousPosture=posture;
+            previousAction=action;
+            initialized=true;
+
             return fromLocal(frame,
                 base.torso.localCenter.add(torsoOffset),
                 base.neck.localCenter.add(neckOffset),
                 base.head.localCenter.add(headOffset));
+        }
+
+        private static double wrapDegrees(double angle){
+            angle%=360;
+            if(angle>=180)angle-=360;
+            if(angle< -180)angle+=360;
+            return angle;
+        }
+
+        private static double clamp(double value,double min,double max){
+            return Math.max(min,Math.min(max,value));
         }
 
         private static Spring spring(Vec3 position,Vec3 velocity,Vec3 target,double stiffness,double damping){
@@ -130,5 +197,7 @@ final class BodyPose {
         }
 
         private record Spring(Vec3 position,Vec3 velocity){}
+    }
+
     }
 }
