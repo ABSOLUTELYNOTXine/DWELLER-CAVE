@@ -21,6 +21,7 @@ public final class BehaviorCheck {
         checkHeadSearchMemory();
         checkVisionModel();
         checkNoiseProfile();
+        checkWildlifePreyKinds();
         checkAmbientEvidence();
         checkPreyCommitment();
         checkIdleWanderRouteExhaustion();
@@ -418,6 +419,25 @@ public final class BehaviorCheck {
             "sprinting must emit a louder and farther sound");
         require(Encounter.movementNoiseRange(false,false,true)==28,
             "swimming movement must have its own acoustic range");
+    }
+
+    private static void checkWildlifePreyKinds(){
+        require(WildlifePrey.supports(net.minecraft.world.entity.EntityType.VILLAGER),
+            "villagers must be valid wildlife candidates");
+        require(WildlifePrey.supports(net.minecraft.world.entity.EntityType.COW),
+            "cows must be valid wildlife candidates");
+        require(WildlifePrey.supports(net.minecraft.world.entity.EntityType.SHEEP),
+            "sheep must be valid wildlife candidates");
+        require(!WildlifePrey.supports(net.minecraft.world.entity.EntityType.PIG),
+            "unapproved livestock must not be silently added as prey");
+        require(!WildlifePrey.supports(net.minecraft.world.entity.EntityType.ZOMBIE),
+            "the dedicated zombie feeding detour must remain separate");
+        require(BehaviorRules.mayAcquireWildlife(false,false),
+            "wildlife can be acquired when no player or committed wildlife target exists");
+        require(!BehaviorRules.mayAcquireWildlife(true,false),
+            "a player target must always take priority over wildlife");
+        require(!BehaviorRules.mayAcquireWildlife(false,true),
+            "a valid wildlife target must remain committed during routine scans");
     }
 
     private static void checkAmbientEvidence(){

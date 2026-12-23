@@ -14,6 +14,7 @@ import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -381,6 +382,41 @@ public final class MultipartProbeGameTests {
                     "Removing Hunter must unregister every child part.");
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 210)
+    public static void hunterTracksAndBitesCaveWildlife(GameTestHelper helper) {
+        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
+        }
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,4));
+        hunter.setYRot(0);
+        hunter.setYHeadRot(0);
+        hunter.entityData.set(Hunter.TEMPERAMENT,BehaviorProfile.ORDINARY.id());
+        var cow=helper.spawn(EntityType.COW,new BlockPos(6,2,10));
+        cow.setNoAi(true);
+        cow.setPersistenceRequired();
+        float initialHealth=cow.getHealth();
+
+        helper.runAtTickTime(42,()->{
+            require(hunter.wildlifeTarget()==cow,
+                "An ordinary Hunter must select the visible adult cave cow as its committed wildlife target.");
+            require(hunter.getTarget()==null,
+                "Wildlife pursuit must not be routed through the player-only Mob target field.");
+            require(hunter.gazeId()==cow.getId(),
+                "The client gaze must track the selected wildlife entity.");
+        });
+
+        helper.runAtTickTime(165,()->{
+            require(!cow.isAlive()||cow.getHealth()<initialHealth,
+                "A committed wildlife hunt must land ordinary mob damage through the living-entity damage pipeline.");
+            require(hunter.getTarget()==null,
+                "Biting wildlife must never enter player capture or execution state.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveWildlife");
             helper.succeed();
         });
     }

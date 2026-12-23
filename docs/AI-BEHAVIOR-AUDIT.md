@@ -26,7 +26,7 @@ The approved design is to use brief, obscured micro-appearances that make the pl
 
 ### 3. Additional prey
 
-The AI currently stores its prey as ServerPlayer. Villagers, cows and sheep are not yet selected as prey. This needs a broader LivingEntity target abstraction, while player-only social memory, grabs, executions, camera effects and capture state remain guarded behind ServerPlayer-specific paths.
+A separate wildlife path now selects adult villagers, cows and sheep in dark, covered cave space. It uses the existing directional vision and support-surface route graph, commits to one animal until it dies, leaves the cave or stays unseen beyond its bounded memory, and bites through ordinary LivingEntity damage. Player selection still has priority. Wildlife does not enter the ServerPlayer field, player-only social memory, grabs, executions, camera effects or capture state. The dedicated adult-zombie feeding detour remains separate.
 
 ### 4. Targetless cave life
 

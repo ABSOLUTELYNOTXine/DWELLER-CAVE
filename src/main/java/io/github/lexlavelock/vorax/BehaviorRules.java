@@ -10,6 +10,10 @@ final class BehaviorRules {
         return !preyValid;
     }
 
+    static boolean mayAcquireWildlife(boolean hasPlayerPrey,boolean hasCommittedWildlifePrey){
+        return !hasPlayerPrey&&!hasCommittedWildlifePrey;
+    }
+
     static boolean freshEvidence(long evidenceTime,long consumedTime,long now,long lifetime){
         return evidenceTime>consumedTime&&evidenceTime<=now&&now-evidenceTime<=lifetime;
     }

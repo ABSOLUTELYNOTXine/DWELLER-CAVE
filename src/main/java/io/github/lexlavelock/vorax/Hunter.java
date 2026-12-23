@@ -354,6 +354,9 @@ public final class Hunter extends Monster {
     private int nextIdleWander,nextIdleSense,idleClueUntil;
     private BlockPos lastWanderGoal;
     private Vec3 idleClue;
+    private LivingEntity wildlifeTarget,wildlifeStrikeTarget;
+    private Vec3 wildlifeLastKnown,wildlifeCommitment;
+    private int nextWildlifeScan,wildlifeLost,wildlifeHitAt,wildlifeNextAttack,wildlifeObserveUntil;
     private Vec3 previousPosePosition;
     private final HunterPart headPart,neckPart,torsoPart;
     private final PartEntity<?>[] multipartParts;
@@ -563,6 +566,7 @@ public final class Hunter extends Monster {
         fit(Vec3.ZERO,Direction.DOWN);face(lastKnown);
     }
     private void target(ServerPlayer p){
+        clearWildlifeTarget();
         if(roaming!=null)endRoam();
         if(phase()==Phase.STANDOFF||phase()==Phase.RETREAT)stage(Phase.STALK);
         tuckAway();lastCorner=null;nextCover=0;
@@ -952,6 +956,7 @@ public final class Hunter extends Monster {
         return false;
     }
     private void waitForPrey(){
+        clearWildlifeTarget();
         stage(Phase.STALK);clearPath();stopMining();cancelEntry();setTarget(null);
         prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
@@ -1042,6 +1047,193 @@ public final class Hunter extends Monster {
         return true;
     }
 
+    private void clearWildlifeTarget(){
+        if(wildlifeTarget!=null&&entityData.get(GAZE)==wildlifeTarget.getId())entityData.set(GAZE,-1);
+        if(wildlifeStrikeTarget!=null&&action()==SNAP)act(IDLE,0);
+        wildlifeTarget=wildlifeStrikeTarget=null;
+        wildlifeLastKnown=wildlifeCommitment=null;
+        wildlifeLost=wildlifeHitAt=wildlifeObserveUntil=0;
+        wildlifeNextAttack=tickCount+18;
+        if(prey==null){goal=null;clearPath();}
+    }
+
+    private boolean seesWildlife(LivingEntity candidate){
+        double distance=distanceToSqr(candidate);
+        VisionModel.Zone zone=VisionModel.zone(position(),getYHeadRot(),candidate.position());
+        double limit=zone==VisionModel.Zone.PRIMARY?28*28:16*16;
+        boolean clear=Encounter.clear(level(),getEyePosition(),candidate.getEyePosition(),this)||
+            Encounter.clear(level(),getEyePosition(),candidate.position().add(0,.28,0),this);
+        if(zone==VisionModel.Zone.OUTSIDE||distance>limit||!clear){
+            exposure.remove(candidate.getId());
+            return false;
+        }
+        boolean primary=zone==VisionModel.Zone.PRIMARY;
+        if(primary&&(distance<=9*9||candidate.getDeltaMovement().horizontalDistanceSqr()>.012))
+            return true;
+        Exposure seen=exposure.computeIfAbsent(candidate.getId(),key->new Exposure());
+        if(seen.last==0||tickCount-seen.last>12)seen.first=tickCount;
+        seen.last=tickCount;
+        int required=distance<=14*14?8:distance<=22*22?14:22;
+        if(!primary)required+=16;
+        if(aggressive())required=Math.max(5,required*2/3);
+        if(curious())required+=4;
+        return tickCount-seen.first>=required;
+    }
+
+    private boolean acquireWildlife(ServerLevel level){
+        if(tickCount<nextWildlifeScan||action()!=IDLE)return false;
+        nextWildlifeScan=tickCount+8;
+        List<LivingEntity> candidates=level.getEntitiesOfClass(LivingEntity.class,
+            getBoundingBox().inflate(28,8,28),candidate->WildlifePrey.eligible(this,candidate));
+        candidates.sort(Comparator.comparingDouble(this::distanceToSqr));
+        if(candidates.size()>6)candidates.subList(6,candidates.size()).clear();
+        if(candidates.isEmpty())return false;
+
+        Surface graph=new Surface(level);
+        LivingEntity selected=null;
+        BlockPos selectedFloor=null;
+        double best=Double.POSITIVE_INFINITY;
+        int routeChecks=0;
+        for(LivingEntity candidate:candidates){
+            if(!seesWildlife(candidate))continue;
+            BlockPos floor=graph.nearFloor(BlockPos.containing(candidate.position()),2);
+            if(floor==null)continue;
+            Surface.Route route=graph.find(blockPosition(),floor,false,Math.min(96,Vorax.BUDGET.get()));
+            routeChecks++;searches++;visited+=route.expanded();
+            if(!route.reached()||route.steps().size()>30)continue;
+            double distance=Math.sqrt(distanceToSqr(candidate));
+            double score=route.cost()+distance*.42+
+                level.getBrightness(LightLayer.BLOCK,candidate.blockPosition())*.24;
+            if(candidate instanceof Villager)score-=.35;
+            if(candidate instanceof Cow||candidate instanceof Sheep)score-=.15;
+            if(score<best){best=score;selected=candidate;selectedFloor=floor;}
+            if(routeChecks>=4)break;
+        }
+        if(selected==null)return false;
+
+        wildlifeTarget=selected;
+        wildlifeLastKnown=selected.position();
+        wildlifeLost=0;
+        wildlifeObserveUntil=curious()?tickCount+105+random.nextInt(56):0;
+        entityData.set(GAZE,selected.getId());
+        goal=selectedFloor.immutable();
+        ambush=null;cling=false;clearPath();nextPlan=0;
+        return true;
+    }
+
+    private boolean wildlifeInBiteReach(LivingEntity target){
+        Vec3 delta=target.position().subtract(position());
+        double height=Math.max(1.2,target.getBbHeight()*.5+.45);
+        return delta.horizontalDistanceSqr()<=2.05*2.05&&Math.abs(delta.y)<=height&&
+            Encounter.clear(level(),getEyePosition(),target.getEyePosition(),this);
+    }
+
+    private boolean approachWildlife(ServerLevel level,double speed,double stopDistance){
+        if(wildlifeLastKnown==null)return false;
+        if(position().subtract(wildlifeLastKnown).horizontalDistance()<=stopDistance){
+            goal=null;clearPath();face(wildlifeLastKnown);
+            return true;
+        }
+        Surface graph=new Surface(level);
+        BlockPos destination=graph.nearFloor(BlockPos.containing(wildlifeLastKnown),2);
+        if(destination==null)return false;
+        if(goal==null||!goal.equals(destination)){
+            clearPath();goal=destination.immutable();nextPlan=0;
+        }
+        face(wildlifeLastKnown);
+        walk(speed);
+        return true;
+    }
+
+    private boolean wildlifeStep(ServerLevel level){
+        if(wildlifeStrikeTarget!=null)return true;
+        if(wildlifeTarget==null){
+            if(!acquireWildlife(level))return false;
+        }
+        LivingEntity target=wildlifeTarget;
+        if(!WildlifePrey.eligible(this,target)){
+            clearWildlifeTarget();
+            nextWildlifeScan=tickCount+28;
+            return false;
+        }
+
+        boolean seen=seesWildlife(target);
+        if(seen){
+            wildlifeLastKnown=target.position();
+            wildlifeLost=0;
+        }else{
+            wildlifeLost++;
+            if(wildlifeLastKnown!=null)face(wildlifeLastKnown);
+        }
+        if(wildlifeLost>42){
+            clearWildlifeTarget();
+            nextWildlifeScan=tickCount+34;
+            return false;
+        }
+        entityData.set(GAZE,target.getId());
+
+        if(curious()){
+            if(tickCount>=wildlifeObserveUntil){
+                clearWildlifeTarget();
+                nextWildlifeScan=tickCount+130;
+                return false;
+            }
+            if(seen&&position().subtract(target.position()).horizontalDistance()<=4.25){
+                goal=null;clearPath();face(target.getEyePosition());
+                if(action()==IDLE&&tickCount>=nextIdleSense){act(LISTEN,22);nextIdleSense=tickCount+36;}
+                return true;
+            }
+            return approachWildlife(level,.125,.4);
+        }
+
+        if(seen&&wildlifeInBiteReach(target)&&action()==IDLE&&tickCount>=wildlifeNextAttack&&stable()){
+            goal=null;clearPath();
+            wildlifeStrikeTarget=target;
+            wildlifeCommitment=target.position();
+            wildlifeHitAt=tickCount+BITE_CONTACT;
+            entityData.set(STRIKE_TICK,(int)level.getGameTime()+BITE_CONTACT);
+            act(SNAP,SNAP_TIME);
+            face(target.position());
+            return true;
+        }
+
+        double stop=seen?1.45:.35;
+        double speed=aggressive()?.36:.265;
+        return approachWildlife(level,speed,stop);
+    }
+
+    private void advanceWildlifeBite(){
+        LivingEntity target=wildlifeStrikeTarget;
+        if(target==null||target!=wildlifeTarget||!WildlifePrey.eligible(this,target)){
+            wildlifeStrikeTarget=null;
+            act(IDLE,0);
+            return;
+        }
+        if(tickCount<wildlifeHitAt){
+            if(seesWildlife(target))face(target.position());
+            else if(wildlifeCommitment!=null)face(wildlifeCommitment);
+            return;
+        }
+
+        wildlifeStrikeTarget=null;
+        boolean contact=distanceToSqr(target)<=2.25*2.25&&
+            Math.abs(target.getY()-getY())<=Math.max(1.35,target.getBbHeight()*.5+.55)&&
+            Encounter.clear(level(),getEyePosition(),target.getEyePosition(),this);
+        if(contact){
+            float damage=WildlifePrey.biteDamage((float)getAttributeValue(Attributes.ATTACK_DAMAGE));
+            boolean landed=target.hurt(damageSources().mobAttack(this),damage);
+            if(landed){
+                if(!isSilent())level().playSound(null,target.getX(),target.getEyeY(),target.getZ(),
+                    Vorax.BITE.get(),SoundSource.HOSTILE,1.35f,.86f+.08f*random.nextFloat());
+                wildlifeNextAttack=tickCount+(aggressive()?25:38);
+                if(!target.isAlive())clearWildlifeTarget();
+            }else wildlifeNextAttack=tickCount+18;
+        }else wildlifeNextAttack=tickCount+14;
+        act(IDLE,0);
+    }
+
+    LivingEntity wildlifeTarget(){return wildlifeTarget;}
+
     /**
      * Low-priority cave wandering for a Hunter that has no player target.
      * It uses the same support-surface graph as pursuit, but never invents
@@ -1112,6 +1304,7 @@ public final class Hunter extends Monster {
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;
         updateSocialMemory(l);
         if(biteTarget!=null){bite();return;}
+        if(wildlifeStrikeTarget!=null){advanceWildlifeBite();return;}
         if(phase()==Phase.HUNT&&valid(prey)&&getTarget()==prey&&held==null&&jump==null&&
             side()==Direction.DOWN&&!prey.isInWater()&&distanceToSqr(prey)<1.98*1.98&&
             action()!=RELEASE&&action()!=HOLD&&!isStrike(action())&&visible)
@@ -1178,7 +1371,10 @@ public final class Hunter extends Monster {
         if(!valid(prey)){
             if(roaming!=null)endRoam();
             closeTicks=0;lookAtPrey(false);
-            if(prey==null)phaseAge=0;
+            if(prey==null){
+                phaseAge=0;
+                if(wildlifeTarget!=null&&wildlifeStep(l))return;
+            }
             if(noPrey==0){
                 clearPath();stopMining();setTarget(null);
                 goal=ambush=null;cling=false;
@@ -1187,7 +1383,10 @@ public final class Hunter extends Monster {
                 if(natural())stage(Phase.FLEE);
                 else if(prey!=null)waitForPrey();
             }
-            if(prey==null&&noPrey>=20)wanderWithoutTarget(l);
+            if(prey==null&&noPrey>=20){
+                if(wildlifeStep(l))return;
+                wanderWithoutTarget(l);
+            }
             return;
         }
         noPrey=0;
