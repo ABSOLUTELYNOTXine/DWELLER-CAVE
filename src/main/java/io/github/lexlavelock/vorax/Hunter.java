@@ -1336,7 +1336,9 @@ public final class Hunter extends Monster {
             if(block!=null&&doorGentle){
                 if(mine(level))return;
                 stopMining();
-            }else if(tickCount%4==0&&investigateFamiliarDoor(level))return;
+            }else if(tickCount%4==0){
+                if(openTraversalBlock(level)||investigateFamiliarDoor(level)||glassBreach(level))return;
+            }
             if(visible&&investigatePlayer(level,gap))return;
         }
         if(aggressive()&&visible&&gap<25&&phaseAge>=10){challenge();return;}

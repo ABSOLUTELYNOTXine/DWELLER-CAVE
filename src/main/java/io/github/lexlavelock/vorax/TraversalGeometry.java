@@ -12,6 +12,11 @@ final class TraversalGeometry {
         return upperHalf?pos.below():pos;
     }
 
+    static double projectedAxisDistance(double plane,double origin,double directionComponent){
+        if(Math.abs(directionComponent)<1.0e-6)return Double.POSITIVE_INFINITY;
+        return (plane-origin)/directionComponent;
+    }
+
     static int glassDepthLayers(AABB body,Direction.Axis normal){
         double extent=switch(normal){
             case X -> body.getXsize();

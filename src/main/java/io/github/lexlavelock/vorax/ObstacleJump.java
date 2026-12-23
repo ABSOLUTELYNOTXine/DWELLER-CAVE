@@ -80,8 +80,8 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
             ?obstacle.getX()+(axisDirection>0?local.maxX:local.minX)
             :obstacle.getZ()+(axisDirection>0?local.maxZ:local.minZ);
         double startAxis=travelAxis==Direction.Axis.X?start.x:start.z;
-        double entryDistance=(entryPlane-startAxis)*axisDirection;
-        double exitDistance=(exitPlane-startAxis)*axisDirection;
+        double entryDistance=TraversalGeometry.projectedAxisDistance(entryPlane,startAxis,axisDirection);
+        double exitDistance=TraversalGeometry.projectedAxisDistance(exitPlane,startAxis,axisDirection);
         double hitDistance=hit.getLocation().subtract(start).dot(direction);
         if(entryDistance<.35||exitDistance<=entryDistance||hitDistance<.35)return null;
 

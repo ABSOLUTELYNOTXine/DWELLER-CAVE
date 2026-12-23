@@ -53,6 +53,14 @@ public final class BehaviorCheck {
             "low posture glass depth must cover the complete body length");
         require(TraversalGeometry.glassDepthLayers(tallBody,net.minecraft.core.Direction.Axis.Y)==5,
             "loom posture glass depth must scale with its full body length");
+
+        double diagonal=Math.sqrt(.5);
+        double positive=TraversalGeometry.projectedAxisDistance(10,4,diagonal);
+        double negative=TraversalGeometry.projectedAxisDistance(3,9,-diagonal);
+        require(Math.abs(positive-8.485281374)<1.0e-6,
+            "positive diagonal obstacle distance must use axis projection");
+        require(Math.abs(negative-8.485281374)<1.0e-6,
+            "negative diagonal obstacle distance must use axis projection");
     }
 
     private static void checkShelterDoorMemory(){

@@ -20,7 +20,7 @@ A curious individual is not tame and does not obey commands. For a direct in-gam
 
 Familiarity is not an ownership flag or a guaranteed friendship state. It changes the preferred observation distance and can influence later reactions. The current implementation is a foundation for longer-term social behavior, not a complete attachment system.
 
-A curious individual also records wooden doors that a player places while the creature is within 64 blocks. The record is stored in that individual's player memory, bounded to eight doors per player, and survives save / unload. A door receives the slower familiar-shelter reaction only when its owner is also familiar to that individual. Pre-existing houses built before the creature witnessed them are not automatically attributed to a player yet.
+A curious individual also records wooden doors that a player places while the creature is within 64 blocks. The record is stored in that individual's player memory, bounded to eight doors per player, and survives save / unload. When a familiar player is behind one of those doors, the creature can stop to listen and begin a slower hand-strike sequence even during the stalking / investigation phase. During the same phase it can open wooden trapdoors and fence gates, and breach a glass obstruction when that is the selected route. A door receives the slower familiar-shelter reaction only when its owner is also familiar to that individual. Pre-existing houses built before the creature witnessed them are not automatically attributed to a player yet.
 
 Sudden movement directly toward a nearby creature can trigger a startle response. Depending on its state, it may retreat or become defensive. A curious individual avoids the inherited execution-style bite. Its rare grab uses a short inspection pause and a low-force release, after which it tries to leave the encounter. It can still defend itself when provoked.
 
@@ -72,7 +72,7 @@ All destructive behavior must respect `mobGriefing`, Forge destruction hooks, bl
 
 `ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor in a locomotion phase (stalking, hunting, retreating, or banking), upright, idle, and after repeated incomplete route searches. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
 
-The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. Diagonal route obstructions use the hit face's dominant axis for cross-section measurements. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
+The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. For diagonal approaches, distances to the near and far faces are projected by dividing the axis displacement by the direction component, with tests for both travel signs. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
 
 ## Verification still required
 
@@ -80,6 +80,7 @@ A successful build is not in-game proof. Test each profile separately in a dispo
 - that profiles, familiarity, and remembered door locations persist through save, unload and reload;
 - that the ordinary profile matches the inherited behavior;
 - that a calm curious encounter does not immediately turn into combat;
+- that a curious individual can open a wooden trapdoor / gate or clear route-blocking glass while investigating, without entering its combat phase;
 - that a sudden approach can produce both retreat and defensive reactions;
 - that a curious grab releases gently and does not inherit the ordinary throw;
 - that aggressive recognition does not create a wall-penetrating shortcut;
