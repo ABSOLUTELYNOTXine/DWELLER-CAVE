@@ -1084,7 +1084,7 @@ public final class Hunter extends Monster {
     }
 
     private boolean acquireWildlife(ServerLevel level){
-        if(tickCount<nextWildlifeScan||action()!=IDLE)return false;
+        if(tickCount<nextWildlifeScan||(action()!=IDLE&&action()!=LISTEN&&action()!=SNIFF))return false;
         nextWildlifeScan=tickCount+8;
         List<LivingEntity> candidates=level.getEntitiesOfClass(LivingEntity.class,
             getBoundingBox().inflate(28,8,28),candidate->WildlifePrey.eligible(this,candidate));
@@ -1114,6 +1114,7 @@ public final class Hunter extends Monster {
         }
         if(selected==null)return false;
 
+        if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
         wildlifeTarget=selected;
         wildlifeLastKnown=selected.position();
         wildlifeLost=0;

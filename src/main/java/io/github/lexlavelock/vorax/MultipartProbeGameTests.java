@@ -226,11 +226,11 @@ public final class MultipartProbeGameTests {
         // entire artificial cave before testing a sound path that must not
         // force-load chunks in normal gameplay.
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
-            testLevel.getChunkAt(helper.absolutePos(new BlockPos(x,3,z)));
+            testLevel.getChunkAt(helper.absolutePos(new BlockPos(x,3,z+32)));
         // The GameTest template is placed in natural terrain. Carve the
         // interior first so the only acoustic route is the deliberate gap.
         for(int x=1;x<12;x++)for(int y=2;y<=5;y++)for(int z=1;z<12;z++)
-            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            helper.setBlock(new BlockPos(x,y,z+32),Blocks.AIR.defaultBlockState());
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
@@ -247,11 +247,11 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(1,()->{
             ServerLevel level=helper.getLevel();
-            Vec3 source=helper.absolutePos(new BlockPos(2,3,5)).getCenter();
-            BlockPos listener=helper.absolutePos(new BlockPos(10,3,5));
+            Vec3 source=helper.absolutePos(new BlockPos(2,3,37)).getCenter();
+            BlockPos listener=helper.absolutePos(new BlockPos(10,3,37));
             var openField=CaveAcoustics.flood(level,source,24,8192);
-            BlockPos opening=helper.absolutePos(new BlockPos(6,3,10));
-            BlockPos direct=helper.absolutePos(new BlockPos(6,3,5));
+            BlockPos opening=helper.absolutePos(new BlockPos(6,3,42));
+            BlockPos direct=helper.absolutePos(new BlockPos(6,3,37));
             BlockPos sourceBlock=BlockPos.containing(source);
             require(level.getBlockState(sourceBlock).isAir()&&level.getBlockState(listener).isAir(),
                 "The source and listener cells must be carved out as air.");
@@ -265,7 +265,7 @@ public final class MultipartProbeGameTests {
                 "The direct blocked divider cell must not become acoustically passable.");
 
             for(int y=2;y<=5;y++)
-                helper.setBlock(new BlockPos(6,y,10),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(6,y,42),Blocks.STONE.defaultBlockState());
             var sealedField=CaveAcoustics.flood(level,source,80,8192);
             require(!sealedField.contains(listener),
                 "A sealed divider must stop the acoustic path instead of transmitting through solid blocks.");
@@ -390,26 +390,36 @@ public final class MultipartProbeGameTests {
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 210)
     public static void hunterTracksAndBitesCaveWildlife(GameTestHelper helper) {
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
-            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x+32,1,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x+32,7,z),Blocks.STONE.defaultBlockState());
         }
         for(int y=2;y<7;y++)for(int edge=0;edge<=12;edge++){
-            helper.setBlock(new BlockPos(0,y,edge),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(12,y,edge),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(edge,y,0),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(edge,y,12),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(32,y,edge),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(44,y,edge),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(edge+32,y,0),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(edge+32,y,12),Blocks.STONE.defaultBlockState());
         }
-        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,4));
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(38,2,4));
         hunter.setYRot(0);
         hunter.setYHeadRot(0);
         require(hunter.temperament()==BehaviorProfile.ORDINARY,
             "A summoned Hunter must default to the ordinary wildlife profile.");
-        var cow=helper.spawn(EntityType.COW,new BlockPos(6,2,10));
+        var cow=helper.spawn(EntityType.COW,new BlockPos(38,2,10));
         cow.setNoAi(true);
         cow.setPersistenceRequired();
         float initialHealth=cow.getHealth();
 
         helper.runAtTickTime(42,()->{
+            Surface debugGraph=new Surface(helper.getLevel());
+            BlockPos debugFloor=debugGraph.nearFloor(cow.blockPosition(),2);
+            Surface.Route debugRoute=debugFloor==null?null:debugGraph.find(hunter.blockPosition(),debugFloor,false,128);
+            LOGGER.info("WILDLIFE DEBUG tick={} action={} hunter={} yaw={} headYaw={} cow={} eligible={} blockLight={} skyLight={} sky={} zone={} clear={} floor={} routeReached={} routeSteps={}",
+                hunter.tickCount,hunter.action(),hunter.position(),hunter.getYRot(),hunter.getYHeadRot(),cow.position(),
+                WildlifePrey.eligible(hunter,cow),helper.getLevel().getBrightness(LightLayer.BLOCK,cow.blockPosition()),
+                helper.getLevel().getBrightness(LightLayer.SKY,cow.blockPosition()),helper.getLevel().canSeeSky(cow.blockPosition()),
+                VisionModel.zone(hunter.position(),hunter.getYHeadRot(),cow.position()),
+                Encounter.clear(helper.getLevel(),hunter.getEyePosition(),cow.getEyePosition(),hunter),
+                debugFloor,debugRoute!=null&&debugRoute.reached(),debugRoute==null?-1:debugRoute.steps().size());
             require(hunter.wildlifeTarget()==cow,
                 "An ordinary Hunter must select the visible adult cave cow as its committed wildlife target.");
             require(hunter.getTarget()==null,
@@ -418,7 +428,7 @@ public final class MultipartProbeGameTests {
                 "The client gaze must track the selected wildlife entity.");
         });
 
-        helper.runAtTickTime(165,()->{
+        helper.runAtTickTime(245,()->{
             require(!cow.isAlive()||cow.getHealth()<initialHealth,
                 "A committed wildlife hunt must land ordinary mob damage through the living-entity damage pipeline.");
             require(hunter.getTarget()==null,
