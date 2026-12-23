@@ -35,6 +35,74 @@ final class BehaviorRules {
         return Math.max(0,Math.min(1,rearAlignment))*7.0;
     }
 
+    static double watchMultiplier(BehaviorProfile profile){
+        return switch(profile){
+            case CURIOUS -> 1.6;
+            case ORDINARY -> 1.0;
+            case AGGRESSIVE -> .52;
+        };
+    }
+
+    static double recognitionSensitivity(BehaviorProfile profile){
+        return profile==BehaviorProfile.AGGRESSIVE?.72:1.0;
+    }
+
+    static int exposureTicks(BehaviorProfile profile,int requiredTicks){
+        return profile==BehaviorProfile.AGGRESSIVE?Math.max(5,requiredTicks*2/3):requiredTicks;
+    }
+
+    static int evidenceMemoryTicks(BehaviorProfile profile,int baseTicks,boolean familiar){
+        return switch(profile){
+            case CURIOUS -> familiar?baseTicks*2:baseTicks+baseTicks/2;
+            case ORDINARY -> baseTicks;
+            case AGGRESSIVE -> baseTicks+baseTicks/2;
+        };
+    }
+
+    static int startleRetreatChance(BehaviorProfile profile,boolean familiar){
+        return profile==BehaviorProfile.CURIOUS?(familiar?88:72):0;
+    }
+
+    static boolean calmRequiresProvocation(BehaviorProfile profile){
+        return profile==BehaviorProfile.CURIOUS;
+    }
+
+    static boolean aggressiveEarlyHunt(BehaviorProfile profile,boolean visible,double gap,int phaseAge){
+        return profile==BehaviorProfile.AGGRESSIVE&&visible&&gap<28&&phaseAge>=10;
+    }
+
+    static boolean aggressiveCloseChallenge(BehaviorProfile profile,boolean visible,double gap,int phaseAge){
+        return profile==BehaviorProfile.AGGRESSIVE&&visible&&gap<25&&phaseAge>=10;
+    }
+
+    static boolean returnToStalkAfterStandoff(BehaviorProfile profile,boolean provoked){
+        return profile==BehaviorProfile.CURIOUS&&!provoked;
+    }
+
+    static boolean mayRetreatFromCombat(BehaviorProfile profile,double healthFraction){
+        return profile!=BehaviorProfile.AGGRESSIVE||healthFraction<=.25;
+    }
+
+    static boolean mayAttack(BehaviorProfile profile,boolean provoked){
+        return profile!=BehaviorProfile.CURIOUS||provoked;
+    }
+
+    static int grabChance(BehaviorProfile profile,int baseChance){
+        return switch(profile){
+            case CURIOUS -> Math.max(3,baseChance/7);
+            case ORDINARY -> baseChance;
+            case AGGRESSIVE -> Math.min(90,baseChance*2);
+        };
+    }
+
+    static int grabCooldown(BehaviorProfile profile){
+        return switch(profile){
+            case CURIOUS -> 260;
+            case ORDINARY -> 190;
+            case AGGRESSIVE -> 125;
+        };
+    }
+
     /** Uniform full-circle angular offset for an aggressive flank candidate. */
     static double aggressiveFlankOffset(double sample){
         if(!Double.isFinite(sample))return 0;

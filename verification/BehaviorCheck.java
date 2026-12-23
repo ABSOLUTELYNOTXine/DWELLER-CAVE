@@ -33,6 +33,7 @@ public final class BehaviorCheck {
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
+        checkProfilePolicies();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
         System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
@@ -846,6 +847,78 @@ public final class BehaviorCheck {
         require(counts[1]>9000&&counts[1]<11000,"ordinary weight distribution: "+counts[1]);
         require(counts[2]>4400&&counts[2]<5600,"aggressive weight distribution: "+counts[2]);
         require(BehaviorProfile.roll(random,10,0,0)==BehaviorProfile.CURIOUS,"single positive weight");
+    }
+
+    private static void checkProfilePolicies(){
+        BehaviorProfile calm=BehaviorProfile.CURIOUS;
+        BehaviorProfile ordinary=BehaviorProfile.ORDINARY;
+        BehaviorProfile aggressive=BehaviorProfile.AGGRESSIVE;
+
+        require(BehaviorRules.watchMultiplier(calm)==1.6&&
+                BehaviorRules.watchMultiplier(ordinary)==1.0&&
+                BehaviorRules.watchMultiplier(aggressive)==.52,
+            "profile watch multipliers must preserve calm / ordinary / aggressive ordering");
+        require(BehaviorRules.recognitionSensitivity(calm)==1.0&&
+                BehaviorRules.recognitionSensitivity(ordinary)==1.0&&
+                BehaviorRules.recognitionSensitivity(aggressive)==.72,
+            "only aggressive uses the lower visual alert threshold");
+        require(BehaviorRules.exposureTicks(calm,33)==33&&
+                BehaviorRules.exposureTicks(ordinary,33)==33&&
+                BehaviorRules.exposureTicks(aggressive,33)==22&&
+                BehaviorRules.exposureTicks(aggressive,4)==5,
+            "aggressive peripheral recognition is faster with a five-tick floor");
+
+        require(BehaviorRules.evidenceMemoryTicks(calm,100,false)==150&&
+                BehaviorRules.evidenceMemoryTicks(calm,100,true)==200&&
+                BehaviorRules.evidenceMemoryTicks(ordinary,100,true)==100&&
+                BehaviorRules.evidenceMemoryTicks(aggressive,100,false)==150,
+            "profile evidence memory preserves calm familiarity and aggressive persistence");
+        require(BehaviorRules.startleRetreatChance(calm,false)==72&&
+                BehaviorRules.startleRetreatChance(calm,true)==88&&
+                BehaviorRules.startleRetreatChance(ordinary,true)==0&&
+                BehaviorRules.startleRetreatChance(aggressive,true)==0,
+            "startle retreat belongs to calm, with a stronger familiar-player bias");
+
+        require(BehaviorRules.calmRequiresProvocation(calm)&&
+                !BehaviorRules.calmRequiresProvocation(ordinary)&&
+                !BehaviorRules.calmRequiresProvocation(aggressive),
+            "calm hunt readiness remains provocation-gated");
+        require(!BehaviorRules.aggressiveEarlyHunt(calm,true,20,20)&&
+                !BehaviorRules.aggressiveEarlyHunt(aggressive,false,20,20)&&
+                !BehaviorRules.aggressiveEarlyHunt(aggressive,true,28,20)&&
+                !BehaviorRules.aggressiveEarlyHunt(aggressive,true,20,9)&&
+                BehaviorRules.aggressiveEarlyHunt(aggressive,true,27.99,10),
+            "aggressive early hunt retains visibility / 28-block / ten-tick gates");
+        require(!BehaviorRules.aggressiveCloseChallenge(ordinary,true,20,20)&&
+                !BehaviorRules.aggressiveCloseChallenge(aggressive,false,20,20)&&
+                !BehaviorRules.aggressiveCloseChallenge(aggressive,true,25,20)&&
+                BehaviorRules.aggressiveCloseChallenge(aggressive,true,24.99,10),
+            "aggressive direct challenge retains visibility / 25-block / ten-tick gates");
+        require(BehaviorRules.returnToStalkAfterStandoff(calm,false)&&
+                !BehaviorRules.returnToStalkAfterStandoff(calm,true)&&
+                !BehaviorRules.returnToStalkAfterStandoff(ordinary,false)&&
+                !BehaviorRules.returnToStalkAfterStandoff(aggressive,false),
+            "only unprovoked calm de-escalates a standoff");
+
+        require(BehaviorRules.mayRetreatFromCombat(calm,.9)&&
+                BehaviorRules.mayRetreatFromCombat(ordinary,.9)&&
+                !BehaviorRules.mayRetreatFromCombat(aggressive,.251)&&
+                BehaviorRules.mayRetreatFromCombat(aggressive,.25),
+            "aggressive holds ground while above one-quarter health");
+        require(!BehaviorRules.mayAttack(calm,false)&&BehaviorRules.mayAttack(calm,true)&&
+                BehaviorRules.mayAttack(ordinary,false)&&BehaviorRules.mayAttack(aggressive,false),
+            "calm does not initiate an attack before provocation");
+
+        require(BehaviorRules.grabChance(calm,30)==4&&
+                BehaviorRules.grabChance(ordinary,30)==30&&
+                BehaviorRules.grabChance(aggressive,30)==60&&
+                BehaviorRules.grabChance(calm,0)==3&&
+                BehaviorRules.grabChance(aggressive,100)==90,
+            "profile grab multipliers and clamp are stable");
+        require(BehaviorRules.grabCooldown(calm)==260&&
+                BehaviorRules.grabCooldown(ordinary)==190&&
+                BehaviorRules.grabCooldown(aggressive)==125,
+            "profile grab cooldowns remain distinct");
     }
 
     private static void checkMemoryThresholdsAndRoundTrip(){

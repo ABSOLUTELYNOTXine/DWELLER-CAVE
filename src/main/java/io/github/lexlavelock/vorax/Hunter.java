@@ -560,9 +560,7 @@ public final class Hunter extends Monster {
         entityData.set(TEMPERAMENT,BehaviorProfile.roll(random,Vorax.CURIOUS_WEIGHT.get(),
             Vorax.ORDINARY_WEIGHT.get(),Vorax.AGGRESSIVE_WEIGHT.get()).id());
         target(p);
-        double wait=Vorax.WATCH.get()+random.nextInt(13);
-        if(curious())wait*=1.6;
-        else if(aggressive())wait*=.52;
+        double wait=(Vorax.WATCH.get()+random.nextInt(13))*BehaviorRules.watchMultiplier(temperament());
         watchFor=Math.max(40,(int)(wait*20));
         fit(Vec3.ZERO,Direction.DOWN);face(lastKnown);
     }
@@ -643,7 +641,7 @@ public final class Hunter extends Monster {
         }
         boolean primary=zone==VisionModel.Zone.PRIMARY;
         boolean following=p==prey&&hasSeen&&phase()==Phase.HUNT&&lost<60;
-        double sensitivity=aggressive()?.72:1.0;
+        double sensitivity=BehaviorRules.recognitionSensitivity(temperament());
         boolean immediate=primary&&((p==prey&&tickCount<attackerUntil)||(p.isInvisible()?d<=4:
             p.isCrouching()?d<=9||alert>=(following?45:75)*sensitivity:
             alert>=(following?16:p.isSprinting()?32:75)*sensitivity||
@@ -657,7 +655,7 @@ public final class Hunter extends Monster {
         e.last=tickCount;
         int required=d<=8*8?12:d<=16*16?20:32;
         if(!primary)required+=24;
-        if(aggressive())required=Math.max(5,required*2/3);
+        required=BehaviorRules.exposureTicks(temperament(),required);
         return tickCount-e.first>=required;
     }
     private boolean sightLine(ServerPlayer p){
@@ -717,9 +715,8 @@ public final class Hunter extends Monster {
     }
     private int memoryTicks(){
         int base=20*Vorax.MEMORY.get();
-        if(aggressive())return base+base/2;
-        if(curious())return prey!=null&&socialMemory.familiar(prey.getUUID())?base*2:base+base/2;
-        return base;
+        boolean familiar=prey!=null&&socialMemory.familiar(prey.getUUID());
+        return BehaviorRules.evidenceMemoryTicks(temperament(),base,familiar);
     }
     private boolean startledByApproach(double gap){
         if(tickCount<nextStartle||prey==null||gap>8.5||!prey.isSprinting())return false;
@@ -1564,8 +1561,8 @@ public final class Hunter extends Monster {
         walk(f.meal==null?.104:.138);return true;
     }
     private boolean readyToHunt(double gap){
-        if(curious())return provoked;
-        if(aggressive()&&visible&&gap<28&&phaseAge>=10)return true;
+        if(BehaviorRules.calmRequiresProvocation(temperament()))return provoked;
+        if(BehaviorRules.aggressiveEarlyHunt(temperament(),visible,gap,phaseAge))return true;
         // Standoffs don't reset patience. A sustained opening can end
         // the random extra wait, but a single frame at a bend cannot.
         observing++;
@@ -1589,7 +1586,7 @@ public final class Hunter extends Monster {
         if(curious()&&!provoked&&prey!=null){
             if(visible&&startledByApproach(gap)){
                 nextStartle=tickCount+100;
-                int retreatChance=socialMemory.familiar(prey.getUUID())?88:72;
+                int retreatChance=BehaviorRules.startleRetreatChance(temperament(),socialMemory.familiar(prey.getUUID()));
                 if(random.nextInt(100)<retreatChance&&beginRetreat(gap))return;
                 provoked=true;challenge();return;
             }
@@ -1601,7 +1598,7 @@ public final class Hunter extends Monster {
             }
             if(visible&&investigatePlayer(level,gap))return;
         }
-        if(aggressive()&&visible&&gap<25&&phaseAge>=10){challenge();return;}
+        if(BehaviorRules.aggressiveCloseChallenge(temperament(),visible,gap,phaseAge)){challenge();return;}
         if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
             if(!springAtPrey())challenge();
             return;
@@ -1688,7 +1685,7 @@ public final class Hunter extends Monster {
         if(intent.lengthSqr()<.0001)face(lastKnown);
     }
     private void standoff(double gap){
-        if(curious()&&!provoked){stage(Phase.STALK);nextStare=tickCount+85;nextChoice=tickCount+10;return;}
+        if(BehaviorRules.returnToStalkAfterStandoff(temperament(),provoked)){stage(Phase.STALK);nextStare=tickCount+85;nextChoice=tickCount+10;return;}
         if(corner!=null&&tickCount%5==0&&!corner.intact(new Surface(level()))){
             stage(Phase.STALK);return;
         }
@@ -1710,7 +1707,7 @@ public final class Hunter extends Monster {
         if(phaseAge==53&&stareFor>=80)murmur(GROWL,40);
         if(phaseAge<stareFor||lookAway!=0)return;
         if(bluff&&beginRetreat(gap))return;
-        if(curious()&&!provoked){stage(Phase.STALK);nextStare=tickCount+110;nextChoice=tickCount+12;return;}
+        if(BehaviorRules.returnToStalkAfterStandoff(temperament(),provoked)){stage(Phase.STALK);nextStare=tickCount+110;nextChoice=tickCount+12;return;}
         if(observing<20*Vorax.WATCH.get()||stares==1&&watchFor>120&&random.nextBoolean()){
             stage(Phase.STALK);
             nextStare=tickCount+135;orbit=-orbit;hesitate=tickCount+8;
@@ -1720,7 +1717,7 @@ public final class Hunter extends Monster {
     // One committed feint per encounter. Score a short fan of dry landings,
     // favoring occlusion. Validate only the winner and reuse the resulting path.
     private boolean beginRetreat(double gap){
-        if(aggressive()&&getHealth()>getMaxHealth()*.25f)return false;
+        if(!BehaviorRules.mayRetreatFromCombat(temperament(),getHealth()/getMaxHealth()))return false;
         if(feinted||!stable()||gap>20.5||prey.isInWater())return false;
         Surface surface=new Surface(level());
         double bearing=Math.atan2(getZ()-lastKnown.z,getX()-lastKnown.x);
@@ -2457,7 +2454,7 @@ public final class Hunter extends Monster {
         setTarget(null);
     }
     private void attack(){
-        if(curious()&&!provoked)return;
+        if(!BehaviorRules.mayAttack(temperament(),provoked))return;
         if(lowPosture()){
             if(entry()!=0||bracing())return;
             // Grounded jaws only. This is a normal hit, distinct from the rare lift and execution.
@@ -2468,11 +2465,9 @@ public final class Hunter extends Monster {
         }
         if(!upright())return;
         if(closeTicks>=CLOSE_TICKS&&tickCount>=nextBite&&random.nextInt(100)<7&&windBite())return;
-        int grabChance=Vorax.GRABS.get();
-        if(curious())grabChance=Math.max(3,grabChance/7);
-        else if(aggressive())grabChance=Math.min(90,grabChance*2);
+        int grabChance=BehaviorRules.grabChance(temperament(),Vorax.GRABS.get());
         if(tickCount>=nextGrab&&side()==Direction.DOWN&&random.nextInt(100)<grabChance&&!Impact.busy(prey)&&lift(random.nextInt(Impact.Style.values().length))){
-            nextGrab=tickCount+(aggressive()?125:curious()?260:190);return;
+            nextGrab=tickCount+BehaviorRules.grabCooldown(temperament());return;
         }
         beginStrike(selectStrike());
     }
