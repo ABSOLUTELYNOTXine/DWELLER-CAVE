@@ -131,7 +131,6 @@ final class BodyPose {
     Vec3 torsoWorld(){return frame.toWorld(torso.localCenter);}
     Vec3 neckWorld(){return frame.toWorld(neckAnchorLocal());}
     Vec3 headWorld(){return frame.toWorld(headAnchorLocal());}
-    AnatomyPose anatomy(){return AnatomyPose.fromBodyPose(this);}
     AABB torsoBounds(){return bounds(torsoWorld(),torso.radius);}
     AABB neckBounds(){return bounds(neckWorld(),neck.radius);}
     AABB headBounds(){return bounds(headWorld(),head.radius);}
