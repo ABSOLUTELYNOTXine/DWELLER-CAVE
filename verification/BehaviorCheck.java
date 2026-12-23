@@ -966,6 +966,22 @@ public final class BehaviorCheck {
                 !BehaviorRules.mayInvestigateRememberedDoor(false,true,12,40)&&
                 !BehaviorRules.mayInvestigateRememberedDoor(true,true,41,40),
             "familiar-door investigation must require a known player, a known door and fresh evidence");
+        net.minecraft.world.phys.Vec3 hiddenLive=new net.minecraft.world.phys.Vec3(100,64,0);
+        net.minecraft.world.phys.Vec3 remembered=new net.minecraft.world.phys.Vec3(4,64,0);
+        net.minecraft.world.phys.Vec3 soundPoint=new net.minecraft.world.phys.Vec3(6,64,0);
+        require(BehaviorRules.perceivedEvidencePoint(false,hiddenLive,remembered,soundPoint)
+                .equals(soundPoint),
+            "a hidden player with fresh sound must be ranked at the sound source, not live coordinates");
+        require(BehaviorRules.perceivedEvidencePoint(false,hiddenLive,remembered,null)
+                .equals(remembered),
+            "a hidden player without new sound must fall back to the last confirmed position");
+        require(BehaviorRules.perceivedEvidencePoint(true,hiddenLive,remembered,soundPoint)
+                .equals(hiddenLive),
+            "a visible player may be ranked at the current observed position");
+        require(BehaviorRules.perceivedEvidencePoint(false,hiddenLive,null,null)==null&&
+                BehaviorRules.perceivedEvidencePoint(false,new net.minecraft.world.phys.Vec3(
+                    Double.NaN,0,0),null,null)==null,
+            "unseen targets without valid evidence must not be given fabricated route coordinates");
     }
 
     private static void checkIdleWanderRouteExhaustion(){

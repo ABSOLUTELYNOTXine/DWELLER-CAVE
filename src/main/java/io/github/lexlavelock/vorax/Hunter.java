@@ -1156,37 +1156,67 @@ public final class Hunter extends Monster {
     private void choose(ServerLevel l,List<ServerPlayer> candidates){
         var shortlist=new ArrayList<ServerPlayer>();
         var sounds=new HashMap<ServerPlayer,Encounter.Noise>();
-        for(ServerPlayer p:candidates)if(valid(p)){
-            if(p!=prey&&!see(p)){
-                var trail=Encounter.of(l).trails.get(p.getUUID());
-                if(trail==null||!audible(trail.sound))continue;
-                sounds.put(p,trail.sound);
+        var evidencePoints=new HashMap<ServerPlayer,Vec3>();
+        var visibleEvidence=new HashMap<ServerPlayer,Boolean>();
+        Encounter encounter=Encounter.of(l);
+
+        for(ServerPlayer player:candidates)if(valid(player)){
+            // Recognition is stateful because peripheral exposure accumulates.
+            // Evaluate it once per candidate and reuse the exact result below.
+            boolean sight=see(player);
+            Encounter.Noise sound=null;
+            if(!sight){
+                Encounter.Trail trail=encounter.trails.get(player.getUUID());
+                if(trail!=null&&audible(trail.sound))sound=trail.sound;
+                if(player!=prey&&sound==null)continue;
             }
-            shortlist.add(p);
+
+            Vec3 remembered=player==prey?lastKnown:null;
+            Vec3 point=BehaviorRules.perceivedEvidencePoint(
+                sight,player.position(),remembered,sound==null?null:sound.point());
+            if(point==null)continue;
+            shortlist.add(player);
+            evidencePoints.put(player,point);
+            visibleEvidence.put(player,sight);
+            if(sound!=null)sounds.put(player,sound);
         }
-        shortlist.sort(Comparator.comparingDouble(this::distanceToSqr));
+
+        // Rank by what was actually perceived. A noisy target behind a wall
+        // is scored at its sound source, never at its hidden current position.
+        shortlist.sort(Comparator.comparingDouble(
+            player->position().distanceToSqr(evidencePoints.get(player))));
         if(shortlist.size()>3)shortlist.subList(3,shortlist.size()).clear();
-        if(valid(prey)&&!shortlist.contains(prey))shortlist.add(prey);
+
+        if(valid(prey)&&!shortlist.contains(prey)&&lastKnown!=null){
+            shortlist.add(prey);
+            evidencePoints.put(prey,lastKnown);
+            visibleEvidence.put(prey,false);
+        }
         if(shortlist.size()==1&&shortlist.get(0)==prey)return;
-        ServerPlayer pick=null;double best=Double.POSITIVE_INFINITY;
-        Surface s=new Surface(l);
-        for(ServerPlayer p:shortlist){
-            boolean sight=see(p);
-            Vec3 evidence=sight?p.position():sounds.containsKey(p)?sounds.get(p).point():lastKnown;
+
+        ServerPlayer pick=null;
+        double best=Double.POSITIVE_INFINITY;
+        Surface surface=new Surface(l);
+        for(ServerPlayer player:shortlist){
+            boolean sight=visibleEvidence.getOrDefault(player,false);
+            Vec3 evidence=evidencePoints.get(player);
+            if(evidence==null)continue;
             double range=position().distanceTo(evidence);
-            boolean wet=sight&&p.isInWater();
-            double score=range+(sight?0:9)+(wet?19:0)-(p==prey?4:0);
+            boolean wet=sight&&player.isInWater();
+            double score=range+(sight?0:9)+(wet?19:0)-(player==prey?4:0);
             if(shortlist.size()>1&&!wet){
-                var route=s.find(blockPosition(),BlockPos.containing(evidence),false,64);
+                Surface.Route route=surface.find(
+                    blockPosition(),BlockPos.containing(evidence),false,64);
                 score+=route.reached()?Math.max(0,route.cost()-range):13;
-                visited+=route.expanded();searches++;
+                visited+=route.expanded();
+                searches++;
             }
-            if(p==prey)score+=Math.min(12,unreachable*2);
-            if(score<best){best=score;pick=p;}
+            if(player==prey)score+=Math.min(12,unreachable*2);
+            if(score<best){best=score;pick=player;}
         }
         if(pick!=null&&pick!=prey){
             target(pick);
-            if(!visible)listenFor(sounds.get(pick));
+            if(!visibleEvidence.getOrDefault(pick,false))listenFor(sounds.get(pick));
         }
     }
     private boolean natural(){return encounterSpawn&&!isPersistenceRequired()&&!hasCustomName();}
