@@ -330,7 +330,9 @@ public final class Hunter extends Monster {
     private final SocialMemory socialMemory=new SocialMemory();
     private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
     private boolean gentleRelease,gentleEscape,doorGentle;
-    private int doorInspectUntil,nextDoorBreach;
+    private int doorInspectUntil;
+    private GlassBreaching.Plan glassPlan;
+    private int glassIndex,glassNextHit;
     private ObstacleJump obstacleJump;
     private int obstacleJumpAge,nextObstacleJump,blockedRouteTicks;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
@@ -781,20 +783,70 @@ public final class Hunter extends Monster {
         return true;
     }
     private boolean glassBreach(ServerLevel level){
-        if(!Vorax.BREAK.get()||goal==null||block!=null||tickCount<nextGlassBreach||
-            !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)||
-            !ForgeEventFactory.getMobGriefingEvent(level,this))return false;
-        GlassBreaching.Plan plan=GlassBreaching.plan(this,level,goal);
-        if(plan==null||!GlassBreaching.destroy(this,level,plan))return false;
-        stopMining();clearPath();nextGlassBreach=tickCount+18;
-        breachUntil=tickCount+20;
-        if(plan.direction().getAxis().isHorizontal()){
-            breachOut=plan.direction();openedUntil=tickCount+140;
-        }else{
-            breachOut=null;openedUntil=0;
+        if(glassPlan!=null){
+            if(!mobGriefing(level)||glassIndex<0||glassIndex>=glassPlan.blocks().size()){
+                stopMining();nextGlassBreach=tickCount+20;return false;
+            }
+            BlockPos current=glassPlan.blocks().get(glassIndex);
+            BlockState state=level.getBlockState(current);
+            if(!state.is(GlassBreaching.BREACHABLE_GLASS)||state.hasBlockEntity()||
+                !state.getFluidState().isEmpty()||state.getDestroySpeed(level,current)<0||
+                !state.canEntityDestroy(level,current)){
+                stopMining();nextGlassBreach=tickCount+20;return false;
+            }
+            block=current.immutable();barricade=state;
+            Direction face=glassPlan.direction().getOpposite();
+            Vec3 contact=Vec3.atCenterOf(current).relative(face,.5);
+            entityData.set(PLUG,current);
+            entityData.set(CONTACT,contact.subtract(position()).toVector3f());
+            face(Vec3.atCenterOf(current));
+
+            if(tickCount>=glassNextHit){
+                if(!GlassBreaching.destroyOne(this,level,current)){
+                    stopMining();nextGlassBreach=tickCount+20;return false;
+                }
+                glassIndex++;
+                if(glassIndex>=glassPlan.blocks().size()){
+                    GlassBreaching.Plan completed=glassPlan;
+                    if(!GlassBreaching.exitClear(this,level,completed)){
+                        stopMining();nextGlassBreach=tickCount+20;
+                        clearPath();nextPlan=tickCount;
+                        return true;
+                    }
+                    stopMining();clearPath();nextGlassBreach=tickCount+18;
+                    breachUntil=tickCount+20;
+                    if(completed.direction().getAxis().isHorizontal()){
+                        breachOut=completed.direction();openedUntil=tickCount+140;
+                    }else{
+                        breachOut=null;openedUntil=0;
+                    }
+                    breachSettle=0;ambush=null;cling=false;
+                    nextCry=Math.max(nextCry,tickCount+28);
+                    act(POUND,8);vocal(SNARL);
+                    return true;
+                }
+                block=null;barricade=null;
+                glassNextHit=tickCount+BEAT;
+                act(IDLE,0);
+                return true;
+            }
+            if(glassNextHit-tickCount==DRAW){
+                entityData.set(STRIKE_TICK,(int)level.getGameTime()+DRAW);
+                act(POUND,20);
+            }
+            return true;
         }
-        breachSettle=0;ambush=null;cling=false;nextCry=Math.max(nextCry,tickCount+28);
-        act(POUND,8);vocal(SNARL);
+        if(!mobGriefing(level)||goal==null||block!=null||tickCount<nextGlassBreach)return false;
+        GlassBreaching.Plan plan=GlassBreaching.plan(this,level,goal);
+        if(plan==null||plan.blocks().isEmpty())return false;
+        glassPlan=plan;glassIndex=0;block=plan.blocks().get(0).immutable();
+        barricade=level.getBlockState(block);glassNextHit=tickCount+DRAW;
+        Direction face=plan.direction().getOpposite();
+        Vec3 contact=Vec3.atCenterOf(block).relative(face,.5);
+        entityData.set(PLUG,block);
+        entityData.set(CONTACT,contact.subtract(position()).toVector3f());
+        entityData.set(STRIKE_TICK,(int)level.getGameTime()+DRAW);
+        face(Vec3.atCenterOf(block));act(POUND,20);
         return true;
     }
 
@@ -1133,7 +1185,6 @@ public final class Hunter extends Monster {
         }
         if(!visible&&tickCount%5==0)listen(l);
         goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
-        shoulderDoorBreach(l);
         if(tickCount%4==0)openTraversalBlock(l);
         if(!visible||!connected){
             if((block!=null||tickCount%4==0)&&glassBreach(l))return;
@@ -1502,6 +1553,7 @@ public final class Hunter extends Monster {
             (gap<=14||phaseAge>=watchFor+65);
     }
     private void stalk(ServerLevel level,double gap){
+        if(glassPlan!=null){glassBreach(level);return;}
         if(curious()&&!provoked&&prey!=null){
             if(visible&&startledByApproach(gap)){
                 nextStartle=tickCount+100;
@@ -2144,6 +2196,7 @@ public final class Hunter extends Monster {
     }
     private void stopMining(){
         if(block!=null){entityData.set(CONTACT,new org.joml.Vector3f());level().destroyBlockProgress(getId(),block,-1);block=null;barricade=null;strikes=0;}
+        glassPlan=null;glassIndex=0;glassNextHit=0;
         doorGentle=false;doorInspectUntil=0;
     }
     public void remove(RemovalReason reason){if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
@@ -2187,34 +2240,6 @@ public final class Hunter extends Monster {
         if(!level.setBlock(pos,opened,3))return false;
         if(!isSilent())level.playSound(null,pos,sound,SoundSource.BLOCKS,.92f,.92f+.08f*random.nextFloat());
         clearPath();nextPlan=tickCount;connected=false;act(IDLE,0);
-        return true;
-    }
-    private boolean shoulderDoorBreach(ServerLevel level){
-        if(!mobGriefing(level)||phase()!=Phase.HUNT||!visible||prey==null||!prey.isSprinting()||
-            curious()||!upright()||momentum<.20||tickCount<nextDoorBreach||block!=null)return false;
-        BlockHitResult hit=obstruction(level);
-        if(hit==null)return false;
-        BlockPos pos=doorBase(level,hit.getBlockPos());
-        if(!nearRouteObstruction(pos))return false;
-        BlockState state=level.getBlockState(pos);
-        if(!(state.getBlock() instanceof DoorBlock)||!state.is(BlockTags.WOODEN_DOORS)||
-            state.getValue(DoorBlock.OPEN)||state.hasBlockEntity()||state.getDestroySpeed(level,pos)<0||
-            !state.canEntityDestroy(level,pos,this)||!ForgeEventFactory.onEntityDestroyBlock(this,pos,state))return false;
-        if(!level.destroyBlock(pos,true,this))return false;
-        Vec3 at=hit.getLocation();
-        if(!isSilent()){
-            level.playSound(null,at.x,at.y,at.z,state.getSoundType(level,pos,this).getBreakSound(),
-                SoundSource.HOSTILE,1.55f,.78f+.08f*random.nextFloat());
-            level.playSound(null,at.x,at.y,at.z,Vorax.CRACK.get(),SoundSource.HOSTILE,1.25f,.86f);
-        }
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),
-            at.x,at.y,at.z,16,.30,.32,.30,.14);
-        Encounter.of(level).plugs.remove(pos);
-        nextDoorBreach=tickCount+12;
-        clearPath();nextPlan=tickCount;
-        // Keep the previous gait momentum; the opening is removed before travel().
-        act(SHOULDER,10);
-        vocal(SNARL);
         return true;
     }
     private boolean breakable(ServerLevel l,BlockPos pos,BlockState state){

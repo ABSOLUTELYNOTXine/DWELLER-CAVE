@@ -118,21 +118,23 @@ final class GlassBreaching {
         return new BlockPos(x,y,z);
     }
 
-    static boolean destroy(Hunter hunter,ServerLevel level,Plan plan){
-        for(BlockPos pos:plan.blocks()){
-            BlockState state=level.getBlockState(pos);
-            if(!state.is(BREACHABLE_GLASS)||!ForgeEventFactory.onEntityDestroyBlock(hunter,pos,state))return false;
-        }
-        for(BlockPos pos:plan.blocks()){
-            BlockState state=level.getBlockState(pos);
-            Vec3 center=Vec3.atCenterOf(pos);
-            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                net.minecraft.core.particles.ParticleTypes.BLOCK,state),
-                center.x,center.y,center.z,12,.28,.28,.28,.12);
-            level.playSound(null,pos,state.getSoundType(level,pos,hunter).getBreakSound(),
-                net.minecraft.sounds.SoundSource.BLOCKS,.9f,.88f);
-            if(!level.destroyBlock(pos,true,hunter))return false;
-        }
-        return true;
+    static boolean destroyOne(Hunter hunter,ServerLevel level,BlockPos pos){
+        BlockState state=level.getBlockState(pos);
+        if(!state.is(BREACHABLE_GLASS)||state.hasBlockEntity()||
+            !state.getFluidState().isEmpty()||state.getDestroySpeed(level,pos)<0||
+            !state.canEntityDestroy(level,pos,hunter)||
+            !ForgeEventFactory.onEntityDestroyBlock(hunter,pos,state))return false;
+        Vec3 center=Vec3.atCenterOf(pos);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+            net.minecraft.core.particles.ParticleTypes.BLOCK,state),
+            center.x,center.y,center.z,12,.28,.28,.28,.12);
+        level.playSound(null,pos,state.getSoundType(level,pos,hunter).getBreakSound(),
+            net.minecraft.sounds.SoundSource.BLOCKS,.9f,.88f);
+        return level.destroyBlock(pos,true,hunter);
+    }
+
+    static boolean exitClear(Hunter hunter,ServerLevel level,Plan plan){
+        return WorldCollision.noBlockCollision(level,hunter,plan.exitBounds())&&
+            !level.containsAnyLiquid(plan.exitBounds());
     }
 }

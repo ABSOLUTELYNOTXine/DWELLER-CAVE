@@ -143,6 +143,32 @@ public final class MultipartProbeGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 50)
+    public static void glassBreachingRemovesOneBlockPerImpact(GameTestHelper helper) {
+        ServerLevel level=helper.getLevel();
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true,level.getServer());
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(1,2,1));
+        BlockPos first=new BlockPos(4,2,2),second=new BlockPos(4,2,3);
+        helper.setBlock(first,Blocks.GLASS.defaultBlockState());
+        helper.setBlock(second,Blocks.GLASS.defaultBlockState());
+        hunter.setNoGravity(true);
+        helper.runAtTickTime(1,()->{
+            require(GlassBreaching.destroyOne(hunter,level,first),
+                "The first valid glass impact must destroy its target block.");
+            require(level.getBlockState(first).isAir(),
+                "The struck glass block must be removed.");
+            require(level.getBlockState(second).is(Blocks.GLASS),
+                "A single impact must not remove the next block in the opening.");
+            require(GlassBreaching.destroyOne(hunter,level,second),
+                "The next impact must be able to destroy the next validated block.");
+            require(level.getBlockState(second).isAir(),
+                "The second glass block must only disappear on its own impact.");
+            LOGGER.info("VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact");
+            helper.succeed();
+        });
+    }
+
     private static void assertPacketTarget(ServerLevel level, PartEntity<?> part, String region) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
