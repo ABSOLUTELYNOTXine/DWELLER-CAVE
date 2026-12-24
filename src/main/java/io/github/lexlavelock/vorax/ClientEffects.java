@@ -8,6 +8,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import org.joml.Matrix4f;
@@ -18,7 +19,8 @@ final class ClientEffects {
     private static Method handle,remove;
     private static final java.util.WeakHashMap<net.minecraft.world.entity.player.Player,Integer> recoveries=new java.util.WeakHashMap<>();
     private static final class Drops {
-        static Method config,enabled,amount,dripping,threshold,frequency,intensity,window,emit;
+        static Method config,enabled,amount,dripping,threshold,frequency,intensity,window;
+        static Method entityDrips,environmentalNoBleed,entityIntensity,emit;
         static SimpleParticleType type;
         static {
             if(ModList.get().isLoaded("simpleblood"))try{
@@ -31,6 +33,10 @@ final class ClientEffects {
                 frequency=config.getReturnType().getMethod("dripFrequencyMultiplier");
                 intensity=config.getReturnType().getMethod("dripIntensityMultiplier");
                 window=config.getReturnType().getMethod("dripWindowMs");
+                Class<?> simpleBlood=Class.forName("com.simpleblood.SimpleBlood");
+                entityDrips=simpleBlood.getMethod("shouldEntityDripAtLowHealth",LivingEntity.class);
+                environmentalNoBleed=simpleBlood.getMethod("isEnvironmentalNoBleed",LivingEntity.class);
+                entityIntensity=simpleBlood.getMethod("getDripIntensityMultiplier",LivingEntity.class);
                 emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emit",
                     ClientLevel.class,SimpleParticleType.class,double.class,double.class,double.class,double.class,double.class,double.class);
                 var key=new ResourceLocation("simpleblood","blood_drip");
@@ -103,10 +109,13 @@ final class ClientEffects {
             float threshold=(float)Drops.threshold.invoke(config);
             float frequency=(float)Drops.frequency.invoke(config);
             float intensity=(float)Drops.intensity.invoke(config);
+            intensity*=((Number)Drops.entityIntensity.invoke(null,hunter)).floatValue();
             long damageWindow=((Number)Drops.window.invoke(config)).longValue();
             float healthPercent=hunter.getHealth()/hunter.getMaxHealth();
             if(amount<=0||threshold<=0||frequency<=0||intensity<=0||healthPercent>threshold||
-                !hunter.hasRecentBloodDamage(damageWindow))return;
+                !hunter.hasRecentBloodDamage(damageWindow)||
+                !(boolean)Drops.entityDrips.invoke(null,hunter)||
+                (boolean)Drops.environmentalNoBleed.invoke(null,hunter))return;
 
             int baseChance=healthPercent<threshold*.5f?6:10;
             int chance=Math.max(1,Math.round(baseChance/frequency));
