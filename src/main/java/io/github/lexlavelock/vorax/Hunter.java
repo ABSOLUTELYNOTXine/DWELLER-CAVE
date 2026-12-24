@@ -381,7 +381,7 @@ public final class Hunter extends Monster {
     private BlockPos lastWanderGoal;
     private LivingEntity wildlifeTarget,wildlifeStrikeTarget;
     private Vec3 wildlifeLastKnown,wildlifeCommitment;
-    private int nextWildlifeScan,wildlifeLost,wildlifeHitAt,wildlifeNextAttack,wildlifeObserveUntil;
+    private int nextWildlifeScan,wildlifeLost,wildlifeHitAt,wildlifeNextAttack,wildlifeObserveUntil,nextWildlifeSense;
     private Vec3 previousPosePosition;
     private int bodyPoseUpdateTick=Integer.MIN_VALUE;
     private final HunterPart[] anatomyParts;
@@ -1406,7 +1406,7 @@ public final class Hunter extends Monster {
             }
             if(seen&&position().subtract(target.position()).horizontalDistance()<=4.25){
                 goal=null;clearPath();face(target.getEyePosition());
-                if(action()==IDLE&&tickCount>=nextIdleSense){act(LISTEN,22);nextIdleSense=tickCount+36;}
+                if(action()==IDLE&&tickCount>=nextWildlifeSense){act(LISTEN,22);nextWildlifeSense=tickCount+36;}
                 return true;
             }
             if(!approachWildlife(level,.125,.4)){

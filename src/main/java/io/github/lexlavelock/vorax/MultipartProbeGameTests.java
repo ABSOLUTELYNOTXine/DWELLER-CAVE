@@ -598,7 +598,6 @@ public final class MultipartProbeGameTests {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,4));
         hunter.setYRot(0);
         hunter.setYHeadRot(0);
-        hunter.entityData.set(Hunter.TEMPERAMENT,BehaviorProfile.ORDINARY.id());
         T target=helper.spawn(preyType,new BlockPos(6,2,10));
         target.setNoAi(true);
         target.setPersistenceRequired();
