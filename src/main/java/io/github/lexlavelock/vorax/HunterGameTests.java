@@ -648,29 +648,44 @@ public final class HunterGameTests {
             AnatomyPose pose=hunter.anatomyPose();
             Vec3 translation=pose.frame().forward().scale(.12);
             BlockPos[] bodyBlock={null};
+
             for(AnatomyRegion region:AnatomyRegion.all()){
                 if(region==AnatomyRegion.SKULL||region==AnatomyRegion.MUZZLE||
                     region==AnatomyRegion.BRIDGE||region==AnatomyRegion.JAW)continue;
                 AnatomyPose.PartPose part=pose.require(region);
-                BlockPos candidate=BlockPos.containing(part.worldCenter().add(translation.scale(.5)));
-                AABB bounds=new AABB(candidate);
-                boolean initialHit=AnatomyGeometry.intersectsAabb(
-                    part.geometry(),part.worldCenter(),part.worldOrientation(),bounds);
-                boolean headSweepHit=false;
-                for(AnatomyRegion headRegion:java.util.List.of(
-                        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                        AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-                    AnatomyPose.PartPose headPart=pose.require(headRegion);
-                    if(headPart.sweptIntersects(headPart.translated(translation),bounds)){
-                        headSweepHit=true;
-                        break;
-                    }
-                }
-                if(!initialHit&&part.sweptIntersects(part.translated(translation),bounds)&&!headSweepHit){
-                    bodyBlock[0]=candidate;
-                    break;
-                }
+                AABB sweep=part.sweptBounds(part.translated(translation));
+
+                for(int x=net.minecraft.util.Mth.floor(sweep.minX);x<=net.minecraft.util.Mth.floor(sweep.maxX)&&bodyBlock[0]==null;x++)
+                    for(int y=net.minecraft.util.Mth.floor(sweep.minY);y<=net.minecraft.util.Mth.floor(sweep.maxY)&&bodyBlock[0]==null;y++)
+                        for(int z=net.minecraft.util.Mth.floor(sweep.minZ);z<=net.minecraft.util.Mth.floor(sweep.maxZ)&&bodyBlock[0]==null;z++){
+                            BlockPos candidate=new BlockPos(x,y,z);
+                            AABB bounds=new AABB(candidate);
+                            boolean initialHit=false;
+                            for(AnatomyRegion currentRegion:AnatomyRegion.all()){
+                                AnatomyPose.PartPose current=pose.require(currentRegion);
+                                if(AnatomyGeometry.intersectsAabb(
+                                    current.geometry(),current.worldCenter(),current.worldOrientation(),bounds)){
+                                    initialHit=true;
+                                    break;
+                                }
+                            }
+                            if(initialHit||!part.sweptIntersects(part.translated(translation),bounds))continue;
+
+                            boolean headSweepHit=false;
+                            for(AnatomyRegion headRegion:java.util.List.of(
+                                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+                                AnatomyPose.PartPose headPart=pose.require(headRegion);
+                                if(headPart.sweptIntersects(headPart.translated(translation),bounds)){
+                                    headSweepHit=true;
+                                    break;
+                                }
+                            }
+                            if(!headSweepHit)bodyBlock[0]=candidate;
+                        }
+                if(bodyBlock[0]!=null)break;
             }
+
             require(bodyBlock[0]!=null,
                 "A body-part swept OBB must reach a block that the separate head OBBs do not touch.");
             helper.getLevel().setBlock(bodyBlock[0],Blocks.STONE.defaultBlockState(),3);
