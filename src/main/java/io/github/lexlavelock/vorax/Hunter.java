@@ -2870,6 +2870,7 @@ public final class Hunter extends Monster {
     }
     @Override public void travel(Vec3 input){
         if(level().isClientSide){calculateEntityAnimation(true);return;}
+        AnatomyPose movementStartPose=bodyPose().anatomy();
         Direction surface=edge==null?side():edge.face();
         // Keep the wall through the last unsupported fraction of a
         // crossing. Switching to upright on selection of the floor node
@@ -2890,7 +2891,8 @@ public final class Hunter extends Monster {
                 (rimAge()<=LET_GO+STAGGER&&(!sturdy(rimBlock(rimLead()),rimDirection())||!sturdy(rimBlock(-rimLead()),Direction.UP)||
                 intent.dot(Vec3.atLowerCornerOf(rimDirection().getNormal()))<-.001))))entityData.set(RIM_INFO,-1);
         fit(intent,surface);
-        AnatomyPose movementPose=bodyPose().anatomy();
+        AnatomyPose movementEndPose=movementStartPose.rebasedTo(
+            BodyFrame.of(position(),side(),getYRot(),aim()));
         boolean surge=phase()==Phase.HUNT&&action()==IDLE&&visible&&tickCount<untilBound&&
             body()==LOOM&&entry()==0&&!bracing()&&grade()==0&&surface==Direction.DOWN&&
             intent.horizontalDistanceSqr()>.027&&position().distanceToSqr(lastKnown)>4.8*4.8;
@@ -2918,7 +2920,7 @@ public final class Hunter extends Monster {
                 }
             }
             if(step.lengthSqr()>0&&level().hasChunkAt(BlockPos.containing(origin.add(step)))){
-                AnatomyCollision.moveHeadLimited(level(),this,movementPose,step);
+                AnatomyCollision.moveHeadLimited(level(),this,movementStartPose,movementEndPose,step);
             }
             if(origin.distanceToSqr(position())<.00005){
                 nextPullMark=0;
