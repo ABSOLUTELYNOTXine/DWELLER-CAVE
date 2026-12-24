@@ -287,6 +287,40 @@ public final class BehaviorCheck {
         require(snapshot.require(AnatomyRegion.SKULL).resolvedLocalCenter()
                 .distanceTo(dynamic.headAnchorLocal())<1.0e-8,
             "dynamic server pose must publish its post-spring head anchor through AnatomyPose");
+
+        Vec3 torsoRotation=new Vec3(.21,-.15,.12);
+        Vec3 neckRotation=new Vec3(-.18,.11,.24);
+        Vec3 headRotation=new Vec3(.13,-.22,.09);
+        BodyPose animated=BodyPose.fromLocal(frame,
+            new Vec3(0,2.23,-.22),new Vec3(0,3.13,.178),new Vec3(0,3.217,.532),
+            torsoRotation,neckRotation,headRotation);
+        AnatomyPose animatedSnapshot=animated.anatomy();
+        Quaternionf skullOrientation=new Quaternionf(BodyPose.orientation(torsoRotation))
+            .mul(BodyPose.orientation(neckRotation))
+            .mul(BodyPose.orientation(headRotation)).normalize();
+        Vec3 headPivot=animated.headAnchorLocal();
+        require(headPivot.distanceTo(animated.head().localCenter())>.01,
+            "facial attachment test must exercise a transformed rather than neutral skull pivot");
+
+        Vector3f muzzleOffset=new Vector3f(0,-2/12f,7/12f);
+        skullOrientation.transform(muzzleOffset);
+        Vec3 expectedMuzzle=headPivot.add(muzzleOffset.x,muzzleOffset.y,muzzleOffset.z);
+        AnatomyPose.PartPose animatedMuzzle=animatedSnapshot.require(AnatomyRegion.MUZZLE);
+        require(animatedMuzzle.resolvedLocalCenter().distanceTo(expectedMuzzle)<1.0e-8&&
+                animatedMuzzle.worldCenter().distanceTo(frame.toWorld(expectedMuzzle))<1.0e-8,
+            "muzzle collision geometry must follow the transformed skull pivot and its authored renderer offset");
+
+        Quaternionf bridgeJoint=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
+        Vector3f bridgeOffset=new Vector3f(0,-1/12f,10/12f);
+        Vector3f bridgeTail=new Vector3f(0,-1/12f,-3.5/12f);
+        bridgeJoint.transform(bridgeTail);
+        bridgeOffset.add(bridgeTail);
+        skullOrientation.transform(bridgeOffset);
+        Vec3 expectedBridge=headPivot.add(bridgeOffset.x,bridgeOffset.y,bridgeOffset.z);
+        AnatomyPose.PartPose animatedBridge=animatedSnapshot.require(AnatomyRegion.BRIDGE);
+        require(animatedBridge.resolvedLocalCenter().distanceTo(expectedBridge)<1.0e-8&&
+                animatedBridge.worldCenter().distanceTo(frame.toWorld(expectedBridge))<1.0e-8,
+            "bridge collision geometry must follow the transformed skull pivot and authored hinge offset");
     }
 
     private static void checkBodyFrames(){
