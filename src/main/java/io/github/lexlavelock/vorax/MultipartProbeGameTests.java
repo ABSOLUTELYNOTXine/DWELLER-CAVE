@@ -665,6 +665,76 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 100)
+    public static void hunterPublishesTwelveLinkedAppendagePoses(GameTestHelper helper) {
+        for(int x=0;x<=10;x++)for(int z=0;z<=10;z++)
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(5,2,5));
+
+        helper.runAtTickTime(8,()->{
+            BodyPose body=hunter.bodyPose();
+            AnatomyPose anatomy=body.anatomy();
+            AnatomyRegion[] appendages={
+                AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,
+                AnatomyRegion.RIGHT_UPPER_ARM,AnatomyRegion.RIGHT_FOREARM,AnatomyRegion.RIGHT_PALM,
+                AnatomyRegion.LEFT_THIGH,AnatomyRegion.LEFT_SHIN,AnatomyRegion.LEFT_FOOT,
+                AnatomyRegion.RIGHT_THIGH,AnatomyRegion.RIGHT_SHIN,AnatomyRegion.RIGHT_FOOT
+            };
+            require(body.appendages().size()==12,
+                "The server-authoritative Hunter pose must publish all twelve limb meshes.");
+            require(anatomy.regionCount()==18,
+                "The shared AnatomyPose must expose six central meshes and twelve appendages.");
+            for(AnatomyRegion region:appendages){
+                BodyPose.MeshPose mesh=body.appendages().get(region);
+                require(mesh!=null,
+                    "A limb mesh must survive server entity-data synchronization: "+region.key());
+                AnatomyPose.PartPose part=anatomy.require(region);
+                require(part.worldBounds().contains(part.worldCenter())&&part.contains(part.worldCenter()),
+                    "Every synchronized appendage must retain its oriented mesh bounds: "+region.key());
+                require(Math.abs(part.worldOrientation().lengthSquared()-1)<1.0e-5,
+                    "Every synchronized appendage orientation must be normalized: "+region.key());
+
+                boolean point=mesh.proximalLocal().distanceToSqr(mesh.distalLocal())<1.0e-12;
+                if(point){
+                    require(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM||
+                            region==AnatomyRegion.LEFT_FOOT||region==AnatomyRegion.RIGHT_FOOT,
+                        "Only palm and foot meshes may use point-centred transforms: "+region.key());
+                }else{
+                    double expectedLength=region.geometry().height()-.065;
+                    require(Math.abs(mesh.proximalLocal().distanceTo(mesh.distalLocal())-
+                            expectedLength)<1.0e-5,
+                        "The synchronized IK link must preserve its authored length: "+region.key());
+                    org.joml.Vector3f localY=part.localOrientation().transform(
+                        new org.joml.Vector3f(0,1,0));
+                    Vec3 expected=mesh.distalLocal().subtract(mesh.proximalLocal()).normalize();
+                    require(new Vec3(localY.x,localY.y,localY.z).distanceTo(expected)<1.0e-5,
+                        "The anatomical OBB axis must follow the solved IK link: "+region.key());
+                }
+            }
+
+            double leftPalm=anatomy.frame().toLocal(
+                anatomy.require(AnatomyRegion.LEFT_PALM).worldCenter()).x;
+            double rightPalm=anatomy.frame().toLocal(
+                anatomy.require(AnatomyRegion.RIGHT_PALM).worldCenter()).x;
+            double leftFoot=anatomy.frame().toLocal(
+                anatomy.require(AnatomyRegion.LEFT_FOOT).worldCenter()).x;
+            double rightFoot=anatomy.frame().toLocal(
+                anatomy.require(AnatomyRegion.RIGHT_FOOT).worldCenter()).x;
+            require(leftPalm*rightPalm<0&&leftFoot*rightFoot<0,
+                "Mirrored hands and feet must remain on opposite body-local sides.");
+
+            require(AnatomyPose.worldCollisionRegions().equals(java.util.List.of(
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
+                "Only the head assembly may block world movement.");
+            require(anatomy.region(AnatomyRegion.JAW).isEmpty(),
+                "The animated jaw must stay unresolved until its live renderer transform is shared.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterPublishesTwelveLinkedAppendagePoses");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
     public static void hunterWandersWithoutPrey(GameTestHelper helper) {
         // Give the surface planner a bounded, dark cave floor with head clearance.
