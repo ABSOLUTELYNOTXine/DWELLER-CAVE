@@ -1338,11 +1338,6 @@ public final class BehaviorCheck {
             Double.isFinite(value.y)&&Double.isFinite(value.z);
     }
 
-    private static boolean finite(net.minecraft.world.phys.Vec3 value){
-        return value!=null&&Double.isFinite(value.x)&&
-            Double.isFinite(value.y)&&Double.isFinite(value.z);
-    }
-
 
     private static void checkBodyPoseCodec(){
         java.util.EnumMap<AnatomyRegion,BodyPose.MeshPose> source=
