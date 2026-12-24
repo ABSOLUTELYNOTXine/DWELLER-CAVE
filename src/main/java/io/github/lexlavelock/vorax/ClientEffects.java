@@ -82,7 +82,7 @@ final class ClientEffects {
     }
     // The supplied matrix already includes the hinge and all block-clearance
     // corrections. Tick gating prevents duplicate spawns in extra render passes.
-    static void lip(Hunter h,Skin.Motion motion,Matrix4f jaw){
+    static void lip(Hunter h,SkinMotion motion,Matrix4f jaw){
         if(h.tickCount<motion.nextDrop)return;
         int seed=h.getId()*373+h.tickCount*73;
         motion.nextDrop=h.tickCount+(h.action()==Hunter.ROARING?6:14)+Math.floorMod(seed,11);
