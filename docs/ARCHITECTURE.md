@@ -107,6 +107,10 @@ Owns the immutable client UV mesh definitions and maps each shared `AnatomyGeome
 
 Submits the current solved `Skin` mesh transforms, adds measured mesh bounds to the shared clearance object, and emits eye quads. It owns no pose state and does not perform IK or collision decisions.
 
+**`SkinFaceRenderer.java`**
+
+Builds the skull, muzzle, bridge, jaw, teeth, fringe and tuft from the face pose already solved by `Skin`. It does not calculate gaze, choose a jaw angle, or own clearance; all part submission still flows through `SkinMeshRenderer`.
+
 **`SkinKinematics.java`**
 
 Owns texel-derived segment lengths, reach clamping, planar two-link geometry, clearance-aware elbow candidate selection, and oriented wrist / forearm separation. The clearance-aware operation receives the existing `Clearance` instance; it does not create another collision frame. Deterministic checks cover segment lengths, reach direction, link lengths and OBB separation.

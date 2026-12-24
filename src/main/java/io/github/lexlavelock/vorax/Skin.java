@@ -23,6 +23,7 @@ final class Skin extends EntityRenderer<Hunter> {
 
     final WeakHashMap<Hunter,SkinMotion> states=new WeakHashMap<>();
     final SkinMeshRenderer meshRenderer=new SkinMeshRenderer(this);
+    final SkinFaceRenderer faceRenderer=new SkinFaceRenderer(this);
     final Quaternionf rot=new Quaternionf();
     final PoseStack matrix=new PoseStack();
     PoseStack outer;VertexConsumer buffer;int light,overlay;
@@ -1146,7 +1147,7 @@ final class Skin extends EntityRenderer<Hunter> {
             }
             clearance.beginRigid();
             float fall=attempt>0?1.55f:Mth.lerp(m.slot,.16f-.8f*gape+.095f*run+.045f*sin(t*.23)+.91f*c,1.55f);
-            head(gape,fall,null,h,m);
+            faceRenderer.render(gape,fall,null,h,m);
             if(!clearance.fitRigid(skullMatrix))continue;
             if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP){
                 // If a floor or lintel slid the whole skull, aim again from
@@ -1156,7 +1157,7 @@ final class Skin extends EntityRenderer<Hunter> {
                     if(pass==0&&skullMatrix.m30()==m.inverse.m30()&&skullMatrix.m31()==m.inverse.m31()&&
                         skullMatrix.m32()==m.inverse.m32())break;
                     face(m,skullMatrix,0,0,false);
-                    clearance.beginRigid();head(gape,fall,null,h,m);
+                    clearance.beginRigid();faceRenderer.render(gape,fall,null,h,m);
                     if(!clearance.fitRigid(skullMatrix)){fits=false;break;}
                 }
                 if(!fits)continue;
@@ -1172,7 +1173,7 @@ final class Skin extends EntityRenderer<Hunter> {
                 rig.liftJaw(skullMatrix,(carryHead||hold||fling)&&pass<2?m.rotation:null);
                 if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP)
                     face(m,skullMatrix,0,0,false);
-                clearance.beginRigid();head(gape,fall,null,h,m);
+                clearance.beginRigid();faceRenderer.render(gape,fall,null,h,m);
                 if(!clearance.fitRigid(skullMatrix)){fitsRoom=false;break;}
                 rig.mouth(skullMatrix,gape);
             }
@@ -1199,7 +1200,7 @@ final class Skin extends EntityRenderer<Hunter> {
             m.renderLevel=m.pos.y+skullMatrix.m31();
             if(hold)GripView.eyes(h,skullMatrix.m31()+SOCKET_Y*skullMatrix.m11()+.3343*skullMatrix.m21());
             m.jaw=gape;
-            head(gape,fall,source,h,m);
+            faceRenderer.render(gape,fall,source,h,m);
             break;
         }
         matrix.popPose();
@@ -1270,75 +1271,6 @@ final class Skin extends EntityRenderer<Hunter> {
     // Twelve texels per block. Pivot the bridge on its top front edge. Its
     // top drops two pixels over six, from the face (z=4,y=1) to (z=10,y=-1).
     // The spare length sits inside the skull, so no piece needs to be scaled.
-    private static final float SLOPE=(float)Math.atan2(2,6);
-    private void teeth(boolean upper,boolean measure){
-        // The current origin is at the centre of the corresponding cuboid.
-        // A 1/64 texel normal offset separates overlapping planes when the
-        // bite closes. No offsets along the row or across the gum seam.
-        Part front=upper?UPPER_FRONT:LOWER_FRONT;
-        Part side=upper?UPPER_SIDE:LOWER_SIDE;
-        double width=2.5+(upper?1:-1)/64.;
-        int up=upper?-1:1;
-        matrix.pushPose();
-        matrix.translate(0,up*(TEXEL+front.h*.5),(upper?3:5.5)*TEXEL);
-        meshRenderer.fixed(front,measure);
-        matrix.popPose();
-        for(int sign:SIDES){
-            matrix.pushPose();
-            matrix.translate(sign*width*TEXEL,up*(TEXEL+side.h*.5),0);
-            matrix.mulPose(Axis.YP.rotationDegrees(-90));
-            meshRenderer.fixed(side,measure);
-            matrix.popPose();
-        }
-    }
-    private void throatTeeth(boolean measure){
-        // One flat tooth per edge. Each starts on the dark opening and
-        // projects a single pixel along local +Z. No front caps or folds.
-        for(int edge=0;edge<4;edge++){
-            matrix.pushPose();
-            matrix.mulPose(Axis.ZP.rotationDegrees(90*edge));
-            matrix.translate(-.5*TEXEL,TEXEL,MOUTH.d/2+TEXEL/2);
-            matrix.mulPose(Axis.XP.rotationDegrees(90));
-            meshRenderer.fixed(INNER_TOOTH,measure);
-            matrix.popPose();
-        }
-    }
-    private void head(float gape,float fall,MultiBufferSource source,Hunter h,SkinMotion motion){
-        boolean measure=source==null;
-        meshRenderer.fixed(HEAD,measure);
-        matrix.pushPose();matrix.translate(0,-2/12.,7/12.);
-        meshRenderer.fixed(MUZZLE,measure);
-        if(Rig.VERIFY&&!measure)motion.rig.snout.set(matrix.last().pose());
-        if(!measure)buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
-        teeth(true,measure);
-        if(!measure)buffer=source.getBuffer(RenderType.entitySolid(HIDE));
-        matrix.popPose();
-        matrix.pushPose();matrix.translate(0,-1/12.,10/12.);
-        matrix.mulPose(Axis.XP.rotation(SLOPE));matrix.translate(0,-1/12.,-3.5/12.);
-        meshRenderer.fixed(BRIDGE,measure);matrix.popPose();
-        matrix.pushPose();matrix.translate(0,-3/12.,-2/12.);
-        matrix.mulPose(Axis.XP.rotation(gape*.5f));
-        matrix.pushPose();matrix.translate(0,0,(1+.49*gape)/12.);
-        meshRenderer.fixed(MOUTH,measure);
-        if(Rig.VERIFY&&!measure)motion.rig.hinge.set(matrix.last().pose());
-        if(!measure)buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
-        throatTeeth(measure);
-        if(!measure)buffer=source.getBuffer(RenderType.entitySolid(HIDE));
-        matrix.popPose();
-        matrix.mulPose(Axis.XP.rotation(gape*.5f));matrix.translate(0,-1/12.,5.5/12.);
-        meshRenderer.fixed(JAW,measure);
-        if(Rig.VERIFY&&!measure)motion.rig.measuredJaw(matrix.last().pose());
-        if(!measure)ClientEffects.lip(h,motion,matrix.last().pose());
-        // Two short cutouts under the chin use the same lighting as the skin. They
-        // trail the jaw and are part of the same rigid clearance calculation.
-        if(!measure)buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
-        teeth(false,measure);
-        matrix.translate(0,-.6/12.,4.25/12.);
-        matrix.mulPose(Axis.XP.rotation(fall));matrix.translate(0,-2/12.,0);
-        meshRenderer.fixed(FRINGE,measure);
-        matrix.translate(.18/12.,0,-.6/12.);matrix.mulPose(Axis.YP.rotationDegrees(90));
-        meshRenderer.fixed(TUFT,measure);matrix.popPose();
-    }
     private static Vec3 planar(Vec3 base,Vec3 end,double x,Part upper,Part lower,boolean forward){
         return SkinKinematics.planar(base,end,x,upper,lower,forward);
     }
