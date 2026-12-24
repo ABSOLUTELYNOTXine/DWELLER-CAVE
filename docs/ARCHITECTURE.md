@@ -35,9 +35,9 @@ The class also centralizes the server configuration values used by encounter tim
 
 This is the primary server-side entity and the largest logic concentration in the project. It contains:
 
-**`HunterPart.java`**
+**Single physical head collider**
 
-Implements one non-physical Forge `PartEntity` child for a stable anatomical region. It owns broad-phase bounds and parent damage delegation, but has no AI and no independent save lifecycle. `Hunter` creates the 19 children in stable order; `AnatomyPose` supplies their current bounds.
+The active Forge port keeps Raymond as one entity and exposes no `PartEntity` children. `AnatomyPose` retains all solved mesh regions for procedural rendering and spring constraints, but it combines the skull, muzzle, bridge, and jaw geometry into one oriented head OBB. The root entity's AABB is only that OBB's broad-phase envelope; exact block sweeps and head-hit rays use the oriented geometry. Neck, torso, arms, and legs do not create physical hitboxes or independent damage targets.
 
 - encounter and behavior state;
 - target validation and target selection;
@@ -83,11 +83,9 @@ The inherited implementation keyed route costs only by `BlockPos` even though ea
 
 The entity consumes `Surface.Route` steps, checks immediate support and clearance, manages posture, and performs custom movement. This movement path is not a thin wrapper around vanilla navigation. Changes to it need tests for floors, wall transitions, ceiling traversal, stair lips, corners, narrow passages, and server tick stability.
 
-**`Pounce.java`**
+**`Pounce.java` and `ObstacleJump.java`**
 
-Stores a committed arc and checks swept space, world border, chunk availability, fluid, and headroom. Its current jobs are attack lunges and selected drops/leaps from elevated surfaces. It is not a general obstacle-jump planner.
-
-A future obstacle jump must be a separate movement decision: classify the obstruction, estimate a reachable landing, validate the complete trajectory, and commit only when the launch and landing are safe. It must not reuse the attack pounce in a way that accidentally triggers combat behavior.
+`Pounce` remains responsible for combat lunges and selected elevated drops. `ObstacleJump` is a separate non-combat ballistic controller for a low obstruction 2–9 blocks ahead. It solves a launch velocity and supported landing, validates the full swept head OBB path, then integrates the arc under gravity. The throw action has no flight-time exit: it remains active until the controller detects actual block support while descending. The existing procedural throw pose stays locked through flight and starts its recovery only after the synchronized LAND action.
 
 ### Client rendering, body geometry, and motion
 
@@ -184,15 +182,15 @@ The server advances head → neck → torso spring chains for both centers and r
 
 This is not yet a complete planted-limb / support-contact solver. Limb constraints, tight-tunnel behavior, and calibration through attack, braking, jump, landing and floor/wall/ceiling transitions still need in-game validation.
 
-### 3. Obstacle jump exists; general traversal still needs live characterization
+### 3. Obstacle jump is landing-driven; live animation calibration remains open
 
-`ObstacleJump` is a grounded non-combat planner separate from `Pounce`. It validates a supported landing and the full swept tucked-body path. Forge GameTests cover a one-block rise and the intermediate collision segments. Diagonal obstacles and the actual launch / landing / recovery transitions still need a live client playtest.
+`ObstacleJump` is separate from combat `Pounce`. It accepts only low obstructions whose entry face is 2–9 blocks ahead, solves a ballistic trajectory and a supported landing, and validates every swept segment against the single composite head OBB. Flight has no fixed-duration exit. The throw action clears only after descending onto block support; the existing procedural throw pose is held until then and recovers afterward. Forge GameTests cover the candidate arc and controller landing transition; a live client playtest is still required for animation and feel.
 
-### 4. Regional damage has server coverage, not complete remote-client coverage
+### 4. Physical collision uses one head OBB, not anatomy-part entities
 
-The production Hunter has 19 cached `PartEntity` children and 19 oriented regions from `AnatomyPose`. The server resolver selects the nearest region and checks block occlusion. GameTests cover production child registration, representative packet target resolution, region damage identity, and exactly-once parent damage.
+The production Hunter is one entity with one physical collider. `AnatomyPose` still carries 19 mesh-region transforms for procedural rendering, but only the combined skull/muzzle/bridge/jaw OBB participates in world collision and direct player/projectile hit validation. No body-region `PartEntity` children, multipart probe, or separate torso/limb hitboxes remain. The root AABB is a broad-phase envelope; movement uses the OBB narrow phase.
 
-A real connected remote client must still verify client tracking, render-time ray selection, packet dispatch and the complete `Player.attack` path. See `docs/FORGE-MULTIPART-AUDIT.md`.
+A real connected remote client must still verify the ordinary targeting and attack path against the single root entity, as well as tracking and collision behavior in a live world.
 
 ### 5. Oversized central classes remain a refactoring target
 

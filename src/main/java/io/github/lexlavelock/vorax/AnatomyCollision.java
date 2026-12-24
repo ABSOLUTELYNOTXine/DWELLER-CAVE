@@ -13,13 +13,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Authoritative block-query adapter for the solved head assembly used by
- * Hunter.travel. It clips the logical root translation against SKULL, MUZZLE
- * and BRIDGE only, then moves the root through the longest safe prefix.
- *
- * The posture-sized root AABB still serves as a clearance envelope in posture
- * fitting and some liquid / engine queries. This class does not claim that all
- * non-travel root-AABB consumers have been replaced.
+ * Authoritative world collision adapter for Raymond's single composite head OBB.
+ * The root entity's physical box is the OBB's world-space envelope; exact sweeps
+ * are tested against the oriented head geometry, never against anatomy part lists.
  */
 final class AnatomyCollision {
     private AnatomyCollision(){}
@@ -104,15 +100,9 @@ final class AnatomyCollision {
 
     private static Contact firstContact(AnatomyPose startPose,AnatomyPose endPose,
                                         List<AABB> obstacles){
-        for(AnatomyRegion region:AnatomyPose.worldCollisionRegions()){
-            AnatomyPose.PartPose start=startPose.require(region);
-            AnatomyPose.PartPose end=endPose.require(region);
-            for(AABB obstacle:obstacles){
-                if(AnatomyGeometry.sweptIntersectsAabb(start.geometry(),
-                    start.worldCenter(),end.worldCenter(),start.worldOrientation(),
-                    end.worldOrientation(),obstacle))return new Contact(region,obstacle);
-            }
-        }
+        AnatomyPose.HeadCollider start=startPose.headCollider(),end=endPose.headCollider();
+        for(AABB obstacle:obstacles)
+            if(start.sweptIntersects(end,obstacle))return new Contact(AnatomyRegion.SKULL,obstacle);
         return null;
     }
 

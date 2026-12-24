@@ -1,6 +1,5 @@
 package io.github.lexlavelock.vorax;
 
-import net.minecraft.client.renderer.entity.PigRenderer;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -14,6 +13,7 @@ public final class VoraxClient {
         ClientEffects.init();
         Hunter.debris=Tremor::hit;
         MinecraftForge.EVENT_BUS.addListener(VoraxClient::camera);
+        MinecraftForge.EVENT_BUS.addListener(SimpleBloodCompatibility::clientTick);
         MinecraftForge.EVENT_BUS.addListener(GripView::fieldOfView);
         MinecraftForge.EVENT_BUS.addListener(Stride::tick);
     }
@@ -23,7 +23,6 @@ public final class VoraxClient {
     }
     static void register(EntityRenderersEvent.RegisterRenderers event){
         event.registerEntityRenderer(Vorax.TYPE.get(),Skin::new);
-        event.registerEntityRenderer(Vorax.MULTIPART_PROBE.get(),PigRenderer::new);
         event.registerEntityRenderer(Vorax.REMAINS.get(),RemainsRenderer::new);
     }
 }

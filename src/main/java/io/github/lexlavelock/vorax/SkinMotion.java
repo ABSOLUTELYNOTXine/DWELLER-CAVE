@@ -56,6 +56,7 @@ final class SkinMotion {
     Vec3 sight,release=Vec3.ZERO;
     final Vec3[] heldPalm=new Vec3[2];
     float bound,leaping,jawDrive,fangClose;
+    boolean obstacleJumpPose;
     float tuck,duck,stand,squeeze,slot,recover,slope;
     float lower=-1,settling,kneel,dropSide;
     float work,slam,draw,passage,brace,heft,haul,driveOut,dropLoad,rising;

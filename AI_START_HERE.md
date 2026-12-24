@@ -8,7 +8,7 @@ Read this file before making changes to DWELLER-CAVE.
 2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
 3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
 4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-5. [Forge multipart audit](docs/FORGE-MULTIPART-AUDIT.md) — verified Forge part lifecycle, damage routing, and the remaining runtime test.
+5. [Single head collider and jump audit](docs/FORGE-MULTIPART-AUDIT.md) — one root OBB, landing-driven obstacle jumps, and optional Simple Blood integration.
 6. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
 7. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
 8. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
@@ -39,13 +39,13 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine, perception, navigation and custom movement. It remains a large orchestration class and is an explicit staged-refactoring target.
-- The production Hunter exposes 19 cached `HunterPart` children. A shared immutable `AnatomyPose` supplies the oriented region geometry used by multipart placement and server-side narrow-phase damage selection. The 19 region transforms, nearest-hit selection, block occlusion, arrow attachment, and exactly-once parent damage have Forge GameTest coverage. A real remote-client `Player.attack` path and network tracking across chunk unloads remain unverified.
+- The production Hunter is one entity with one physical head collider: a composite oriented OBB enclosing the solved skull, muzzle, bridge and jaw. The root AABB is only its broad-phase envelope; exact world collision and head hit rays use the OBB. The remaining 19 anatomy transforms are procedural mesh / spring data only. There are no Forge `PartEntity` children, no multipart probe, and no per-limb or torso hitboxes.
 - `Surface` provides the support-surface route graph for floors, walls and ceilings. Route state is keyed by both block position and attachment face.
-- `Pounce` handles combat lunges and selected elevated drops. `ObstacleJump` is a separate non-combat grounded hop planner; its one-block candidate arc and swept segments have deterministic / GameTest coverage, while live takeoff, landing and recovery remain unverified.
+- `Pounce` handles combat lunges and selected elevated drops. `ObstacleJump` is a separate ballistic controller for low obstacles 2–9 blocks ahead. It validates a supported landing and full swept head OBB path, then holds the existing procedural throw pose until actual block contact on descent. Live animation feel remains unverified.
 - `GlassBreaching` plans posture-sized openings through tagged glass. Its impact progression has server GameTest coverage; visual alignment, diagonal approaches and full posture behavior still need live verification.
 - `Skin` coordinates the procedural model and remains a large pose / geometry / visual-clearance module. Extracted modules include `SkinMotion`, `SkinAttention`, `SkinPosture`, `SkinKinematics`, `SkinMeshes`, `SkinMeshRenderer`, and `SkinFaceRenderer`. Keep further extraction staged and behavior-preserving.
 - `BodyPose` advances bounded, damped server-side head → neck → torso center and angular spring chains in the shared six-direction `BodyFrame`. The client interpolates synchronized centers and quaternions using the same parent-pivot order. This is not yet a complete planted-limb contact solver; in-game calibration is still open.
-- The travel step uses a head-only sweep over SKULL / MUZZLE / BRIDGE for solid-block movement. The posture-sized vanilla root AABB still serves other engine queries and has not been proven safe across fluids, tracking, navigation, pushes and multiplayer. Do not call the whole entity globally head-only.
+- The physical collider is one composite head OBB, with an AABB envelope for vanilla broad-phase queries and oriented narrow-phase checks for movement and direct hit validation. Soft neck, torso, arms and legs remain pose constraints only. A dedicated client/server playtest is still required for entity targeting, pushes, fluids and tracking.
 - The aggressive rear micro-peek includes a six-tick mutual-gaze freeze, a separate positional throat-rattle cue, and a challenge transition. Live visibility and audio overlap still need client playtesting.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material whose redistribution rights are unresolved; a successful test artifact is not automatically a distributable release.
 - The Windows / JDK 17 workflow runs deterministic checks and 16 required Forge GameTests. Always inspect the latest workflow run and its job log before claiming a revision passed. Server GameTests do not prove live client rendering, remote attack routing, multiplayer tracking, or audible balance.
@@ -56,8 +56,7 @@ Source inspection does not prove that a feature works in a live game. Record aut
 
 - Server owns AI, navigation, movement decisions, body simulation, and damage.
 - Client rendering may interpolate synchronized body state but may not decide authoritative gameplay.
-- The world collider, regional damage volumes, and soft anatomical constraints are separate systems.
-- The target design uses a hard head/world collider, soft neck and torso constraints, and independent head/neck/torso damage regions. This is a future architecture change, not current behavior. The Forge multipart source audit is in `docs/FORGE-MULTIPART-AUDIT.md`; packet-ID runtime verification and the actual prototype remain open.
+- The physical world collider is one composite head OBB. The rest of the anatomy remains procedural pose / soft-constraint data, not independent physical or damage hitboxes. Do not reintroduce Forge multipart children or per-limb collision entities.
 - Obstacle-clearing jumps must be distinct from combat pounce and elevated drop-leap behavior.
 - Preserve the custom `Surface` graph unless tests demonstrate a replacement is correct.
 - Trace every sound cue before reducing the sound bank. Do not redistribute third-party media without a license that permits it.

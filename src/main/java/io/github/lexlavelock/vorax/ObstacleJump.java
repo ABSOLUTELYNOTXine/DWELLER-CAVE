@@ -13,23 +13,27 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** A grounded locomotion jump. It has no attack target and never deals damage. */
-record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex) {
-    Vec3 at(int tick){
-        double f=Math.min(1.0,(double)tick/ticks);
-        double launch=.20,landing=.84;
-        if(f<launch){
-            double p=f/launch;
-            double eased=p*p*(3-2*p);
-            return start.add(0,apex*eased,0);
-        }
-        if(f<landing){
-            double p=(f-launch)/(landing-launch);
-            return start.lerp(end,p).add(0,apex,0);
-        }
-        double p=(f-landing)/(1-landing);
-        double eased=p*p*(3-2*p);
-        return end.add(0,apex*(1-eased),0);
+/**
+ * Ballistic launch solution for crossing one low obstacle.
+ * The estimated flight time validates the arc only; runtime state ends on block contact.
+ */
+record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,Vec3 launchVelocity,double apex) {
+    static final double GRAVITY=.08;
+
+    double flightTime(){
+        double vertical=launchVelocity.y;
+        double deltaY=end.y-start.y;
+        double discriminant=vertical*vertical-2.0*GRAVITY*deltaY;
+        if(discriminant<0)return Double.NaN;
+        return (vertical+Math.sqrt(discriminant))/GRAVITY;
+    }
+
+    Vec3 at(double ticks){
+        double time=Math.max(0,ticks);
+        return start.add(
+            launchVelocity.x*time,
+            launchVelocity.y*time-.5*GRAVITY*time*time,
+            launchVelocity.z*time);
     }
 
     private static boolean excluded(BlockState state){
@@ -45,15 +49,14 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
     }
 
     static Result findDetailed(Hunter hunter,BlockPos target){
-        // This class plans geometry only. Hunter.startObstacleJump owns
-        // movement-state eligibility (support, posture, action and cooldown).
         if(target==null)return new Result(null,"target-null");
 
         Vec3 start=hunter.position();
         Vec3 destination=Vec3.atCenterOf(target);
         Vec3 direction=destination.subtract(start).multiply(1,0,1);
         double routeDistance=direction.horizontalDistance();
-        if(routeDistance<2.2||routeDistance>40)return new Result(null,"route-distance: "+routeDistance);
+        if(routeDistance<2.2||routeDistance>40)
+            return new Result(null,"route-distance: "+routeDistance);
         direction=direction.normalize();
 
         Vec3 rayStart=start.add(0,.42,0);
@@ -94,13 +97,15 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
         double entryDistance=TraversalGeometry.projectedAxisDistance(entryPlane,startAxis,axisDirection);
         double exitDistance=TraversalGeometry.projectedAxisDistance(exitPlane,startAxis,axisDirection);
         double hitDistance=hit.getLocation().subtract(start).dot(direction);
-        if(entryDistance<.35)return new Result(null,"obstacle-too-close: "+entryDistance);
+        if(entryDistance<2.0)return new Result(null,"obstacle-closer-than-two-blocks: "+entryDistance);
+        if(entryDistance>9.0)return new Result(null,"obstacle-farther-than-nine-blocks: "+entryDistance);
         if(exitDistance<=entryDistance)return new Result(null,"invalid-obstacle-depth");
-        if(hitDistance<.35)return new Result(null,"ray-hit-too-close: "+hitDistance);
+        if(hitDistance<1.8)return new Result(null,"ray-hit-too-close: "+hitDistance);
 
         Surface support=new Surface(hunter.level());
         boolean foundLanding=false,blockedArc=false;
-        for(double travel=Math.max(2.35,exitDistance+.88);travel<=4.3;travel+=.35){
+        double firstLanding=exitDistance+.88;
+        for(double travel=firstLanding;travel<=exitDistance+1.65;travel+=.25){
             Vec3 approximate=start.add(direction.scale(travel));
             BlockPos landingCell=support.nearFloor(BlockPos.containing(approximate),1);
             if(landingCell==null)continue;
@@ -108,27 +113,50 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
             Vec3 displacement=finish.subtract(start);
             double forward=displacement.dot(direction);
             double lateral=displacement.subtract(direction.scale(forward)).horizontalDistance();
-            if(forward<exitDistance+.82||forward>4.6||lateral>.42||
+            if(forward<exitDistance+.82||forward>exitDistance+1.8||lateral>.42||
                 finish.y<start.y-.25||finish.y>start.y+.58)continue;
 
             double bodyHalf=.38;
-            if(entryDistance-bodyHalf<.06||exitDistance+bodyHalf+.30>forward)continue;
-            double apex=obstacle.getY()+height-start.y+.14;
-            if(apex<.30||apex>1.60)continue;
+            if(entryDistance-bodyHalf<1.35||exitDistance+bodyHalf+.30>forward)continue;
+            double requiredApex=obstacle.getY()+height-start.y+.14;
+            if(requiredApex<.30||requiredApex>1.60)continue;
 
             foundLanding=true;
-            int ticks=Math.max(12,Math.min(16,(int)Math.ceil(forward/.27)+4));
-            ObstacleJump plan=new ObstacleJump(start,finish,obstacle.immutable(),ticks,apex);
+            double horizontalDistance=displacement.horizontalDistance();
+            double minimumApexForReach=GRAVITY*Math.pow(horizontalDistance/.90,2)/8.0;
+            double apex=Math.max(requiredApex,minimumApexForReach);
+            if(apex>1.60)continue;
+
+            double verticalVelocity=Math.sqrt(2.0*GRAVITY*apex);
+            double discriminant=verticalVelocity*verticalVelocity-
+                2.0*GRAVITY*(finish.y-start.y);
+            if(discriminant<0)continue;
+            double flightTime=(verticalVelocity+Math.sqrt(discriminant))/GRAVITY;
+            if(!Double.isFinite(flightTime)||flightTime<3||flightTime>24)continue;
+            Vec3 horizontalVelocity=displacement.multiply(1,0,1).scale(1.0/flightTime);
+            if(horizontalVelocity.horizontalDistance()>.90)continue;
+            Vec3 launchVelocity=horizontalVelocity.add(0,verticalVelocity,0);
+            ObstacleJump plan=new ObstacleJump(start,finish,obstacle.immutable(),launchVelocity,apex);
+
             boolean clear=true;
-            for(int i=1;i<=ticks;i++){
-                if(!clear(hunter,plan.at(i-1),plan.at(i))){
+            double priorTime=0;
+            Vec3 prior=plan.at(priorTime);
+            for(double time=.5;time<flightTime;time+=.5){
+                Vec3 next=plan.at(time);
+                if(!clear(hunter,prior,next)){
                     clear=false;blockedArc=true;break;
                 }
+                prior=next;
+                priorTime=time;
+            }
+            if(clear&&!clear(hunter,prior,plan.end())){
+                clear=false;
+                blockedArc=true;
             }
             if(clear)return new Result(plan,"accepted");
         }
-        if(blockedArc)return new Result(null,"all-geometric-landings-blocked-by-swept-collision");
-        if(foundLanding)return new Result(null,"no-clear-landing-arc");
+        if(blockedArc)return new Result(null,"all-ballistic-landings-blocked-by-swept-collision");
+        if(foundLanding)return new Result(null,"no-ballistic-landing-within-speed-and-apex-bounds");
         return new Result(null,"no-landing-cell-within-bounds");
     }
 

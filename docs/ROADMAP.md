@@ -31,18 +31,20 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Sequence glass breaching into one validated block per procedural strike; GameTest #791 verifies one impact cannot erase the next block.
 - [x] Route closed wooden doors through the staged multi-hit mining sequence; remove the instant shoulder-destruction shortcut.
 - [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures, including diagonal approaches.
-- [ ] In-game verify the actual Hunter jump start, swept movement, landing and recovery from stalking, hunting and retreat states without combat damage.
+- [ ] In-game verify the actual landing-driven obstacle jump and held procedural throw pose from stalking, hunting and retreat states without combat damage.
 - [x] Add cautious familiar-shelter door breaking for curious individuals.
 - [x] Use the same staged mining path for closed wooden doors instead of a one-tick shoulder shortcut.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
 - [x] Slow movement through obstructing cobwebs rather than destroying them.
 - [ ] In-game verify door momentum and upper/lower-half memory, remembered door persistence, curious door inspection, curious-phase trapdoor/gate/glass reactions, mechanism restrictions, cobweb movement, posture-sized glass depth, diagonal obstacle-jump geometry, and takeoff / landing / recovery.
-- [x] Add a dedicated obstacle-jump planner separate from combat pounce.
-- [x] Verify the one-block obstacle arc, landing-side support and every swept collision segment (Forge GameTest #791).
+- [x] Add a dedicated ballistic obstacle-jump controller separate from combat pounce; only accepts an obstruction 2–9 blocks ahead.
+- [x] Validate the full swept single-head-OBB trajectory and a supported landing surface.
+- [x] Keep the existing procedural throw pose active for the whole airborne interval; release it only after descending block contact.
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
 - [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #426).
-- [x] Use the solved SKULL / MUZZLE / BRIDGE OBB sweep as the server-authoritative block-clearance test during `Hunter.travel`; preserve the safe movement prefix and restore the root's prior physics state (Forge GameTest #415).
-- [ ] Finish separating the remaining posture-sized vanilla root AABB from every non-travel collision/query path; validate entity tracking, fluid behavior, pushes and multiplayer before claiming a globally head-only root.
+- [x] Replace the former anatomy-part collision set with one composite oriented head OBB enclosing skull, muzzle, bridge and jaw; use its AABB only as the root broad-phase envelope and its OBB for narrow-phase block / hit tests.
+- [x] Remove Forge `PartEntity` children and the multipart probe; keep the other 18 anatomical transforms as procedural model data only.
+- [ ] In-game verify ordinary entity targeting, fluids, pushes and multiplayer tracking against the single head collider.
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
 - [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
 - [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
@@ -59,14 +61,14 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Reuse the existing occlusion-aware `Corner` / `PEEK` system for aggressive micro-appearances: rear-biased corner selection, 6-9 tick preparation, 22-30 tick exposure, three-tick mutual eye-contact reaction, and a 28-tick retract/retry interval when unnoticed. Deterministic timing checks and Forge GameTests cover the route opening, sealed divider, full corner wall and eye-pocket clearance.
 - [x] Add the dedicated behind-player freeze response after mutual eye contact; the six-tick transition is policy-tested and emits the existing throat-rattle sound as a separate positional cue.
 - [ ] In-game verify the micro-appearance, freeze timing, throat-rattle playback and overlap with the following challenge in a live client.
-- [x] Add server-authored oriented damage volumes for all 19 independently selectable anatomical regions; keep damage-region geometry separate from the hard block collider (CI #426).
-- [x] Attach accepted vanilla arrows to the selected `AnatomyPose` region with persisted local offset/direction and synchronized client transforms; Forge GameTest #449 verifies NBT reconstruction, pose-following, direction preservation and release on parent removal.
+- [x] Keep all 19 `AnatomyRegion` transforms for procedural rendering and body spring constraints, without creating physical or damage hitboxes for each region.
+- [x] Restrict physical and direct player/projectile hit validation to one composite head OBB; embedded arrows use the solved skull frame.
 
 ## 3. Refactor without losing the working creature
 
 - [ ] Extract behavior-phase orchestration from `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
-- [x] Extract the Forge `HunterPart` child into its own type while preserving the 19-region order, non-physical behavior and parent damage routing (Forge GameTest #449 / next CI).
+- [x] Remove the obsolete Forge child-entity rig and the `MultipartProbe`; keep the production Hunter as a single entity with one composite head collider.
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
 - [x] Extract solved mesh submission / clearance inclusion and eye-quad emission into `SkinMeshRenderer`; it consumes the current `Skin` matrix and buffer and owns no pose state.
 - [x] Extract rigid skull / muzzle / bridge / jaw / teeth / fringe assembly into `SkinFaceRenderer`; it consumes the solved face gape and fall pose without owning gaze, IK, or clearance state.
@@ -84,7 +86,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
 - [x] Move UV-bearing `ModelPart.Cube` definitions, the shape-to-mesh registry, and eye/socket texel constants into `SkinMeshes`; keep `Skin` focused on pose and submission.
-- [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains for torso, waist, neck/skull assembly, and both arm / leg chains; resolve all 19 through the shared server-authored `AnatomyPose`, cached production `PartEntity` children and oriented narrow-phase damage selection. The root collision and live remote-client selection limits remain listed separately.
+- [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains for torso, waist, neck/skull assembly, and both arm / leg chains; resolve them through the shared server-authored `AnatomyPose` for procedural mesh placement and spring constraints. Only the composite head OBB participates in physical collision.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add shared oriented-mesh AABB, point-containment, finite-segment intersection, and earliest segment-hit fraction math from `AnatomyGeometry.Shape`; verify rotated broad bounds and narrow-phase hits / misses.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
@@ -106,9 +108,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] In-game verify that head direction remains natural after sight breaks and during targetless autonomous wandering.
 - [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
 - [x] Add a server-authoritative `AnatomyPose` for all 19 primary mesh regions: WAIST, TORSO, NECK, SKULL, MUZZLE, BRIDGE, JAW, and both arms / legs. Limb positions use shared deterministic two-bone IK; JAW uses the synchronized server spring and the renderer's two-stage hinge transform.
-- [x] Drive the 19 production `HunterPart` broad-phase children and the server's oriented OBB narrow-phase ray selection from the same `AnatomyPose`; verify region identity, packet target lookup for representative regions, and exactly-once parent damage delegation (Forge GameTest #415).
-- [x] Extract and test the server player-melee region resolver: eye ray, `ENTITY_REACH`, creative reach bonus, nearest OBB and block line-of-sight all feed the same selection path used by `hurtFromPart` (Forge GameTest #412).
-- [ ] Add a real networked client-side ray-selection and `Player.attack` integration test; current Forge tests verify the shared resolver and packet target object locally, not a full connected client/server attack.
+- [x] Replace the 19-region damage router with one exact head-OBB test for direct player melee and projectiles; the root remains the sole damage entity.
+- [ ] In a live dedicated-server/client world verify ordinary entity targeting, actual `Player.attack` selection against the head OBB, tracking across chunk changes, and fluid / push behavior.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 

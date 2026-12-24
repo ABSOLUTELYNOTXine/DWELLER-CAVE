@@ -7,11 +7,11 @@ import java.util.OptionalDouble;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
- * Immutable server-authored snapshot of all 19 primary anatomical regions.
- * Client interpolation, multipart placement and oriented damage selection
- * consume the same world-space centers and orientations.
+ * Immutable snapshot of the solved anatomical pose used by the procedural renderer.
+ * Physical collision is represented separately by one composite oriented head box.
  */
 final class AnatomyPose {
     record PartPose(
@@ -64,16 +64,86 @@ final class AnatomyPose {
         }
     }
 
-    private static final java.util.List<AnatomyRegion> WORLD_COLLISION_HEAD=java.util.List.of(
-        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE);
-
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
+    private final HeadCollider headCollider;
 
     private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions){
         this.frame=frame;
         this.regions=Map.copyOf(regions);
+        this.headCollider=HeadCollider.fromRegions(this.regions);
     }
+
+    record HeadCollider(AnatomyGeometry.Shape geometry,Vec3 worldCenter,
+                         Quaternionf worldOrientation){
+        HeadCollider{
+            if(geometry==null||worldCenter==null||worldOrientation==null||
+                !Double.isFinite(worldCenter.x)||!Double.isFinite(worldCenter.y)||
+                !Double.isFinite(worldCenter.z)||geometry.depth()<=0)
+                throw new IllegalArgumentException("Invalid single head collider");
+            worldOrientation=copyNormalized(worldOrientation);
+        }
+
+        @Override public Quaternionf worldOrientation(){
+            return new Quaternionf(worldOrientation);
+        }
+
+        AABB worldBounds(){
+            return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);
+        }
+
+        OptionalDouble intersectionFraction(Vec3 start,Vec3 end){
+            return AnatomyGeometry.intersectionFraction(geometry,worldCenter,worldOrientation,start,end);
+        }
+
+        HeadCollider translated(Vec3 translation){
+            return new HeadCollider(geometry,worldCenter.add(translation),worldOrientation);
+        }
+
+        boolean sweptIntersects(HeadCollider end,AABB obstacle){
+            return end!=null&&obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
+                geometry,worldCenter,end.worldCenter,worldOrientation,end.worldOrientation,obstacle);
+        }
+
+        static HeadCollider fromRegions(Map<AnatomyRegion,PartPose> regions){
+            PartPose skull=regions.get(AnatomyRegion.SKULL);
+            if(skull==null)throw new IllegalStateException("The solved skull is missing");
+            Quaternionf skullRotation=skull.worldOrientation();
+            Quaternionf inverse=new Quaternionf(skullRotation).conjugate().normalize();
+            double minX=Double.POSITIVE_INFINITY,minY=minX,minZ=minX;
+            double maxX=Double.NEGATIVE_INFINITY,maxY=maxX,maxZ=maxX;
+            for(AnatomyRegion region:java.util.List.of(
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+                PartPose part=regions.get(region);
+                if(part==null)continue;
+                AnatomyGeometry.Shape shape=part.geometry();
+                double halfX=shape.width()*.5,halfY=shape.height()*.5,halfZ=shape.depth()*.5;
+                Quaternionf rotation=part.worldOrientation();
+                for(int xSign:new int[]{-1,1})for(int ySign:new int[]{-1,1})for(int zSign:new int[]{-1,1}){
+                    Vector3f offset=rotation.transform(new Vector3f(
+                        (float)(xSign*halfX),(float)(ySign*halfY),(float)(zSign*halfZ)));
+                    Vec3 world=part.worldCenter().add(offset.x,offset.y,offset.z);
+                    Vector3f local=inverse.transform(new Vector3f(
+                        (float)(world.x-skull.worldCenter().x),
+                        (float)(world.y-skull.worldCenter().y),
+                        (float)(world.z-skull.worldCenter().z)));
+                    minX=Math.min(minX,local.x);minY=Math.min(minY,local.y);minZ=Math.min(minZ,local.z);
+                    maxX=Math.max(maxX,local.x);maxY=Math.max(maxY,local.y);maxZ=Math.max(maxZ,local.z);
+                }
+            }
+            int width=Math.max(1,(int)Math.ceil((maxX-minX)*12.0-1.0e-6));
+            int height=Math.max(1,(int)Math.ceil((maxY-minY)*12.0-1.0e-6));
+            int depth=Math.max(1,(int)Math.ceil((maxZ-minZ)*12.0-1.0e-6));
+            Vec3 localCenter=new Vec3((minX+maxX)*.5,(minY+maxY)*.5,(minZ+maxZ)*.5);
+            Vector3f worldOffset=skullRotation.transform(new Vector3f(
+                (float)localCenter.x,(float)localCenter.y,(float)localCenter.z));
+            Vec3 center=skull.worldCenter().add(worldOffset.x,worldOffset.y,worldOffset.z);
+            return new HeadCollider(new AnatomyGeometry.Shape(width,height,depth),center,skullRotation);
+        }
+    }
+
+
 
     static AnatomyPose fromBodyPose(BodyPose pose){
         BodyFrame frame=pose.frame();
@@ -182,6 +252,7 @@ final class AnatomyPose {
     }
 
     BodyFrame frame(){return frame;}
+    HeadCollider headCollider(){return headCollider;}
 
     AnatomyPose translated(Vec3 displacement){
         if(displacement==null||!Double.isFinite(displacement.x)||
@@ -238,104 +309,64 @@ final class AnatomyPose {
         return pose==null?Optional.empty():Optional.of(pose.worldBounds());
     }
 
-    /**
-     * Hard block collision is limited to SKULL, MUZZLE and BRIDGE. The moving
-     * JAW keeps its own damage OBB, but its open hinge volume overlaps the soft
-     * torso envelope and must not become a rigid world blocker. NECK, TORSO,
-     * WAIST and appendages likewise remain articulated, non-blocking geometry.
-     */
-    static java.util.List<AnatomyRegion> worldCollisionRegions(){
-        return WORLD_COLLISION_HEAD;
-    }
-
     Optional<AABB> sweptHeadBounds(Vec3 translation){
         if(translation==null||!Double.isFinite(translation.x)||
             !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
             throw new IllegalArgumentException("Non-finite head sweep translation");
-        AABB bounds=null;
-        for(AnatomyRegion region:WORLD_COLLISION_HEAD){
-            PartPose part=regions.get(region);
-            if(part==null)continue;
-            AABB start=part.worldBounds();
-            AABB end=AnatomyGeometry.worldBounds(part.geometry(),
-                part.worldCenter().add(translation),part.worldOrientation());
-            AABB swept=start.minmax(end);
-            bounds=bounds==null?swept:bounds.minmax(swept);
-        }
-        return Optional.ofNullable(bounds);
+        return Optional.of(headCollider.worldBounds().minmax(headCollider.translated(translation).worldBounds()));
     }
 
     Optional<AABB> sweptHeadBounds(AnatomyPose endPose){
         if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
-        AABB bounds=null;
-        for(AnatomyRegion region:WORLD_COLLISION_HEAD){
-            PartPose startPart=regions.get(region),endPart=endPose.regions.get(region);
-            if(startPart==null&&endPart==null)continue;
-            if(startPart==null||endPart==null)
-                throw new IllegalStateException("Head collider region changed during a movement sweep: "+region.key());
-            AnatomyGeometry.Shape shape=startPart.geometry();
-            double radius=Math.sqrt(shape.width()*shape.width()+
-                shape.height()*shape.height()+shape.depth()*shape.depth())*.5+1.0e-7;
-            Vec3 start=startPart.worldCenter(),end=endPart.worldCenter();
-            AABB swept=new AABB(
-                Math.min(start.x,end.x)-radius,Math.min(start.y,end.y)-radius,
-                Math.min(start.z,end.z)-radius,Math.max(start.x,end.x)+radius,
-                Math.max(start.y,end.y)+radius,Math.max(start.z,end.z)+radius);
-            bounds=bounds==null?swept:bounds.minmax(swept);
-        }
-        return Optional.ofNullable(bounds);
+        double radius=Math.sqrt(
+            Math.pow(headCollider.geometry().width()*.5,2)+
+            Math.pow(headCollider.geometry().height()*.5,2)+
+            Math.pow(headCollider.geometry().depth()*.5,2));
+        Vec3 start=headCollider.worldCenter(),end=endPose.headCollider.worldCenter();
+        return Optional.of(new AABB(
+            Math.min(start.x,end.x)-radius,Math.min(start.y,end.y)-radius,Math.min(start.z,end.z)-radius,
+            Math.max(start.x,end.x)+radius,Math.max(start.y,end.y)+radius,Math.max(start.z,end.z)+radius));
     }
 
     boolean sweptHeadIntersects(AnatomyPose endPose,AABB obstacle){
-        if(obstacle==null)return false;
-        if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
-        for(AnatomyRegion region:WORLD_COLLISION_HEAD){
-            PartPose startPart=regions.get(region),endPart=endPose.regions.get(region);
-            if(startPart==null&&endPart==null)continue;
-            if(startPart==null||endPart==null)
-                throw new IllegalStateException("Head collider region changed during a movement sweep: "+region.key());
-            if(AnatomyGeometry.sweptIntersectsAabb(startPart.geometry(),
-                startPart.worldCenter(),endPart.worldCenter(),
-                startPart.worldOrientation(),endPart.worldOrientation(),obstacle))return true;
-        }
-        return false;
+        return headCollider.sweptIntersects(endPose==null?null:endPose.headCollider,obstacle);
     }
 
     boolean headPathClear(AnatomyPose endPose,Iterable<AABB> obstacles){
         Optional<AABB> broad=sweptHeadBounds(endPose);
         if(broad.isEmpty())return true;
         for(AABB obstacle:obstacles){
-            if(obstacle!=null&&broad.get().intersects(obstacle)&&
-                sweptHeadIntersects(endPose,obstacle))return false;
+            if(obstacle!=null&&broad.get().intersects(obstacle)&&sweptHeadIntersects(endPose,obstacle))return false;
         }
         return true;
     }
 
     boolean sweptHeadIntersects(Vec3 translation,AABB obstacle){
-        if(obstacle==null)return false;
-        if(translation==null||!Double.isFinite(translation.x)||
-            !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
-            throw new IllegalArgumentException("Non-finite head sweep translation");
-        for(AnatomyRegion region:WORLD_COLLISION_HEAD){
-            PartPose part=regions.get(region);
-            if(part!=null&&AnatomyGeometry.sweptIntersectsAabb(
-                part.geometry(),part.worldCenter(),part.worldCenter().add(translation),
-                part.worldOrientation(),obstacle))return true;
-        }
-        return false;
+        return obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
+            headCollider.geometry(),headCollider.worldCenter(),
+            headCollider.worldCenter().add(translation),headCollider.worldOrientation(),obstacle);
     }
 
     boolean headPathClear(Vec3 translation,Iterable<AABB> obstacles){
         Optional<AABB> broad=sweptHeadBounds(translation);
         if(broad.isEmpty())return true;
         for(AABB obstacle:obstacles){
-            if(obstacle!=null&&broad.get().intersects(obstacle)&&
-                sweptHeadIntersects(translation,obstacle))return false;
+            if(obstacle!=null&&broad.get().intersects(obstacle)&&sweptHeadIntersects(translation,obstacle))return false;
         }
         return true;
     }
 
-    /** Return the nearest currently solved region along a finite world-space segment. */
+    /** Intersect the single composite head collider with a world-space segment. */
+    Optional<RayHit> rayPickHead(Vec3 worldStart,Vec3 worldEnd){
+        if(worldStart==null||worldEnd==null)return Optional.empty();
+        OptionalDouble fraction=headCollider.intersectionFraction(worldStart,worldEnd);
+        if(fraction.isEmpty())return Optional.empty();
+        double distance=fraction.getAsDouble();
+        return Optional.of(new RayHit(AnatomyRegion.SKULL,distance,
+            worldStart.add(worldEnd.subtract(worldStart).scale(distance))));
+    }
+
+    /** Return the nearest rendered anatomy region; never used for physics. */
     Optional<RayHit> rayPick(Vec3 worldStart,Vec3 worldEnd){
         if(worldStart==null||worldEnd==null)return Optional.empty();
         double nearest=Double.POSITIVE_INFINITY;

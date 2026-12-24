@@ -37,10 +37,6 @@ public final class Vorax {
     public static final Supplier<EntityType<Hunter>> TYPE=ENTITIES.register(ID,()->
         EntityType.Builder.of(Hunter::new,MobCategory.MONSTER).sized(.90f,2.94f)
         .clientTrackingRange(7).updateInterval(2).build(ID+":"+ID));
-    /** Summonable probe for validating Forge multipart selection and parent damage routing. */
-    static final Supplier<EntityType<MultipartProbe>> MULTIPART_PROBE=ENTITIES.register("multipart_probe",()->
-        EntityType.Builder.of(MultipartProbe::new,MobCategory.MISC).sized(.9f,.9f)
-        .clientTrackingRange(8).updateInterval(1).build(ID+":multipart_probe"));
     static final Supplier<EntityType<Remains>> REMAINS=ENTITIES.register("remains",()->
         EntityType.Builder.of(Remains::new,MobCategory.MISC).sized(.55f,.31f)
         .noSummon().clientTrackingRange(4).updateInterval(40).build(ID+":remains"));
@@ -87,7 +83,6 @@ public final class Vorax {
         DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,()->VoraxClient::init);
     }
     static void attributes(EntityAttributeCreationEvent event){
-        event.put(MULTIPART_PROBE.get(),net.minecraft.world.entity.animal.Pig.createAttributes().build());
         event.put(TYPE.get(),Monster.createMonsterAttributes()
             .add(Attributes.MAX_HEALTH,450).add(Attributes.ATTACK_DAMAGE,DAMAGE)
             .add(Attributes.FOLLOW_RANGE,60).add(Attributes.MOVEMENT_SPEED,.34)

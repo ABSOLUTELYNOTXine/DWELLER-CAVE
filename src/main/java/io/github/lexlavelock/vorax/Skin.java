@@ -342,15 +342,32 @@ final class Skin extends EntityRenderer<Hunter> {
         float rise=m.loom;
         float sprint=m.sprint=Mth.lerp(partial,m.gait.oldSprint,m.gait.sprint)
             *u*(1-m.settling)*(1-m.emerge)*(1-m.work)*(1-m.air)*(1-m.force);
-        // Server marks the contact tick. Keep the jaw committed through
-        // touchdown, even when several poses render between network updates.
-        float fang=h.fangTime()==0?-100:(int)h.level().getGameTime()-h.fangTime()+partial;
-        // The tracked entity renders roughly three ticks behind the
-        // server arc. Open at launch, then snap on the visible downswing.
-        float biteFrame=fang-3.15f;
-        m.leaping=Stride.ease((fang+11)/4)*Stride.ease((6-biteFrame)/5);
-        m.jawDrive=Stride.ease((fang+4)/5)*Stride.ease((4.7f-biteFrame)/4);
-        m.fangClose=Stride.ease((biteFrame+.72f)/1.55f);
+        // Reuse the existing procedural throw pose, but hold it for the
+        // complete airborne interval. Recovery begins only after block contact.
+        if(h.action()==Hunter.OBSTACLE_JUMP){
+            m.obstacleJumpPose=true;
+            m.leaping=1;
+            m.jawDrive=1;
+            m.fangClose=0;
+        }else if(m.obstacleJumpPose){
+            if(m.action==Hunter.LAND){
+                float recovery=Stride.ease((t-m.actionStart)/9f);
+                m.leaping=1-recovery;
+                m.jawDrive=1-recovery;
+                m.fangClose=recovery;
+                if(recovery>=1)m.obstacleJumpPose=false;
+            }else{
+                m.leaping=1;
+                m.jawDrive=1;
+                m.fangClose=0;
+            }
+        }else{
+            float fang=h.fangTime()==0?-100:(int)h.level().getGameTime()-h.fangTime()+partial;
+            float biteFrame=fang-3.15f;
+            m.leaping=Stride.ease((fang+11)/4)*Stride.ease((6-biteFrame)/5);
+            m.jawDrive=Stride.ease((fang+4)/5)*Stride.ease((4.7f-biteFrame)/4);
+            m.fangClose=Stride.ease((biteFrame+.72f)/1.55f);
+        }
         m.bound=Stride.ease(Mth.lerp(partial,m.gait.oldBound,m.gait.bound))
             *u*(1-m.slope)*(1-m.settling)*(1-m.emerge)*(1-m.work);
         if(h.action()!=Hunter.IDLE)m.bound*=1-Stride.ease((t-m.actionStart)/3);
