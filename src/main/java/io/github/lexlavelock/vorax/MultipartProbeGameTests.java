@@ -238,7 +238,6 @@ public final class MultipartProbeGameTests {
             net.minecraft.core.Direction front=net.minecraft.core.Direction.SOUTH;
             Corner corner=new Corner(feet,front,1);
             BlockPos localWall=localFeet.relative(front,2);
-            BlockPos wall=feet.relative(front,2);
 
             helper.setBlock(localFeet.below(),Blocks.STONE.defaultBlockState());
             helper.setBlock(localWall.above(),Blocks.STONE.defaultBlockState());
