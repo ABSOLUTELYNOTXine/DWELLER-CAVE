@@ -1,9 +1,12 @@
 package io.github.lexlavelock.vorax;
 
 import io.netty.buffer.Unpooled;
+import com.mojang.authlib.GameProfile;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
@@ -12,6 +15,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.entity.PartEntity;
@@ -29,6 +34,19 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class MultipartProbeGameTests {
     private static final org.slf4j.Logger LOGGER =
         org.slf4j.LoggerFactory.getLogger(MultipartProbeGameTests.class);
+
+    private static final class SurvivalTestPlayer extends ServerPlayer {
+        SurvivalTestPlayer(ServerLevel level){
+            this(level,new GameProfile(UUID.randomUUID(),"vorax-gametest-survival"));
+        }
+
+        private SurvivalTestPlayer(ServerLevel level,GameProfile profile){
+            super(level.getServer(),level,profile,CommonListenerCookie.createInitial(profile,false).clientInformation());
+        }
+
+        @Override public boolean isSpectator(){return false;}
+        @Override public boolean isCreative(){return false;}
+    }
 
     private MultipartProbeGameTests() {}
 
@@ -477,6 +495,69 @@ public final class MultipartProbeGameTests {
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage");
             helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 320)
+    public static void hunterTraversesFloorWallAndCeilingInWorld(GameTestHelper helper) {
+        for(int x=1;x<=10;x++){
+            for(int z=1;z<=9;z++){
+                helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+            }
+        }
+        for(int y=2;y<=5;y++)for(int z=1;z<=9;z++)
+            helper.setBlock(new BlockPos(5,y,z),Blocks.STONE.defaultBlockState());
+
+        BlockPos start=helper.absolutePos(new BlockPos(2,2,5));
+        BlockPos end=helper.absolutePos(new BlockPos(3,5,2));
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(2,2,5));
+        SurvivalTestPlayer prey=new SurvivalTestPlayer(helper.getLevel());
+        prey.setPos(helper.absolutePos(new BlockPos(8,2,5)).getX()+.5,
+            helper.absolutePos(new BlockPos(8,2,5)).getY(),
+            helper.absolutePos(new BlockPos(8,2,5)).getZ()+.5);
+
+        helper.runAtTickTime(1,()->{
+            Surface.Route route=new Surface(helper.getLevel()).find(start,end,false,512);
+            require(route.reached(),"The integration route must reach the far ceiling cell.");
+            Set<Direction> plannedFaces=new HashSet<>();
+            for(Surface.Step step:route.steps())plannedFaces.add(step.face());
+            require(plannedFaces.contains(Direction.DOWN)&&plannedFaces.contains(Direction.EAST)&&
+                    plannedFaces.contains(Direction.UP),
+                "The integration route must include floor, east-wall and ceiling support faces.");
+
+            hunter.prepare(prey);
+            hunter.approach(route);
+            require(!hunter.isRemoved()&&hunter.isAlive(),"The Hunter must remain active before route execution.");
+            String routeSummary=route.steps().toString();
+            Set<Direction> observedFaces=new HashSet<>();
+            double[] maxDisplacement={0};
+            for(int tick=2;tick<=260;tick++){
+                int sampleTick=tick;
+                helper.runAtTickTime(sampleTick,()->{
+                    observedFaces.add(hunter.side());
+                    maxDisplacement[0]=Math.max(maxDisplacement[0],hunter.position().distanceToSqr(
+                        new Vec3(start.getX()+.5,start.getY(),start.getZ()+.5)));
+                    if(sampleTick==260){
+                        String state="planned="+plannedFaces+" observed="+observedFaces+
+                            " position="+hunter.position()+" side="+hunter.side()+
+                            " distanceSquared="+maxDisplacement[0]+" report="+hunter.report()+
+                            " route="+routeSummary;
+                        require(hunter.isAlive(),"The Hunter died during surface traversal: "+state);
+                        require(maxDisplacement[0]>4.0,
+                            "The live Hunter controller did not make sustained progress: "+state);
+                        require(observedFaces.contains(Direction.DOWN)&&
+                                observedFaces.contains(Direction.EAST)&&
+                                observedFaces.contains(Direction.UP),
+                            "The live Hunter did not retain floor, wall and ceiling contact: "+state);
+                        require(hunter.side()==Direction.UP,
+                            "The Hunter did not finish on the ceiling support: "+state);
+                        LOGGER.info("VORAX_GAMETEST_PASS: hunterTraversesFloorWallAndCeilingInWorld");
+                        helper.succeed();
+                    }
+                });
+            }
         });
     }
 
