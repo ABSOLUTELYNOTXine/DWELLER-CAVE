@@ -168,6 +168,12 @@ final class BodyPose {
 
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action,int supportMask){
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,
+                BodySupport.Sample.fromMask(supportMask));
+        }
+
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action,BodySupport.Sample support){
             BodyPose base=rest(frame,posture);
             if(previousFrame!=null&&previousFrame.up().dot(frame.up())<.9999){
                 // Preserve the world-space spring displacement and velocity when
@@ -191,7 +197,9 @@ final class BodyPose {
                 headTurnMomentum*=.35;
             }
             previousFrame=frame;
-            Vec3 supportBalance=BodySupport.balance(supportMask);
+            BodySupport.Load supportLoad=BodySupport.load(support);
+            Vec3 supportBalance=supportLoad.translation();
+            Vec3 supportRotation=supportLoad.rotation();
             if(!postureAnchorsInitialized){
                 postureTorso=base.torso.localCenter;
                 postureNeck=base.neck.localCenter;
@@ -291,15 +299,18 @@ final class BodyPose {
             Vec3 headRotationTarget=new Vec3(
                 clamp(-forward*.026+reach*.16,-.12,.12),
                 clamp(headTurnMomentum*.11,-.18,.18),
-                clamp(-turnMomentum*.05-lateral*.025,-.11,.11));
+                clamp(-turnMomentum*.05-lateral*.025,-.11,.11))
+                .add(supportRotation.scale(.10));
             Vec3 neckRotationTarget=new Vec3(
                 -forward*.014+reach*.045,
                 turnMomentum*.052+headTurnMomentum*.035,
-                -lateral*.022+supportBalance.x*.035);
+                -lateral*.022+supportBalance.x*.035)
+                .add(supportRotation.scale(.28));
             Vec3 torsoRotationTarget=new Vec3(
                 -braking*.018,
                 turnMomentum*.032,
-                -lateralShift*.032+supportBalance.x*.06);
+                -lateralShift*.032+supportBalance.x*.06)
+                .add(supportRotation.scale(.55));
 
             Spring headRot=spring(headRotation,headRotationVelocity,headRotationTarget,.25,.69,.12,.30);
             Vec3 headAngularAcceleration=headRot.velocity.subtract(headRotationVelocity);
