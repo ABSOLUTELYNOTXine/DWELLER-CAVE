@@ -2562,9 +2562,9 @@ public final class Hunter extends Monster {
             if(edge!=null&&!new Surface(level()).open(start)){edge=null;start=blockPosition();}
             Surface graph=new Surface(level());
             BlockPos end=goal;
-            if((phase()==Phase.HUNT||closing)&&ambush==null&&graph.open(goal)&&!graph.floor(goal)){
-                // A jumping player's feet, or a sound above a step, need
-                // a walkable destination rather than a wall attachment.
+            if((phase()==Phase.HUNT||closing)&&ambush==null&&graph.open(goal)&&graph.support(goal)==0){
+                // Project only unsupported airborne targets to a floor cell.
+                // A valid wall or ceiling support is an intentional route target.
                 BlockPos landing=graph.nearFloor(goal,2);
                 if(landing!=null)end=landing;
             }
