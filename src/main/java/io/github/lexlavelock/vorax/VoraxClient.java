@@ -1,5 +1,6 @@
 package io.github.lexlavelock.vorax;
 
+import net.minecraft.client.renderer.entity.PigRenderer;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
