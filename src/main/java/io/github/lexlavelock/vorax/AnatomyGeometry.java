@@ -143,12 +143,48 @@ final class AnatomyGeometry {
      */
     static boolean sweptIntersectsAabb(Shape shape,Vec3 start,Vec3 end,
                                        Quaternionf orientation,AABB other){
+        return sweepFixedOrientation(shape,start,end,orientation,other,0);
+    }
+
+    /**
+     * Continuous sweep while both the center and orientation move. Quaternion
+     * interpolation follows the shortest arc. Each sub-interval is expanded
+     * by the maximum vertex displacement from its midpoint orientation, making
+     * the piece conservative rather than sampling a potentially missed hit.
+     */
+    static boolean sweptIntersectsAabb(Shape shape,Vec3 start,Vec3 end,
+                                       Quaternionf startOrientation,Quaternionf endOrientation,
+                                       AABB other){
         if(other==null||shape.depth()<=0)return false;
         if(!finite(start)||!finite(end))
             throw new IllegalArgumentException("Non-finite swept anatomy center");
+        Quaternionf from=normalized(startOrientation),to=normalized(endOrientation);
+        double cosine=Math.min(1.0,Math.abs(from.dot(to)));
+        double totalAngle=2*Math.acos(cosine);
+        int segments=Math.max(1,(int)Math.ceil(totalAngle/.08));
+        double boundingRadius=Math.sqrt(
+            square(shape.width()*.5)+square(shape.height()*.5)+square(shape.depth()*.5));
+        double segmentAngle=totalAngle/segments;
+        double rotationalAllowance=2*boundingRadius*Math.sin(segmentAngle*.25);
+        for(int i=0;i<segments;i++){
+            double first=(double)i/segments,second=(double)(i+1)/segments;
+            double middle=(first+second)*.5;
+            Quaternionf rotation=new Quaternionf(from).slerp(to,(float)middle).normalize();
+            if(sweepFixedOrientation(shape,start.lerp(end,first),start.lerp(end,second),
+                    rotation,other,rotationalAllowance))return true;
+        }
+        return false;
+    }
+
+    private static boolean sweepFixedOrientation(Shape shape,Vec3 start,Vec3 end,
+                                                  Quaternionf orientation,AABB other,
+                                                  double extraRadius){
+        if(other==null||shape.depth()<=0)return false;
+        if(!finite(start)||!finite(end)||!Double.isFinite(extraRadius)||extraRadius<0)
+            throw new IllegalArgumentException("Invalid swept anatomy query");
         Quaternionf rotation=normalized(orientation);
         AABB broad=worldBounds(shape,start,rotation).minmax(worldBounds(shape,end,rotation));
-        if(!broad.intersects(other))return false;
+        if(!broad.inflate(extraRadius).intersects(other))return false;
 
         Vector3f localX=rotation.transform(new Vector3f(1,0,0));
         Vector3f localY=rotation.transform(new Vector3f(0,1,0));
@@ -189,7 +225,7 @@ final class AnatomyGeometry {
                 halfBox[2]*Math.abs(axis.dot(boxAxes[2]))+
                 halfWorld[0]*Math.abs(axis.x)+
                 halfWorld[1]*Math.abs(axis.y)+
-                halfWorld[2]*Math.abs(axis.z);
+                halfWorld[2]*Math.abs(axis.z)+extraRadius;
             double separation=offset.dot(axis);
             double velocity=displacement.dot(axis);
             if(Math.abs(velocity)<1.0e-10){
@@ -206,6 +242,8 @@ final class AnatomyGeometry {
         }
         return enter<=1+SAT_EPSILON&&exit>=-SAT_EPSILON;
     }
+
+    private static double square(double value){return value*value;}
 
     /** Exact point containment in the oriented local box, not its broad AABB. */
     static boolean contains(Shape shape,Vec3 center,Quaternionf orientation,Vec3 worldPoint){
