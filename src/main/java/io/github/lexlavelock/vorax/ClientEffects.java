@@ -20,7 +20,7 @@ final class ClientEffects {
     private static final java.util.WeakHashMap<net.minecraft.world.entity.player.Player,Integer> recoveries=new java.util.WeakHashMap<>();
     private static final class Drops {
         static Method config,enabled,amount,dripping,threshold,frequency,intensity,window;
-        static Method entityDrips,environmentalNoBleed,entityIntensity,emit;
+        static Method entityDrips,environmentalNoBleed,entityIntensity,bloodKind,emit;
         static SimpleParticleType type;
         static {
             if(ModList.get().isLoaded("simpleblood"))try{
@@ -37,6 +37,7 @@ final class ClientEffects {
                 entityDrips=simpleBlood.getMethod("shouldEntityDripAtLowHealth",LivingEntity.class);
                 environmentalNoBleed=simpleBlood.getMethod("isEnvironmentalNoBleed",LivingEntity.class);
                 entityIntensity=simpleBlood.getMethod("getDripIntensityMultiplier",LivingEntity.class);
+                bloodKind=simpleBlood.getMethod("bloodKindOf",LivingEntity.class);
                 emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emit",
                     ClientLevel.class,SimpleParticleType.class,double.class,double.class,double.class,double.class,double.class,double.class);
                 var key=new ResourceLocation("simpleblood","blood_drip");
@@ -110,9 +111,11 @@ final class ClientEffects {
             float frequency=(float)Drops.frequency.invoke(config);
             float intensity=(float)Drops.intensity.invoke(config);
             intensity*=((Number)Drops.entityIntensity.invoke(null,hunter)).floatValue();
+            Object bloodKind=Drops.bloodKind.invoke(null,hunter);
             long damageWindow=((Number)Drops.window.invoke(config)).longValue();
             float healthPercent=hunter.getHealth()/hunter.getMaxHealth();
             if(amount<=0||threshold<=0||frequency<=0||intensity<=0||healthPercent>threshold||
+                "POWDER".equals(String.valueOf(bloodKind))||
                 !hunter.hasRecentBloodDamage(damageWindow)||
                 !(boolean)Drops.entityDrips.invoke(null,hunter)||
                 (boolean)Drops.environmentalNoBleed.invoke(null,hunter))return;

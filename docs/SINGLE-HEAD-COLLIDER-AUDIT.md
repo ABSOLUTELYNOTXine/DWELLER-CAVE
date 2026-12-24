@@ -23,7 +23,7 @@ The runtime controller integrates horizontal velocity and gravity. It does not u
 
 ## Optional Simple Blood integration
 
-`ClientEffects.lip` runs at the rendered lower-jaw matrix. It checks the `simpleblood` mod ID, resolves the registered `simpleblood:blood_drip` particle, and calls Simple Blood's standard `ClientBloodParticleSpawner.emit` drip overload, the same low-health emission path used by its 1.21.1 NeoForge client. The integration follows the mod's global enable, low-health threshold, recent-damage window, drip-frequency and drip-intensity settings. If Simple Blood is absent, disabled, or its particle/API is unavailable, DWELLER-CAVE emits no blood particle at all. No substitute particle, Simple Blood source, or asset is bundled.
+`ClientEffects.lip` runs at the rendered lower-jaw matrix. It checks the `simpleblood` mod ID, resolves the registered `simpleblood:blood_drip` particle, and calls Simple Blood's standard `ClientBloodParticleSpawner.emit` drip overload, the same low-health emission path used by its 1.21.1 NeoForge client. The integration follows the mod's global enable, low-health threshold, recent-damage window, drip-frequency and per-entity drip-intensity settings, plus each entity's low-health-drip permission and environmental no-bleed rule. Powder-type blood is not emitted. If Simple Blood is absent, disabled, or its particle/API is unavailable, DWELLER-CAVE emits no blood particle at all. No substitute particle, Simple Blood source, or asset is bundled.
 
 ## Automated checks required for this change
 
