@@ -75,6 +75,176 @@ final class AnatomyGeometry {
             center.x+ex,center.y+ey,center.z+ez);
     }
 
+    private static final double SAT_EPSILON=1.0e-8;
+
+    /**
+     * Exact oriented-box versus world AABB overlap. The world-axis bounds are
+     * only a broad-phase rejection; all fifteen separating axes determine the
+     * final result so rotated body parts do not collide with empty AABB corners.
+     */
+    static boolean intersectsAabb(Shape shape,Vec3 center,Quaternionf orientation,AABB other){
+        if(other==null||shape.depth()<=0)return false;
+        if(!finite(center))throw new IllegalArgumentException("Non-finite anatomy center");
+        Quaternionf rotation=normalized(orientation);
+        if(!worldBounds(shape,center,rotation).intersects(other))return false;
+
+        Vector3f x=rotation.transform(new Vector3f(1,0,0));
+        Vector3f y=rotation.transform(new Vector3f(0,1,0));
+        Vector3f z=rotation.transform(new Vector3f(0,0,1));
+        double[][] r={
+            {x.x,x.y,x.z},
+            {y.x,y.y,y.z},
+            {z.x,z.y,z.z}
+        };
+        double[][] absR=new double[3][3];
+        for(int i=0;i<3;i++)
+            for(int j=0;j<3;j++)absR[i][j]=Math.abs(r[i][j])+SAT_EPSILON;
+
+        double[] a={shape.width()*.5,shape.height()*.5,shape.depth()*.5};
+        double[] b={other.getXsize()*.5,other.getYsize()*.5,other.getZsize()*.5};
+        Vec3 boxCenter=other.getCenter();
+        double dx=boxCenter.x-center.x,dy=boxCenter.y-center.y,dz=boxCenter.z-center.z;
+        double[] t={
+            dx*r[0][0]+dy*r[0][1]+dz*r[0][2],
+            dx*r[1][0]+dy*r[1][1]+dz*r[1][2],
+            dx*r[2][0]+dy*r[2][1]+dz*r[2][2]
+        };
+
+        for(int i=0;i<3;i++){
+            double radiusB=b[0]*absR[i][0]+b[1]*absR[i][1]+b[2]*absR[i][2];
+            if(Math.abs(t[i])>a[i]+radiusB+SAT_EPSILON)return false;
+        }
+
+        for(int j=0;j<3;j++){
+            double projection=Math.abs(t[0]*r[0][j]+t[1]*r[1][j]+t[2]*r[2][j]);
+            double radiusA=a[0]*absR[0][j]+a[1]*absR[1][j]+a[2]*absR[2][j];
+            if(projection>radiusA+b[j]+SAT_EPSILON)return false;
+        }
+
+        for(int i=0;i<3;i++){
+            int i1=(i+1)%3,i2=(i+2)%3;
+            for(int j=0;j<3;j++){
+                int j1=(j+1)%3,j2=(j+2)%3;
+                double radiusA=a[i1]*absR[i2][j]+a[i2]*absR[i1][j];
+                double radiusB=b[j1]*absR[i][j2]+b[j2]*absR[i][j1];
+                double projection=Math.abs(t[i2]*r[i1][j]-t[i1]*r[i2][j]);
+                if(projection>radiusA+radiusB+SAT_EPSILON)return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Continuous translational sweep of a fixed-orientation OBB against a
+     * world AABB. The fifteen SAT axes are projected through the entire
+     * translation interval, so a thin obstacle cannot be skipped between
+     * the start and end poses. Rotation is intentionally fixed for this
+     * primitive; callers with changing orientation must subdivide/rebase it.
+     */
+    static boolean sweptIntersectsAabb(Shape shape,Vec3 start,Vec3 end,
+                                       Quaternionf orientation,AABB other){
+        return sweepFixedOrientation(shape,start,end,orientation,other,0);
+    }
+
+    /**
+     * Continuous sweep while both the center and orientation move. Quaternion
+     * interpolation follows the shortest arc. Each sub-interval is expanded
+     * by the maximum vertex displacement from its midpoint orientation, making
+     * the piece conservative rather than sampling a potentially missed hit.
+     */
+    static boolean sweptIntersectsAabb(Shape shape,Vec3 start,Vec3 end,
+                                       Quaternionf startOrientation,Quaternionf endOrientation,
+                                       AABB other){
+        if(other==null||shape.depth()<=0)return false;
+        if(!finite(start)||!finite(end))
+            throw new IllegalArgumentException("Non-finite swept anatomy center");
+        Quaternionf from=normalized(startOrientation),to=normalized(endOrientation);
+        double cosine=Math.min(1.0,Math.abs(from.dot(to)));
+        double totalAngle=2*Math.acos(cosine);
+        int segments=Math.max(1,(int)Math.ceil(totalAngle/.08));
+        double boundingRadius=Math.sqrt(
+            square(shape.width()*.5)+square(shape.height()*.5)+square(shape.depth()*.5));
+        double segmentAngle=totalAngle/segments;
+        double rotationalAllowance=2*boundingRadius*Math.sin(segmentAngle*.25);
+        for(int i=0;i<segments;i++){
+            double first=(double)i/segments,second=(double)(i+1)/segments;
+            double middle=(first+second)*.5;
+            Quaternionf rotation=new Quaternionf(from).slerp(to,(float)middle).normalize();
+            if(sweepFixedOrientation(shape,start.lerp(end,first),start.lerp(end,second),
+                    rotation,other,rotationalAllowance))return true;
+        }
+        return false;
+    }
+
+    private static boolean sweepFixedOrientation(Shape shape,Vec3 start,Vec3 end,
+                                                  Quaternionf orientation,AABB other,
+                                                  double extraRadius){
+        if(other==null||shape.depth()<=0)return false;
+        if(!finite(start)||!finite(end)||!Double.isFinite(extraRadius)||extraRadius<0)
+            throw new IllegalArgumentException("Invalid swept anatomy query");
+        Quaternionf rotation=normalized(orientation);
+        AABB broad=worldBounds(shape,start,rotation).minmax(worldBounds(shape,end,rotation));
+        if(!broad.inflate(extraRadius).intersects(other))return false;
+
+        Vector3f localX=rotation.transform(new Vector3f(1,0,0));
+        Vector3f localY=rotation.transform(new Vector3f(0,1,0));
+        Vector3f localZ=rotation.transform(new Vector3f(0,0,1));
+        Vec3[] boxAxes={
+            new Vec3(localX.x,localX.y,localX.z),
+            new Vec3(localY.x,localY.y,localY.z),
+            new Vec3(localZ.x,localZ.y,localZ.z)
+        };
+        Vec3[] worldAxes={new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1)};
+        Vec3[] axes=new Vec3[15];
+        int count=0;
+        for(Vec3 axis:boxAxes)axes[count++]=axis;
+        for(Vec3 axis:worldAxes)axes[count++]=axis;
+        for(Vec3 boxAxis:boxAxes){
+            for(Vec3 worldAxis:worldAxes){
+                Vec3 cross=boxAxis.cross(worldAxis);
+                double lengthSquared=cross.lengthSqr();
+                if(lengthSquared>1.0e-12)axes[count++]=cross.scale(1.0/Math.sqrt(lengthSquared));
+            }
+        }
+
+        double[] halfBox={
+            shape.width()*.5,shape.height()*.5,shape.depth()*.5
+        };
+        double[] halfWorld={
+            other.getXsize()*.5,other.getYsize()*.5,other.getZsize()*.5
+        };
+        Vec3 otherCenter=other.getCenter();
+        Vec3 displacement=end.subtract(start);
+        Vec3 offset=otherCenter.subtract(start);
+        double enter=0,exit=1;
+
+        for(int i=0;i<count;i++){
+            Vec3 axis=axes[i];
+            double radius=halfBox[0]*Math.abs(axis.dot(boxAxes[0]))+
+                halfBox[1]*Math.abs(axis.dot(boxAxes[1]))+
+                halfBox[2]*Math.abs(axis.dot(boxAxes[2]))+
+                halfWorld[0]*Math.abs(axis.x)+
+                halfWorld[1]*Math.abs(axis.y)+
+                halfWorld[2]*Math.abs(axis.z)+extraRadius;
+            double separation=offset.dot(axis);
+            double velocity=displacement.dot(axis);
+            if(Math.abs(velocity)<1.0e-10){
+                if(Math.abs(separation)>radius+SAT_EPSILON)return false;
+                continue;
+            }
+            double first=(separation-radius)/velocity;
+            double second=(separation+radius)/velocity;
+            if(first>second){double swap=first;first=second;second=swap;}
+            enter=Math.max(enter,first);
+            exit=Math.min(exit,second);
+            if(enter>exit+SAT_EPSILON)return false;
+            if(exit<0||enter>1)return false;
+        }
+        return enter<=1+SAT_EPSILON&&exit>=-SAT_EPSILON;
+    }
+
+    private static double square(double value){return value*value;}
+
     /** Exact point containment in the oriented local box, not its broad AABB. */
     static boolean contains(Shape shape,Vec3 center,Quaternionf orientation,Vec3 worldPoint){
         if(!finite(center)||!finite(worldPoint))return false;
