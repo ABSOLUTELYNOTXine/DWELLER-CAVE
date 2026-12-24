@@ -361,6 +361,7 @@ public final class Hunter extends Monster {
     private int nextIdleWander;
     private BlockPos lastWanderGoal;
     private Vec3 previousPosePosition;
+    private int bodyPoseUpdateTick=Integer.MIN_VALUE;
     private final HunterPart headPart,neckPart,torsoPart;
     private final PartEntity<?>[] multipartParts;
 
@@ -465,9 +466,15 @@ public final class Hunter extends Monster {
             entityData.set(accessor,new org.joml.Vector3f((float)local.x,(float)local.y,(float)local.z));
     }
     private void updateBodyPose(){
+        updateBodyPose(null);
+    }
+    private void updateBodyPose(Vec3 predictedMovement){
+        if(bodyPoseUpdateTick==tickCount)return;
+        bodyPoseUpdateTick=tickCount;
         Vec3 current=position();
-        Vec3 movement=previousPosePosition==null||current.distanceToSqr(previousPosePosition)>64
-            ?Vec3.ZERO:current.subtract(previousPosePosition);
+        Vec3 movement=predictedMovement!=null?predictedMovement:
+            previousPosePosition==null||current.distanceToSqr(previousPosePosition)>64
+                ?Vec3.ZERO:current.subtract(previousPosePosition);
         previousPosePosition=current;
         BodyFrame frame=BodyFrame.of(current,side(),getYRot(),aim());
         Vec3 localMovement=frame.vectorToLocal(movement);
@@ -2363,8 +2370,6 @@ public final class Hunter extends Monster {
                 (rimAge()<=LET_GO+STAGGER&&(!sturdy(rimBlock(rimLead()),rimDirection())||!sturdy(rimBlock(-rimLead()),Direction.UP)||
                 intent.dot(Vec3.atLowerCornerOf(rimDirection().getNormal()))<-.001))))entityData.set(RIM_INFO,-1);
         fit(intent,surface);
-        AnatomyPose movementEndPose=movementStartPose.rebasedTo(
-            BodyFrame.of(position(),side(),getYRot(),aim()));
         boolean surge=phase()==Phase.HUNT&&action()==IDLE&&visible&&tickCount<untilBound&&
             body()==LOOM&&entry()==0&&!bracing()&&grade()==0&&surface==Direction.DOWN&&
             intent.horizontalDistanceSqr()>.027&&position().distanceToSqr(lastKnown)>4.8*4.8;
@@ -2391,6 +2396,8 @@ public final class Hunter extends Monster {
                     else if(space(getBoundingBox().expandTowards(z)))step=z;
                 }
             }
+            updateBodyPose(step);
+            AnatomyPose movementEndPose=bodyPose().anatomy();
             if(step.lengthSqr()>0&&level().hasChunkAt(BlockPos.containing(origin.add(step)))){
                 AnatomyCollision.Movement movement=AnatomyCollision.moveHeadLimitedDetailed(
                     level(),this,movementStartPose,movementEndPose,step);
@@ -2404,10 +2411,13 @@ public final class Hunter extends Monster {
                 lastHeadActual=Vec3.ZERO;
                 lastHeadContact=null;
             }
+            previousPosePosition=position();
             if(origin.distanceToSqr(position())<.00005){
                 nextPullMark=0;
                 if(++stalls>3){clearPath();stalls=0;unreachable++;if(unreachable>=3)nextChoice=0;}
             }else stalls=0;
+        }else{
+            updateBodyPose(Vec3.ZERO);
         }
         int mark=intent.lengthSqr()>0&&action()==IDLE&&!bracing()&&surface==Direction.DOWN?nextPullMark:0;
         // A route refresh can pause motion for a tick. Hold the loaded
