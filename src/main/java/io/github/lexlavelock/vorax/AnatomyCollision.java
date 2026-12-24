@@ -1,5 +1,7 @@
 package io.github.lexlavelock.vorax;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -18,6 +20,61 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 final class AnatomyCollision {
     private AnatomyCollision(){}
+
+    /**
+     * Clip one proposed root translation against the solved head assembly.
+     * World block shapes are collected once for the full swept broad phase;
+     * a bounded binary search then finds the longest safe prefix.
+     */
+    static Vec3 clipTranslation(Level level,Entity entity,AnatomyPose pose,Vec3 proposed){
+        if(level==null||entity==null||pose==null||proposed==null||
+            !Double.isFinite(proposed.x)||!Double.isFinite(proposed.y)||!Double.isFinite(proposed.z))
+            throw new IllegalArgumentException("Head movement clipping requires finite inputs");
+        if(proposed.lengthSqr()<1.0e-12)return Vec3.ZERO;
+
+        Optional<AABB> optionalBounds=pose.sweptHeadBounds(proposed);
+        if(optionalBounds.isEmpty())return proposed;
+        AABB sweptBounds=optionalBounds.get();
+        if(!level.getWorldBorder().isWithinBounds(sweptBounds))return Vec3.ZERO;
+        if(!loaded(level,sweptBounds))return Vec3.ZERO;
+
+        List<AABB> obstacles=new ArrayList<>();
+        for(VoxelShape shape:level.getBlockCollisions(entity,sweptBounds)){
+            if(shape.isEmpty())continue;
+            shape.forAllBoxes((minX,minY,minZ,maxX,maxY,maxZ)->{
+                AABB obstacle=new AABB(minX,minY,minZ,maxX,maxY,maxZ);
+                if(sweptBounds.intersects(obstacle))obstacles.add(obstacle);
+            });
+        }
+
+        if(pose.headPathClear(proposed,obstacles))return proposed;
+        if(!pose.headPathClear(Vec3.ZERO,obstacles))return Vec3.ZERO;
+
+        double low=0,high=1;
+        for(int i=0;i<12;i++){
+            double middle=(low+high)*.5;
+            Vec3 candidate=proposed.scale(middle);
+            if(pose.headPathClear(candidate,obstacles))low=middle;
+            else high=middle;
+        }
+        double length=proposed.length();
+        double safeFraction=Math.max(0,low-Math.min(low,.001/length));
+        return proposed.scale(safeFraction);
+    }
+
+    private static boolean loaded(Level level,AABB bounds){
+        int minChunkX=Mth.floor(bounds.minX)>>4;
+        int maxChunkX=Mth.floor(bounds.maxX)>>4;
+        int minChunkZ=Mth.floor(bounds.minZ)>>4;
+        int maxChunkZ=Mth.floor(bounds.maxZ)>>4;
+        int sampleY=Mth.floor(bounds.minY);
+        for(int chunkX=minChunkX;chunkX<=maxChunkX;chunkX++){
+            for(int chunkZ=minChunkZ;chunkZ<=maxChunkZ;chunkZ++){
+                if(!level.hasChunkAt(new BlockPos(chunkX<<4,sampleY,chunkZ<<4)))return false;
+            }
+        }
+        return true;
+    }
 
     static boolean headPathClear(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
         if(level==null||entity==null||pose==null)
