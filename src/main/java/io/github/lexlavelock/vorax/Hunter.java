@@ -234,6 +234,7 @@ public final class Hunter extends Monster {
     private Corner corner;
     private BlockPos lastCorner;
     private boolean microPeek;
+    private int microPeekFreezeUntil;
     private int nextCover,exposeAt,coverUntil,withdrawUntil,uprightAfter;
     public static final int BITE_CONTACT=12, SNAP_TIME=25;
     public int peekSide(){return Integer.signum(entityData.get(PEEK));}
@@ -1483,7 +1484,7 @@ public final class Hunter extends Monster {
     private void tuckAway(){
         if(corner!=null)lastCorner=corner.feet();
         if(peekSide()!=0)withdrawUntil=tickCount+24;
-        corner=null;exposeAt=0;microPeek=false;entityData.set(PEEK,0);
+        corner=null;exposeAt=0;microPeek=false;microPeekFreezeUntil=0;entityData.set(PEEK,0);
     }
     private boolean seekCover(boolean aggressiveMicroPeek){
         nextCover=tickCount+54+random.nextInt(22);
@@ -1499,7 +1500,7 @@ public final class Hunter extends Monster {
         if(!route.reached()||route.steps().size()>16)return false;
         double floor=Math.min(11.7,position().distanceTo(lastKnown)-.25);
         for(var step:route.steps())if(step.face()!=Direction.DOWN||Vec3.atBottomCenterOf(step.pos()).distanceTo(lastKnown)<floor)return false;
-        clearPath();corner=choice;microPeek=flankBias;cling=false;unreachable=0;connected=true;
+        clearPath();corner=choice;microPeek=flankBias;microPeekFreezeUntil=0;cling=false;unreachable=0;connected=true;
         goal=planned=choice.feet();path=route.steps();nextPlan=tickCount+30;
         coverUntil=tickCount+162;eyeTicks=0;creepUntil=0;
         return true;
@@ -1523,6 +1524,14 @@ public final class Hunter extends Monster {
         }
         clearPath();faceCover();
         if(!stable()||body()!=LOOM&&body()!=TALL)return true;
+        if(microPeek&&microPeekFreezeUntil>0){
+            intent=Vec3.ZERO;
+            if(tickCount>=microPeekFreezeUntil){
+                tuckAway();
+                challenge();
+            }
+            return true;
+        }
         if(exposeAt==0){
             exposeAt=tickCount+BehaviorRules.cornerPeekDelay(temperament(),random.nextInt(10));
             coverUntil=exposeAt+BehaviorRules.cornerPeekDuration(temperament(),random.nextInt(45));
@@ -1531,9 +1540,13 @@ public final class Hunter extends Monster {
         if(tickCount>=exposeAt-plantLead&&peekSide()==0)plantAtCorner();
         if(tickCount>=exposeAt+13&&eyeContact(gap))eyeTicks++;
         else eyeTicks=0;
-        if(microPeek&&eyeTicks>=BehaviorRules.cornerPeekNoticeTicks(temperament())){
-            tuckAway();
-            challenge();
+        if(microPeek&&eyeTicks>=BehaviorRules.cornerPeekNoticeTicks(temperament())&&
+            microPeekFreezeUntil==0){
+            microPeekFreezeUntil=tickCount+BehaviorRules.cornerPeekFreezeTicks();
+            coverUntil=Math.max(coverUntil,microPeekFreezeUntil+1);
+            intent=Vec3.ZERO;
+            act(IDLE,0);
+            faceCover();
             return true;
         }
         if(!microPeek&&eyeTicks>=BehaviorRules.cornerPeekNoticeTicks(temperament())&&

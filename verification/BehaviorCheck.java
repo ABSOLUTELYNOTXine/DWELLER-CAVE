@@ -979,6 +979,10 @@ public final class BehaviorCheck {
                 BehaviorRules.cornerPeekNoticeTicks(ordinary)==12&&
                 BehaviorRules.cornerPeekNoticeTicks(aggressive)==3,
             "aggressive micro appearances must react quickly to mutual eye contact");
+        require(BehaviorRules.cornerPeekFreezeTicks()==6&&
+                BehaviorRules.cornerPeekNoticeTicks(aggressive)+
+                    BehaviorRules.cornerPeekFreezeTicks()<=24-13,
+            "the short mutual-gaze freeze must fit within the minimum visible micro-peek window");
         require(BehaviorRules.aggressiveMicroPeekRetryDelay()==28,
             "an unseen micro peek must allow the 24-tick withdrawal to finish before another flank attempt");
     }
