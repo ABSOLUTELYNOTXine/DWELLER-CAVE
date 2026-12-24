@@ -69,7 +69,8 @@ jobs:
             "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling",
             "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
             "VORAX_GAMETEST_PASS: cornerPeekRejectsBrokenOcclusionAndBlockedEyeGap",
-            "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall"
+            "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall",
+            "VORAX_GAMETEST_PASS: hunterArrowFollowsStruckAnatomy"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {

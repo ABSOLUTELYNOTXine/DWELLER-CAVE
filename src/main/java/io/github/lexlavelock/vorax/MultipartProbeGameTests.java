@@ -617,6 +617,73 @@ public final class MultipartProbeGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.embedded_arrows", timeoutTicks = 100)
+    public static void hunterArrowFollowsStruckAnatomy(GameTestHelper helper){
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,6));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+        net.minecraft.world.entity.projectile.Arrow[] attached={null};
+        Vec3[] initial={null};
+
+        helper.runAtTickTime(3,()->{
+            AnatomyPose pose=hunter.anatomyPose();
+            Vec3 skull=pose.require(AnatomyRegion.SKULL).worldCenter();
+            Vec3 rayStart=skull.add(0,0,-2);
+            Vec3 rayEnd=skull.add(0,0,2);
+            AnatomyPose.RayHit hit=pose.rayPick(rayStart,rayEnd).orElse(null);
+            require(hit!=null,"The test ray must intersect a solved anatomical region.");
+
+            var arrow=new net.minecraft.world.entity.projectile.Arrow(
+                net.minecraft.world.entity.EntityType.ARROW,helper.getLevel());
+            arrow.setNoGravity(true);
+            arrow.setPos(rayStart.x,rayStart.y,rayStart.z);
+            arrow.setDeltaMovement(rayEnd.subtract(rayStart));
+            require(helper.getLevel().addFreshEntity(arrow),
+                "The test arrow must be registered before damage routing.");
+
+            Hunter.HitRegion region=Hunter.hitRegion(hit.region());
+            require(region!=null,"The ray-selected anatomy region must map to a production child.");
+            require(hunter.getParts()[region.ordinal()].hurt(
+                    helper.getLevel().damageSources().arrow(arrow,null),1.0F),
+                "The selected anatomical child must accept the arrow damage event.");
+            require(hunter.embeddedArrowCount()==1,
+                "An accepted vanilla Arrow must be stored against the selected anatomy region.");
+            require(arrow.isNoPhysics()&&arrow.isNoGravity(),
+                "The attached Arrow must stop independent world movement.");
+
+            CompoundTag saved=new CompoundTag();
+            hunter.addAdditionalSaveData(saved);
+            var records=saved.getList("AnatomicalArrows",net.minecraft.nbt.Tag.TAG_COMPOUND);
+            require(records.size()==1,
+                "The selected region and local arrow transform must be persisted with Hunter.");
+            AnatomicalArrowAttachments restored=new AnatomicalArrowAttachments();
+            restored.load(saved);
+            require(restored.size()==1,
+                "The saved local arrow attachment must survive NBT reconstruction.");
+
+            attached[0]=arrow;
+            initial[0]=arrow.position();
+        });
+
+        helper.runAtTickTime(6,()->hunter.setPos(hunter.getX()+1.0,hunter.getY(),hunter.getZ()));
+
+        helper.runAtTickTime(9,()->{
+            require(attached[0]!=null&&attached[0].isAlive(),
+                "The attached Arrow entity must remain present.");
+            Vec3 delta=attached[0].position().subtract(initial[0]);
+            require(Math.abs(delta.x-1.0)<.18&&Math.abs(delta.y)<.18&&Math.abs(delta.z)<.18,
+                "The Arrow must follow the struck anatomy region when Hunter translates: "+delta);
+            require(attached[0].isNoPhysics()&&attached[0].isNoGravity(),
+                "The Arrow must remain visual-only while attached.");
+            hunter.discard();
+            require(!attached[0].isNoPhysics()&&!attached[0].isNoGravity(),
+                "Removing Hunter must release the Arrow back to normal world physics.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterArrowFollowsStruckAnatomy");
+            helper.succeed();
+        });
+    }
+
     private static <T extends Mob> void verifyWildlifeHunt(GameTestHelper helper,
                                                                EntityType<T> preyType,
                                                                String species){

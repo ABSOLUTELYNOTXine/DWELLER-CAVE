@@ -21,6 +21,7 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -98,6 +99,9 @@ public final class Hunter extends Monster {
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<CompoundTag> POSE_APPENDAGES=
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> EMBEDDED_ARROWS=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
+    private final AnatomicalArrowAttachments anatomicalArrows=new AnatomicalArrowAttachments();
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> HIT_REGION=data(), HIT_SEQUENCE=data();
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
@@ -443,6 +447,7 @@ public final class Hunter extends Monster {
     }
 
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
+    int embeddedArrowCount(){return anatomicalArrows.size();}
 
     static AnatomyRegion anatomyRegion(HitRegion region){
         return switch(region){
@@ -551,8 +556,13 @@ public final class Hunter extends Monster {
         boolean playerMelee=source.getEntity() instanceof Player&&
             source.getDirectEntity()==source.getEntity();
         Entity direct=source.getDirectEntity();
+        AnatomyPose.RayHit arrowHit=null;
 
-        if(direct instanceof Projectile projectile){
+        if(direct instanceof Arrow arrow){
+            arrowHit=projectileHit(arrow);
+            resolvedRegion=arrowHit==null?null:hitRegion(arrowHit.region());
+            if(resolvedRegion==null)return false;
+        }else if(direct instanceof Projectile projectile){
             resolvedRegion=resolveProjectileRegion(projectile);
             if(resolvedRegion==null)return false;
         }else if(playerMelee){
@@ -567,6 +577,8 @@ public final class Hunter extends Monster {
         if(accepted&&!level().isClientSide){
             entityData.set(HIT_REGION,resolvedRegion.ordinal());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
+            if(direct instanceof Arrow arrow&&arrowHit!=null)
+                anatomicalArrows.attach(arrow,arrowHit,anatomyPose());
             if(!playerMelee&&!(direct instanceof Projectile)){
                 lastMultipartDamageSource=source;
                 lastMultipartDamageGameTime=level().getGameTime();
@@ -594,6 +606,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
         entityData.define(POSE_JAW_HINGE,.065f);
         entityData.define(POSE_APPENDAGES,new CompoundTag());
+        entityData.define(EMBEDDED_ARROWS,new CompoundTag());
         entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
@@ -828,12 +841,14 @@ public final class Hunter extends Monster {
         tag.putInt("MawTemperament",temperament().id());socialMemory.save(tag);
         tag.putInt("MawTime",phaseAge);tag.putInt("Watch",watchFor);
         tag.putBoolean("Feinted",feinted);tag.putInt("Stares",stares);
+        anatomicalArrows.save(tag);
         if(lastKnown!=null)tag.putLong("Trail",BlockPos.containing(lastKnown).asLong());
     }
     public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);
         entityData.set(TEMPERAMENT,BehaviorProfile.fromId(tag.contains("MawTemperament")?tag.getInt("MawTemperament"):BehaviorProfile.ORDINARY.id()).id());
         socialMemory.load(tag);
+        anatomicalArrows.load(tag);
         encounterSpawn=tag.contains("EncounterSpawn")?tag.getBoolean("EncounterSpawn"):tag.contains("Trail");
         var power=getAttribute(Attributes.ATTACK_DAMAGE);
         if(power!=null&&power.getBaseValue()==6)power.setBaseValue(Vorax.DAMAGE);
@@ -994,7 +1009,16 @@ public final class Hunter extends Monster {
     @Override public void tick(){
         super.tick();
         if(isAlive()){
-            if(!level().isClientSide)updateBodyPose();
+            if(!level().isClientSide){
+                updateBodyPose();
+                ServerLevel serverLevel=(ServerLevel)level();
+                anatomicalArrows.tickServer(this,serverLevel);
+                CompoundTag snapshot=anatomicalArrows.snapshot(serverLevel);
+                if(!snapshot.equals(entityData.get(EMBEDDED_ARROWS)))
+                    entityData.set(EMBEDDED_ARROWS,snapshot);
+            }else{
+                anatomicalArrows.tickClient(this,entityData.get(EMBEDDED_ARROWS));
+            }
             updateMultipartParts();
         }
         if(!level().isClientSide&&isAlive()&&action()==SNIFF){
@@ -2929,7 +2953,19 @@ public final class Hunter extends Monster {
         glassPlan=null;glassIndex=0;glassNextHit=0;
         doorGentle=false;doorInspectUntil=0;
     }
-    public void remove(RemovalReason reason){clearWildlifeTarget();if(biteTarget!=null)abortBite();stopMining();held=null;super.remove(reason);}
+    public void remove(RemovalReason reason){
+        clearWildlifeTarget();
+        if(biteTarget!=null)abortBite();
+        stopMining();
+        held=null;
+        if(level().isClientSide){
+            anatomicalArrows.releaseClient(level());
+        }else if(!reason.shouldSave()){
+            anatomicalArrows.release((ServerLevel)level());
+            entityData.set(EMBEDDED_ARROWS,new CompoundTag());
+        }
+        super.remove(reason);
+    }
     private BlockPos doorBase(ServerLevel level,BlockPos pos){
         BlockState state=level.getBlockState(pos);
         boolean upperHalf=state.getBlock() instanceof DoorBlock&&
