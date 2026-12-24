@@ -2,13 +2,16 @@ package io.github.lexlavelock.vorax;
 
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import java.util.EnumMap;
+import java.util.Map;
 import org.joml.Quaternionf;
 
 /**
  * Posture-dependent anatomical anchors and root-relative orientations in a shared support frame.
  * The server advances bounded posture transitions, gait, turning and impact response,
- * then synchronizes centers and rotation vectors. This is not yet the full support-contact solver
- * or final collision volume.
+ * then synchronizes centers and rotation vectors. Server-side hand/foot contacts add bounded
+ * support translation and angular loading to the segment springs. This remains a kinematic
+ * pose driver, not a complete rigid-body solver or final collision volume.
  */
 final class BodyPose {
     record Segment(Vec3 localCenter,double radius,Vec3 localRotation){
@@ -28,16 +31,46 @@ final class BodyPose {
         }
     }
 
+    record MeshPose(Vec3 anchorLocalCenter,Vec3 proximalLocal,Vec3 distalLocal,
+                    Vec3 resolvedLocalCenter,Quaternionf localOrientation){
+        MeshPose {
+            if(anchorLocalCenter==null||proximalLocal==null||distalLocal==null||
+                resolvedLocalCenter==null||localOrientation==null)
+                throw new IllegalArgumentException("Incomplete anatomical mesh pose");
+            localOrientation=new Quaternionf(localOrientation).normalize();
+        }
+
+        @Override public Quaternionf localOrientation(){
+            return new Quaternionf(localOrientation);
+        }
+
+        static MeshPose link(Vec3 start,Vec3 end){
+            return new MeshPose(start,start,end,start.add(end).scale(.5),
+                AnatomyKinematics.orientationAlongY(start,end,new Quaternionf()));
+        }
+
+        static MeshPose point(Vec3 center,Quaternionf orientation){
+            return new MeshPose(center,center,center,center,orientation);
+        }
+    }
+
     private final BodyFrame frame;
     private final Segment torso;
     private final Segment neck;
     private final Segment head;
+    private final Map<AnatomyRegion,MeshPose> appendages;
+    private final double jawHinge;
 
-    private BodyPose(BodyFrame frame,Segment torso,Segment neck,Segment head){
+    private BodyPose(BodyFrame frame,Segment torso,Segment neck,Segment head,
+                     Map<AnatomyRegion,MeshPose> appendages,double jawHinge){
+        if(!Double.isFinite(jawHinge)||jawHinge<0||jawHinge>1.2)
+            throw new IllegalArgumentException("Invalid jaw hinge angle");
         this.frame=frame;
         this.torso=torso;
         this.neck=neck;
         this.head=head;
+        this.appendages=Map.copyOf(appendages);
+        this.jawHinge=jawHinge;
     }
 
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head){
@@ -46,11 +79,35 @@ final class BodyPose {
 
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
                               Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation){
+        return fromLocal(frame,torso,neck,head,torsoRotation,neckRotation,headRotation,Map.of());
+    }
+
+    static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
+                              Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation,
+                              Map<AnatomyRegion,MeshPose> appendages){
+        return fromLocal(frame,torso,neck,head,torsoRotation,neckRotation,headRotation,
+            appendages,.065);
+    }
+
+    static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
+                              Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation,
+                              Map<AnatomyRegion,MeshPose> appendages,double jawHinge){
         return new BodyPose(frame,
             new Segment(torso,.47,torsoRotation),
             new Segment(neck,.28,neckRotation),
-            new Segment(head,.39,headRotation));
+            new Segment(head,.39,headRotation),appendages,jawHinge);
     }
+
+    BodyPose withAppendages(Map<AnatomyRegion,MeshPose> solved){
+        return new BodyPose(frame,torso,neck,head,solved,jawHinge);
+    }
+
+    BodyPose withJawHinge(double angle){
+        return new BodyPose(frame,torso,neck,head,appendages,angle);
+    }
+
+    double jawHinge(){return jawHinge;}
+    Map<AnatomyRegion,MeshPose> appendages(){return appendages;}
 
     static Quaternionf interpolateOrientation(Quaternionf current,Quaternionf target,double amount){
         double finiteAmount=Double.isFinite(amount)?amount:0;
@@ -78,6 +135,12 @@ final class BodyPose {
     }
 
     static BodyPose rest(BodyFrame frame,int posture){
+        BodyPose skeleton=restSkeleton(frame,posture);
+        return skeleton.withAppendages(solveAppendages(
+            skeleton,0,0,posture,Hunter.IDLE,1,0));
+    }
+
+    private static BodyPose restSkeleton(BodyFrame frame,int posture){
         Vec3 torso;
         Vec3 neck;
         Vec3 head;
@@ -106,8 +169,10 @@ final class BodyPose {
         return new BodyPose(frame,
             new Segment(torso,.47,Vec3.ZERO),
             new Segment(neck,.28,Vec3.ZERO),
-            new Segment(head,.39,Vec3.ZERO));
+            new Segment(head,.39,Vec3.ZERO),Map.of());
     }
+
+    AnatomyPose anatomy(){return AnatomyPose.fromBodyPose(this);}
 
     BodyFrame frame(){return frame;}
     Segment torso(){return torso;}
@@ -129,10 +194,147 @@ final class BodyPose {
     Vec3 torsoWorld(){return frame.toWorld(torso.localCenter);}
     Vec3 neckWorld(){return frame.toWorld(neckAnchorLocal());}
     Vec3 headWorld(){return frame.toWorld(headAnchorLocal());}
-    AnatomyPose anatomy(){return AnatomyPose.fromBodyPose(this);}
     AABB torsoBounds(){return bounds(torsoWorld(),torso.radius);}
     AABB neckBounds(){return bounds(neckWorld(),neck.radius);}
     AABB headBounds(){return bounds(headWorld(),head.radius);}
+
+    private static EnumMap<AnatomyRegion,MeshPose> solveAppendages(
+            BodyPose body,double gaitPhase,double travel,int posture,int action,
+            int swingSide,int actionAge){
+        EnumMap<AnatomyRegion,MeshPose> result=new EnumMap<>(AnatomyRegion.class);
+        double movement=clamp(Math.max(0,travel)*3.4,0,1);
+        double airborne=action==Hunter.LEAP||action==Hunter.COIL||
+            action==Hunter.OBSTACLE_JUMP?.18:0;
+        double landing=action==Hunter.LAND?.04:0;
+        Vec3 hip=body.torso.localCenter;
+        Vec3 neck=body.neckAnchorLocal();
+
+        double thighLength=AnatomyGeometry.THIGH.height()-.065;
+        double shinLength=AnatomyGeometry.SHIN.height()-.065;
+        double upperArmLength=AnatomyGeometry.ARM.height()-.065;
+        double forearmLength=AnatomyGeometry.FOREARM.height()-.065;
+
+        for(int sign:new int[]{-1,1}){
+            int index=sign<0?0:1;
+            double legPhase=gaitPhase+(index==1?Math.PI:0);
+            double legSwing=Math.cos(legPhase);
+            double legLift=Math.max(0,Math.sin(legPhase))*movement;
+
+            Vec3 legRoot=hip.add(sign*.156,
+                .032*sign*(1-movement)-.05*legLift,
+                .086*legSwing*movement);
+            Vec3 foot=new Vec3(
+                sign*(.233+.045*legSwing*movement),
+                .164+.22*legLift+airborne+landing,
+                -.09+.36*legSwing*movement);
+            if(posture==Hunter.LOW){
+                foot=foot.add(sign*.10,-.015,-1.48);
+            }else if(posture==Hunter.BENT){
+                foot=foot.add(0,0,-.48);
+            }
+
+            Vec3 kneePole=legRoot.add(sign*.30,-.36,.55+.12*legSwing);
+            AnatomyKinematics.TwoBoneJoint leg=AnatomyKinematics.projectTwoBoneJoint(
+                legRoot,foot,kneePole,thighLength,shinLength);
+            Vec3 knee=leg.joint();
+            foot=leg.target();
+            AnatomyRegion thigh=sign<0?AnatomyRegion.LEFT_THIGH:AnatomyRegion.RIGHT_THIGH;
+            AnatomyRegion shin=sign<0?AnatomyRegion.LEFT_SHIN:AnatomyRegion.RIGHT_SHIN;
+            AnatomyRegion footRegion=sign<0?AnatomyRegion.LEFT_FOOT:AnatomyRegion.RIGHT_FOOT;
+            result.put(thigh,MeshPose.link(legRoot,knee));
+            result.put(shin,MeshPose.link(knee,foot));
+            double footPitch=-.14*legLift+.035*legSwing*movement;
+            result.put(footRegion,MeshPose.point(foot,
+                new Quaternionf().rotationX((float)footPitch)));
+
+            double armPhase=gaitPhase+(index==0?Math.PI:0);
+            double armSwing=Math.sin(armPhase)*movement;
+            double armLift=Math.max(0,Math.cos(armPhase))*movement;
+            Vec3 shoulder=neck.add(sign*.437,-.04,-.02);
+            Vec3 hand=new Vec3(
+                sign*(.58+.055*armSwing),
+                .78+.13*armLift,
+                .27-.22*armSwing);
+
+            double strike=attackBlend(action,actionAge);
+            if(isStrikeAction(action)&&sign==swingSide){
+                Vec3 target=switch(action){
+                    case Hunter.SWIPE -> new Vec3(sign*1.28,1.24,1.42);
+                    case Hunter.HAMMER -> new Vec3(sign*.50,3.38,.18);
+                    case Hunter.REEL -> new Vec3(sign*.22,.82,2.20);
+                    case Hunter.MAUL -> new Vec3(sign*.54,1.08,1.48);
+                    default -> hand;
+                };
+                hand=hand.lerp(target,strike);
+            }else if(action==Hunter.BITE||action==Hunter.SNAP){
+                hand=hand.lerp(new Vec3(sign*.365,1.52,1.03),
+                    smooth01(actionAge/7.0));
+            }else if(action==Hunter.HOLD){
+                hand=hand.lerp(new Vec3(sign*.34,1.17,1.02),.8);
+            }else if(action==Hunter.RELEASE){
+                hand=hand.lerp(new Vec3(sign*.82,1.28,.48),smooth01(actionAge/5.0));
+            }else if(airborne>0){
+                hand=hand.add(0,.10, .26);
+            }
+
+            Vec3 elbowPole=shoulder.add(sign*.28,-.48,.46+.08*armSwing);
+            AnatomyKinematics.TwoBoneJoint arm=AnatomyKinematics.projectTwoBoneJoint(
+                shoulder,hand,elbowPole,upperArmLength,forearmLength);
+            Vec3 elbow=arm.joint();
+            hand=arm.target();
+            AnatomyRegion upperArm=sign<0?AnatomyRegion.LEFT_UPPER_ARM:AnatomyRegion.RIGHT_UPPER_ARM;
+            AnatomyRegion forearm=sign<0?AnatomyRegion.LEFT_FOREARM:AnatomyRegion.RIGHT_FOREARM;
+            AnatomyRegion palm=sign<0?AnatomyRegion.LEFT_PALM:AnatomyRegion.RIGHT_PALM;
+            result.put(upperArm,MeshPose.link(shoulder,elbow));
+            MeshPose forePose=MeshPose.link(elbow,hand);
+            result.put(forearm,forePose);
+            // Store the rendered palm mesh orientation. The client wrist pad
+            // frame applies its own +90 degree basis change before digits()
+            // turns the mesh back by -90 degrees.
+            result.put(palm,MeshPose.point(hand,forePose.localOrientation()));
+        }
+        return result;
+    }
+
+    private static boolean isStrikeAction(int action){
+        return action==Hunter.SWIPE||action==Hunter.HAMMER||
+            action==Hunter.REEL||action==Hunter.MAUL;
+    }
+
+    private static int strikeWindup(int action){
+        return switch(action){
+            case Hunter.HAMMER -> 18;
+            case Hunter.REEL -> 10;
+            case Hunter.MAUL -> 14;
+            default -> 11;
+        };
+    }
+
+    private static int strikeRecovery(int action){
+        return switch(action){
+            case Hunter.HAMMER -> 20;
+            case Hunter.REEL -> 12;
+            case Hunter.MAUL -> 16;
+            default -> 13;
+        };
+    }
+
+    private static double attackBlend(int action,int age){
+        if(!isStrikeAction(action))return 0;
+        int wind=strikeWindup(action),recovery=strikeRecovery(action);
+        double enter=smooth01((age+1.0)/Math.max(1,wind));
+        double leave=smooth01((wind+recovery-age)/Math.max(1,recovery*.45));
+        return enter*leave;
+    }
+
+    private static double smooth01(double value){
+        double t=Math.max(0,Math.min(1,value));
+        return t*t*(3-2*t);
+    }
+
+    private static double clamp(double value,double min,double max){
+        return Math.max(min,Math.min(max,value));
+    }
 
     private static AABB bounds(Vec3 center,double radius){
         return new AABB(center.x-radius,center.y-radius,center.z-radius,
@@ -140,9 +342,10 @@ final class BodyPose {
     }
 
     /**
-     * Small, server-tick spring offsets over the neutral posture anchors.
-     * This first driver models heading, root translation and major action
-     * phases only; it deliberately does not copy the client's gait/contact solver.
+     * Server-tick, mass-weighted springs over the neutral posture anchors.
+     * Advances gait phase, independent turning, braking, impact response and
+     * bounded support-contact translation/angular loading. This remains a
+     * kinematic pose driver, not a complete deformable-body or root-collision solver.
      */
     static final class Simulation {
         private static final double HEAD_MASS=1.0,NECK_MASS=1.7,TORSO_MASS=3.4;
@@ -157,24 +360,33 @@ final class BodyPose {
         private BodyFrame previousFrame;
         private Vec3 previousMovement=Vec3.ZERO;
         private double gaitPhase,turnMomentum,headTurnMomentum,impact;
+        private double jawHinge=.065,jawVelocity;
         private float previousYaw,previousHeadYaw;
         private int previousPosture=-1,previousAction=Hunter.IDLE;
         private boolean initialized;
 
+        private int actionAge;
+
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action){
-            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,0);
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,0,1);
         }
 
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action,int supportMask){
-            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,
-                BodySupport.Sample.fromMask(supportMask));
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,supportMask,1);
         }
 
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
-                         float relativeHeadYaw,float bodyYaw,int action,BodySupport.Sample support){
-            BodyPose base=rest(frame,posture);
+                         float relativeHeadYaw,float bodyYaw,int action,int supportMask,int swingSide){
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,
+                BodySupport.Sample.fromMask(supportMask),swingSide);
+        }
+
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action,
+                         BodySupport.Sample support,int swingSide){
+            BodyPose base=restSkeleton(frame,posture);
             if(previousFrame!=null&&previousFrame.up().dot(frame.up())<.9999){
                 // Preserve the world-space spring displacement and velocity when
                 // the support normal changes (floor <-> wall <-> ceiling).
@@ -331,6 +543,14 @@ final class BodyPose {
                 torsoRotationTarget.add(torsoAngularLoad),.20,.76,.05,.13);
             torsoRotation=torsoRot.position;torsoRotationVelocity=torsoRot.velocity;
 
+            if(!initialized||action!=previousAction)actionAge=0;
+            else actionAge=Math.min(1200,actionAge+1);
+
+            double jawTarget=jawTarget(action,actionAge,gaitPhase);
+            double jawAcceleration=(jawTarget-jawHinge)*.42-jawVelocity*.62;
+            jawVelocity=clamp(jawVelocity+jawAcceleration,-.12,.12);
+            jawHinge=clamp(jawHinge+jawVelocity,0,1.12);
+
             previousMovement=localMovement;
             previousYaw=bodyYaw;
             previousHeadYaw=relativeHeadYaw;
@@ -338,11 +558,37 @@ final class BodyPose {
             previousAction=action;
             initialized=true;
 
-            return fromLocal(frame,
+            BodyPose solved=fromLocal(frame,
                 base.torso.localCenter.add(torsoOffset),
                 base.neck.localCenter.add(neckOffset),
                 base.head.localCenter.add(headOffset),
-                torsoRotation,neckRotation,headRotation);
+                torsoRotation,neckRotation,headRotation).withJawHinge(jawHinge);
+            return solved.withAppendages(solveAppendages(
+                solved,gaitPhase,travel,posture,action,swingSide,actionAge));
+        }
+
+        static double jawTarget(int action,int age,double gaitPhase){
+            int tick=Math.max(0,age);
+            return clamp(switch(action){
+                case Hunter.ROARING -> .96;
+                case Hunter.SNAP -> .055+.84*smooth01(tick/4.0)*(1-.42*smooth01((tick-8)/7.0));
+                case Hunter.BITE -> .045+.72*smooth01(tick/8.0)*(1-smooth01((tick-24)/18.0));
+                case Hunter.FEED -> .17+.035*Math.sin(tick*.31);
+                case Hunter.HOLD -> .24;
+                case Hunter.RELEASE -> .055+.24*(1-smooth01(tick/12.0));
+                case Hunter.SWIPE -> .21;
+                case Hunter.HAMMER -> .27;
+                case Hunter.REEL -> .33;
+                case Hunter.MAUL -> .29;
+                case Hunter.LEAP, Hunter.COIL -> .16;
+                case Hunter.OBSTACLE_JUMP -> .12;
+                default -> .065+.018*(.5+.5*Math.sin(gaitPhase*.5));
+            },0,1.12);
+        }
+
+        private static double smooth01(double value){
+            double t=clamp(value,0,1);
+            return t*t*(3-2*t);
         }
 
         private static double wrapDegrees(double angle){
