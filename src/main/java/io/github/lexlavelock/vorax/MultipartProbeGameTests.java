@@ -146,6 +146,64 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
+    public static void hunterExecutesObstacleJumpOverOneBlockRise(GameTestHelper helper) {
+        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        for(int z=0;z<=12;z++)
+            helper.setBlock(new BlockPos(4,2,z),Blocks.STONE.defaultBlockState());
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(2,2,6));
+        hunter.setNoGravity(true);
+        BlockPos destination=helper.absolutePos(new BlockPos(8,2,6));
+        boolean[] started={false},sawJump={false},sawLanding={false};
+        double[] highestY={hunter.getY()},furthestX={hunter.getX()};
+        StringBuilder trace=new StringBuilder();
+
+        helper.onEachTick(()->{
+            if(!started[0])return;
+            highestY[0]=Math.max(highestY[0],hunter.getY());
+            furthestX[0]=Math.max(furthestX[0],hunter.getX());
+            if(hunter.action()==Hunter.OBSTACLE_JUMP)sawJump[0]=true;
+            if(hunter.action()==Hunter.LAND)sawLanding[0]=true;
+            if(trace.length()<6000&&hunter.tickCount%4==0)
+                trace.append(" t=").append(hunter.tickCount)
+                    .append(" pos=").append(hunter.position())
+                    .append(" action=").append(hunter.action())
+                    .append(" state=").append(hunter.locomotionDebug());
+        });
+
+        helper.runAtTickTime(2,()->{
+            hunter.stage(Hunter.Phase.HUNT);
+            hunter.setOnGround(true);
+            ObstacleJump.Result plan=ObstacleJump.findDetailed(hunter,destination);
+            require(plan.plan()!=null,
+                "The one-block obstacle must admit a jump plan: "+plan.rejection());
+            require(hunter.startObstacleJump(destination),
+                "The live locomotion controller rejected its validated jump: "+hunter.locomotionDebug());
+            started[0]=true;
+        });
+
+        helper.runAtTickTime(48,()->{
+            String state="position="+hunter.position()+" highestY="+highestY[0]+
+                " furthestX="+furthestX[0]+" sawJump="+sawJump[0]+
+                " sawLanding="+sawLanding[0]+" action="+hunter.action()+
+                " trace="+trace;
+            require(sawJump[0],"The controller never entered OBSTACLE_JUMP: "+state);
+            require(highestY[0]>2.75,
+                "The Hunter did not gain enough height to clear the one-block obstacle: "+state);
+            require(furthestX[0]>5.1,
+                "The Hunter did not move its head collider beyond the far wall face: "+state);
+            require(sawLanding[0],
+                "The jump arc did not finish on its planned landing surface: "+state);
+            require(Math.abs(hunter.getY()-2.0)<.22,
+                "The Hunter did not settle back onto the landing floor: "+state);
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 50)
     public static void glassBreachingRemovesOneBlockPerImpact(GameTestHelper helper) {
         ServerLevel level=helper.getLevel();
@@ -974,6 +1032,44 @@ public final class MultipartProbeGameTests {
                 "The world query must not add neck, torso or waist to the solid head assembly.");
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
+    public static void hunterWorldColliderIgnoresSoftTorso(GameTestHelper helper) {
+        for(int x=0;x<=8;x++)for(int z=0;z<=8;z++)
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+
+        helper.runAtTickTime(2,()->{
+            AnatomyPose pose=hunter.bodyPose().anatomy();
+            BlockPos softTorsoBlock=BlockPos.containing(
+                pose.require(AnatomyRegion.WAIST).worldCenter());
+            AABB blockBounds=new AABB(softTorsoBlock);
+            require(hunter.getBoundingBox().intersects(blockBounds),
+                "The root entity AABB must overlap the soft waist test block.");
+            for(AnatomyRegion region:AnatomyPose.worldCollisionRegions()){
+                AnatomyPose.PartPose part=pose.require(region);
+                require(!AnatomyGeometry.intersectsAabb(
+                    part.geometry(),part.worldCenter(),part.worldOrientation(),blockBounds),
+                    "The soft waist block must not overlap hard head region "+region.key());
+            }
+
+            helper.setBlock(softTorsoBlock,Blocks.STONE.defaultBlockState());
+            Vec3 translation=pose.frame().forward().scale(.22);
+            require(AnatomyCollision.headPathClearForMovement(
+                helper.getLevel(),hunter,pose,translation),
+                "A block overlapping only the soft waist must not obstruct the head collider.");
+            Vec3 actual=AnatomyCollision.moveHeadLimited(
+                helper.getLevel(),hunter,pose,translation);
+            require(actual.distanceTo(translation)<.002,
+                "The root must move through a soft torso overlap when the solved head path is clear.");
+            require(!hunter.noPhysics,
+                "The head-only movement must restore normal entity physics immediately.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");
             helper.succeed();
         });
     }

@@ -891,7 +891,7 @@ public final class Hunter extends Monster {
         heardAt=scentAt=-1;attention=null;nextSense=tickCount+26;
         if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
     }
-    private void stage(Phase phase){
+    void stage(Phase phase){
         if(phase()==phase)return;
         if(phase!=Phase.FLEE)gentleEscape=false;
         if(phase!=Phase.HUNT)openedUntil=0;
@@ -1798,10 +1798,8 @@ public final class Hunter extends Monster {
         if(distance>=BUFFER-.002)return false;
         Vec3 back=distance>.01?delta.scale(1/distance):getViewVector(1).multiply(-1,0,-1).normalize();
         Vec3 retreat=back.scale(Math.min(.18,BUFFER-distance));
-        AABB feet=getBoundingBox().move(retreat);
-        if(!space(getBoundingBox().expandTowards(retreat))||
-            WorldCollision.noBlockCollision(level(),this,feet.deflate(.22,0,.22).move(0,-.08,0))||
-            level().containsAnyLiquid(feet.move(0,-.08,0)))return false;
+        if(!AnatomyCollision.headPathClearForMovement(
+            level(),this,bodyPose().anatomy(),retreat))return false;
         intent=retreat;
         return true;
     }
@@ -1936,7 +1934,7 @@ public final class Hunter extends Monster {
     private boolean stable(){
         if(side()!=Direction.DOWN||grade()!=0||entry()!=0||bracing())return false;
         if(edge!=null&&(edge.face()!=Direction.DOWN||edge.grade()!=0))return false;
-        return onGround()||tickCount<=2&&!WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.04,0));
+        return onGround()||tickCount<=2&&sturdy(blockPosition().below(),Direction.UP);
     }
     private boolean eyeContact(double gap){
         if(!visible||gap>24)return false;
@@ -2671,7 +2669,8 @@ public final class Hunter extends Monster {
             if(next.face()==Direction.DOWN&&next.grade()==0&&line.y==0&&
                     line.dot(delta)>=(hauling?distance*.998:-.001)&&roof(next.pos())==height){
                 Vec3 extra=delta.add(line.scale(speed-distance));
-                if(space(getBoundingBox().expandTowards(extra))){
+                if(AnatomyCollision.headPathClearForMovement(
+                    level(),this,bodyPose().anatomy(),extra)){
                     intent=extra;edge=path.removeFirst();
                 }
             }
@@ -2722,20 +2721,23 @@ public final class Hunter extends Monster {
     private static boolean atNode(Surface.Step step,Vec3 delta){
         return delta.lengthSqr()<.000025&&(step.grade()==0||Math.abs(delta.y)<1e-7);
     }
-    AABB obstacleBounds(Vec3 feet){return SIZE[LOW].makeBoundingBox(feet);}
     private boolean locomotionJumpPhase(){
         return phase()==Phase.HUNT||phase()==Phase.STALK||phase()==Phase.FLEE||phase()==Phase.BANK;
     }
     private boolean startObstacleJump(){
+        return startObstacleJump(goal);
+    }
+    boolean startObstacleJump(BlockPos destination){
         boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1;
         boolean stableLaunch=preparedRise
             ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
             :stable();
-        if(obstacleJump!=null||jump!=null||!locomotionJumpPhase()||side()!=Direction.DOWN||
+        if(destination==null||obstacleJump!=null||jump!=null||!locomotionJumpPhase()||side()!=Direction.DOWN||
             !onGround()||action()!=IDLE||!stableLaunch||!upright()||block!=null||
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
             tickCount<landAt||tickCount<nextObstacleJump)return false;
-        ObstacleJump plan=ObstacleJump.find(this,goal);
+        goal=destination;
+        ObstacleJump plan=ObstacleJump.find(this,destination);
         if(plan==null){nextObstacleJump=tickCount+5;return false;}
         Vec3 first=plan.at(1);
         if(!ObstacleJump.clear(this,position(),first)){nextObstacleJump=tickCount+5;return false;}
@@ -2905,15 +2907,13 @@ public final class Hunter extends Monster {
         if(intent.lengthSqr()>0){
             Vec3 origin=position();
             Vec3 step=intent;
-            if(level().containsAnyLiquid(getBoundingBox().expandTowards(step).deflate(.001))){
-                // The bounding rectangle of a diagonal can touch a liquid
-                // corner even though both endpoints are dry. Centre on the
-                // safe axis first, then resume the same route next tick.
+            if(AnatomyCollision.headPathIntersectsLiquid(level(),this,movementStartPose,step)){
+                // Only fluid intersecting the swept head OBB blocks movement.
                 step=Vec3.ZERO;
                 if(edge!=null&&jump==null&&intent.x!=0&&intent.z!=0){
                     Vec3 x=new Vec3(intent.x,0,0),z=new Vec3(0,0,intent.z);
-                    if(space(getBoundingBox().expandTowards(x)))step=x;
-                    else if(space(getBoundingBox().expandTowards(z)))step=z;
+                    if(AnatomyCollision.headPathClearForMovement(level(),this,movementStartPose,x))step=x;
+                    else if(AnatomyCollision.headPathClearForMovement(level(),this,movementStartPose,z))step=z;
                 }
             }
             updateBodyPose(step);

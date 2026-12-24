@@ -133,12 +133,10 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,int ticks,double apex)
     }
 
     static boolean clear(Hunter hunter,Vec3 from,Vec3 to){
-        AABB startBox=hunter.obstacleBounds(from);
-        AABB sweep=startBox.expandTowards(to.subtract(from)).deflate(.0004);
-        BlockPos min=BlockPos.containing(sweep.minX,sweep.minY,sweep.minZ);
-        BlockPos max=BlockPos.containing(sweep.maxX,sweep.maxY,sweep.maxZ);
-        return hunter.level().hasChunksAt(min,max)&&
-            WorldCollision.noBlockCollision(hunter.level(),hunter,sweep)&&
-            !hunter.level().containsAnyLiquid(sweep);
+        if(hunter==null||from==null||to==null)return false;
+        AnatomyPose startPose=hunter.bodyPose().anatomy()
+            .translated(from.subtract(hunter.position()));
+        return AnatomyCollision.headPathClearForMovement(
+            hunter.level(),hunter,startPose,to.subtract(from));
     }
 }
