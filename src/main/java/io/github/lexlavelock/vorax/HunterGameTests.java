@@ -599,13 +599,14 @@ public final class HunterGameTests {
             require(hunter.isPickable(),"The root must remain pickable.");
 
             Vec3 forward=pose.frame().forward().normalize();
-            Vec3 rayStart=skull.worldCenter().subtract(forward.scale(2));
-            Vec3 rayEnd=skull.worldCenter().add(forward.scale(2));
+            Vec3 rayStart=skull.worldCenter().add(forward.scale(1.5));
+            Vec3 rayEnd=skull.worldCenter().add(forward.scale(.15));
             AnatomyPose.RayHit hit=pose.rayPick(rayStart,rayEnd).orElse(null);
             require(hit!=null&&java.util.List.of(
                     AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
                     AnatomyRegion.BRIDGE,AnatomyRegion.JAW).contains(hit.region()),
-                "A ray through the head assembly must resolve one of its separate head-part OBBs.");
+                "A front-to-center ray must resolve a separate head-part OBB, not a body region: "+
+                    (hit==null?"no hit":hit.region().key()));
 
             Vec3 translation=forward.scale(2);
             BlockPos obstacle=BlockPos.containing(skull.worldCenter().add(translation.scale(.5)));
