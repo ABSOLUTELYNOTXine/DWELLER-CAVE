@@ -1,36 +1,24 @@
-# Single head OBB and landing-driven jump audit
+# Tracked anatomical hitbox rig and native Forge blood particles
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
 **Active branch:** `port/forge-1.20.1`
 
-This replaces the earlier Forge multipart approach. The old `HunterPart` child rig and `MultipartProbe` are removed from the active design.
+## Anatomical collision
 
-## One physical hitbox
+Raymond remains one normal root entity. No `PartEntity` children are registered.
 
-Raymond remains one normal `Hunter` entity. No `PartEntity` children are registered for the skull, neck, torso, arms, legs, jaw, or any other anatomical region.
+Each of the 19 articulated regions in `AnatomyRegion` owns an independent oriented box derived from its solved pose: torso, waist, neck, skull, muzzle, bridge, jaw, both upper arms, forearms and palms, both thighs, shins and feet. The server pose solver supplies the centers and orientations; client rendering interpolates the same authoritative appendage snapshots.
 
-`AnatomyPose` still resolves the 19 mesh regions because the procedural renderer and spring simulation need those transforms. These are not physical entity hitboxes. It builds one composite head collider from the solved skull, muzzle, bridge, and lower-jaw geometry. The mesh corners are transformed into the skull's local basis to produce a single oriented box.
+The root entity AABB is only a broad-phase envelope around the separate region boxes. Melee rays and projectile sweeps resolve against individual oriented boxes, and the exact region is retained for hit feedback and arrow attachment. Block movement clips against the swept volumes of every tracked region, not a merged body box. Liquids retain the head-specific movement rule, evaluated against the separate skull, muzzle, bridge and jaw volumes.
 
-The root's vanilla AABB is the broad-phase envelope of that OBB. The authoritative movement check uses the oriented shape and swept OBB-vs-block collision. Direct player melee rays and projectiles are tested against the same collider. The rest of the body remains soft visual / kinematic geometry and does not block the world.
+This is a 19-region articulated rig, not a polygon-mesh collider. Decorative teeth, nails and small surface details are not separate physical regions.
 
-This distinction matters: the AABB is not itself the precise narrow-phase hitbox. It only lets Minecraft find the entity as a candidate. The exact test is the one composite OBB.
+## Native blood droplets
 
-## Obstacle jump
+Blood drops are registered by DWELLER-CAVE as its own Forge particle type, with an in-mod particle provider, sprite and particle definition. The jaw renderer spawns the native particle after recent damage while health is below the configured threshold. Forge server configuration controls enablement, health threshold, damage window and drip probability. No Simple Blood runtime lookup, reflection or NeoForge-only API is used.
 
-`ObstacleJump` is independent of combat `Pounce`. It considers low forward obstructions whose entry plane is 2–9 blocks ahead, chooses a supported landing beyond the obstacle, solves a ballistic launch velocity and samples the entire arc against the single head OBB.
+## Automated verification
 
-The runtime controller integrates horizontal velocity and gravity. It does not use a per-jump countdown to end flight. While airborne, action `OBSTACLE_JUMP` remains active and the procedural renderer holds the existing throw pose. The controller exits that state only after it has left the ground, is descending, and the entity's feet contact a block collision surface. It then sends `LAND`, which starts the ordinary pose recovery.
+GameTests verify every articulated region has a distinct OBB, the root AABB envelopes those volumes, rays query the exact parts, and movement is clipped by a body-part collision even when the skull itself clears the obstacle. Existing traversal, wildlife, glass, echo and wandering tests remain part of the suite.
 
-## Optional Simple Blood integration
-
-`ClientEffects.lip` runs at the rendered lower-jaw matrix. It checks the `simpleblood` mod ID, resolves the registered `simpleblood:blood_drip` particle, and calls Simple Blood's standard `ClientBloodParticleSpawner.emit` drip overload, the same low-health emission path used by its 1.21.1 NeoForge client. The integration follows the mod's global enable, low-health threshold, recent-damage window, drip-frequency and per-entity drip-intensity settings, plus each entity's low-health-drip permission and environmental no-bleed rule. Powder-type blood is not emitted. If Simple Blood is absent, disabled, or its particle/API is unavailable, DWELLER-CAVE emits no blood particle at all. No substitute particle, Simple Blood source, or asset is bundled.
-
-## Automated checks required for this change
-
-- `hunterUsesSingleCompositeHeadCollider`: one root entity, one root AABB envelope, and a ray through the composite head OBB.
-- `hunterHeadCollisionUsesSolvedAnatomy`: exact OBB sweep, safe-prefix clipping, and unobstructed full movement.
-- `hunterWorldColliderIgnoresSoftTorso`: a block that intersects only the former soft-body envelope does not block the head.
-- `hunterExecutesObstacleJumpOverOneBlockRise`: controller launch, airborne throw-pose persistence, real block landing, and post-landing recovery.
-- The existing surface traversal, glass, audio, wildlife, and wandering GameTests continue to run.
-
-Passing the server suite does not prove visual calibration or all client-side targeting, tracking, and fluid interactions. Those still require an actual Forge client world.
+A passing server suite does not prove client visual calibration. Particle appearance and interpolation still require a real Forge client playtest.

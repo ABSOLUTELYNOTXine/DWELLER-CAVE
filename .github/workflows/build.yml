@@ -56,9 +56,9 @@ jobs:
           $gameTestLog = Get-Content -LiteralPath $logPath -Raw
           $successMarkers = @(
             "VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise",
-            "VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso",
+            "VORAX_GAMETEST_PASS: hunterWorldColliderTracksBodyParts",
             "VORAX_GAMETEST_PASS: hunterTracksRecentBloodDamage",
-            "VORAX_GAMETEST_PASS: hunterUsesSingleCompositeHeadCollider",
+            "VORAX_GAMETEST_PASS: hunterUsesTrackedAnatomicalHitboxes",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveCow",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveSheep",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",

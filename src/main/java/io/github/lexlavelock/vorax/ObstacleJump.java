@@ -166,7 +166,7 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,Vec3 launchVelocity,do
         if(hunter==null||from==null||to==null)return false;
         AnatomyPose startPose=hunter.bodyPose().anatomy()
             .translated(from.subtract(hunter.position()));
-        return AnatomyCollision.headPathClearForMovement(
+        return AnatomyCollision.anatomyPathClearForMovement(
             hunter.level(),hunter,startPose,to.subtract(from));
     }
 }

@@ -1,6 +1,8 @@
 package io.github.lexlavelock.vorax;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -10,8 +12,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Immutable snapshot of the solved anatomical pose used by the procedural renderer.
- * Physical collision is represented separately by one composite oriented head box.
+ * Immutable snapshot of the solved anatomical pose used by rendering and physical collision.
+ * Every tracked anatomical region owns an independent oriented box.
  */
 final class AnatomyPose {
     record PartPose(
@@ -55,6 +57,30 @@ final class AnatomyPose {
         boolean intersectsSegment(Vec3 worldStart,Vec3 worldEnd){
             return intersectionFraction(worldStart,worldEnd).isPresent();
         }
+
+        AABB sweptBounds(PartPose end){
+            if(end==null)throw new IllegalArgumentException("Missing end pose for "+region.key());
+            double radius=Math.sqrt(
+                Math.pow(geometry.width()*.5,2)+
+                Math.pow(geometry.height()*.5,2)+
+                Math.pow(geometry.depth()*.5,2));
+            Vec3 first=worldCenter,second=end.worldCenter();
+            return new AABB(
+                Math.min(first.x,second.x)-radius,Math.min(first.y,second.y)-radius,
+                Math.min(first.z,second.z)-radius,
+                Math.max(first.x,second.x)+radius,Math.max(first.y,second.y)+radius,
+                Math.max(first.z,second.z)+radius);
+        }
+
+        boolean sweptIntersects(PartPose end,AABB obstacle){
+            return end!=null&&obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
+                geometry,worldCenter,end.worldCenter,worldOrientation,end.worldOrientation,obstacle);
+        }
+
+        PartPose translated(Vec3 displacement){
+            return new PartPose(region,anchorLocalCenter,resolvedLocalCenter,
+                worldCenter.add(displacement),localOrientation,worldOrientation,geometry);
+        }
     }
 
     record RayHit(AnatomyRegion region,double fraction,Vec3 point){
@@ -66,84 +92,11 @@ final class AnatomyPose {
 
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
-    private final HeadCollider headCollider;
 
     private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions){
         this.frame=frame;
         this.regions=Map.copyOf(regions);
-        this.headCollider=HeadCollider.fromRegions(this.regions);
     }
-
-    record HeadCollider(AnatomyGeometry.Shape geometry,Vec3 worldCenter,
-                         Quaternionf worldOrientation){
-        HeadCollider{
-            if(geometry==null||worldCenter==null||worldOrientation==null||
-                !Double.isFinite(worldCenter.x)||!Double.isFinite(worldCenter.y)||
-                !Double.isFinite(worldCenter.z)||geometry.depth()<=0)
-                throw new IllegalArgumentException("Invalid single head collider");
-            worldOrientation=copyNormalized(worldOrientation);
-        }
-
-        @Override public Quaternionf worldOrientation(){
-            return new Quaternionf(worldOrientation);
-        }
-
-        AABB worldBounds(){
-            return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);
-        }
-
-        OptionalDouble intersectionFraction(Vec3 start,Vec3 end){
-            return AnatomyGeometry.intersectionFraction(geometry,worldCenter,worldOrientation,start,end);
-        }
-
-        HeadCollider translated(Vec3 translation){
-            return new HeadCollider(geometry,worldCenter.add(translation),worldOrientation);
-        }
-
-        boolean sweptIntersects(HeadCollider end,AABB obstacle){
-            return end!=null&&obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
-                geometry,worldCenter,end.worldCenter,worldOrientation,end.worldOrientation,obstacle);
-        }
-
-        static HeadCollider fromRegions(Map<AnatomyRegion,PartPose> regions){
-            PartPose skull=regions.get(AnatomyRegion.SKULL);
-            if(skull==null)throw new IllegalStateException("The solved skull is missing");
-            Quaternionf skullRotation=skull.worldOrientation();
-            Quaternionf inverse=new Quaternionf(skullRotation).conjugate().normalize();
-            double minX=Double.POSITIVE_INFINITY,minY=minX,minZ=minX;
-            double maxX=Double.NEGATIVE_INFINITY,maxY=maxX,maxZ=maxX;
-            for(AnatomyRegion region:java.util.List.of(
-                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-                PartPose part=regions.get(region);
-                if(part==null)continue;
-                AnatomyGeometry.Shape shape=part.geometry();
-                double halfX=shape.width()*.5,halfY=shape.height()*.5,halfZ=shape.depth()*.5;
-                Quaternionf rotation=part.worldOrientation();
-                for(int xSign:new int[]{-1,1})for(int ySign:new int[]{-1,1})for(int zSign:new int[]{-1,1}){
-                    Vector3f offset=rotation.transform(new Vector3f(
-                        (float)(xSign*halfX),(float)(ySign*halfY),(float)(zSign*halfZ)));
-                    Vec3 world=part.worldCenter().add(offset.x,offset.y,offset.z);
-                    Vector3f local=inverse.transform(new Vector3f(
-                        (float)(world.x-skull.worldCenter().x),
-                        (float)(world.y-skull.worldCenter().y),
-                        (float)(world.z-skull.worldCenter().z)));
-                    minX=Math.min(minX,local.x);minY=Math.min(minY,local.y);minZ=Math.min(minZ,local.z);
-                    maxX=Math.max(maxX,local.x);maxY=Math.max(maxY,local.y);maxZ=Math.max(maxZ,local.z);
-                }
-            }
-            int width=Math.max(1,(int)Math.ceil((maxX-minX)*12.0-1.0e-6));
-            int height=Math.max(1,(int)Math.ceil((maxY-minY)*12.0-1.0e-6));
-            int depth=Math.max(1,(int)Math.ceil((maxZ-minZ)*12.0-1.0e-6));
-            Vec3 localCenter=new Vec3((minX+maxX)*.5,(minY+maxY)*.5,(minZ+maxZ)*.5);
-            Vector3f worldOffset=skullRotation.transform(new Vector3f(
-                (float)localCenter.x,(float)localCenter.y,(float)localCenter.z));
-            Vec3 center=skull.worldCenter().add(worldOffset.x,worldOffset.y,worldOffset.z);
-            return new HeadCollider(new AnatomyGeometry.Shape(width,height,depth),center,skullRotation);
-        }
-    }
-
-
 
     static AnatomyPose fromBodyPose(BodyPose pose){
         BodyFrame frame=pose.frame();
@@ -252,7 +205,25 @@ final class AnatomyPose {
     }
 
     BodyFrame frame(){return frame;}
-    HeadCollider headCollider(){return headCollider;}
+
+    List<PartPose> collisionParts(){
+        List<PartPose> result=new ArrayList<>(regions.size());
+        for(AnatomyRegion region:AnatomyRegion.all()){
+            PartPose part=regions.get(region);
+            if(part!=null&&part.geometry().depth()>0)result.add(part);
+        }
+        return List.copyOf(result);
+    }
+
+    AABB worldBounds(){
+        AABB result=null;
+        for(PartPose part:collisionParts())
+            result=result==null?part.worldBounds():result.minmax(part.worldBounds());
+        if(result==null)throw new IllegalStateException("The solved anatomy has no physical regions");
+        return result;
+    }
+
+    int collisionPartCount(){return collisionParts().size();}
 
     AnatomyPose translated(Vec3 displacement){
         if(displacement==null||!Double.isFinite(displacement.x)||
@@ -309,71 +280,88 @@ final class AnatomyPose {
         return pose==null?Optional.empty():Optional.of(pose.worldBounds());
     }
 
+    Optional<AABB> sweptBounds(Vec3 translation){
+        if(translation==null||!Double.isFinite(translation.x)||
+            !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
+            throw new IllegalArgumentException("Non-finite anatomy sweep translation");
+        return sweptBounds(translated(translation));
+    }
+
+    Optional<AABB> sweptBounds(AnatomyPose endPose){
+        if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
+        AABB result=null;
+        for(AnatomyRegion region:AnatomyRegion.all()){
+            PartPose start=regions.get(region),end=endPose.regions.get(region);
+            AABB swept;
+            if(start!=null&&end!=null)swept=start.sweptBounds(end);
+            else if(start!=null)swept=start.worldBounds();
+            else if(end!=null)swept=end.worldBounds();
+            else continue;
+            result=result==null?swept:result.minmax(swept);
+        }
+        return Optional.ofNullable(result);
+    }
+
+    boolean sweptIntersects(AnatomyPose endPose,AABB obstacle){
+        if(endPose==null||obstacle==null)return false;
+        for(AnatomyRegion region:AnatomyRegion.all()){
+            PartPose start=regions.get(region),end=endPose.regions.get(region);
+            if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
+        }
+        return false;
+    }
+
+    boolean anatomyPathClear(AnatomyPose endPose,Iterable<AABB> obstacles){
+        Optional<AABB> broad=sweptBounds(endPose);
+        if(broad.isEmpty())return true;
+        for(AABB obstacle:obstacles)
+            if(obstacle!=null&&broad.get().intersects(obstacle)&&sweptIntersects(endPose,obstacle))return false;
+        return true;
+    }
+
+    boolean sweptIntersects(Vec3 translation,AABB obstacle){
+        return obstacle!=null&&sweptIntersects(translated(translation),obstacle);
+    }
+
+    boolean anatomyPathClear(Vec3 translation,Iterable<AABB> obstacles){
+        return anatomyPathClear(translated(translation),obstacles);
+    }
+
     Optional<AABB> sweptHeadBounds(Vec3 translation){
         if(translation==null||!Double.isFinite(translation.x)||
             !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
             throw new IllegalArgumentException("Non-finite head sweep translation");
-        return Optional.of(headCollider.worldBounds().minmax(headCollider.translated(translation).worldBounds()));
-    }
-
-    Optional<AABB> sweptHeadBounds(AnatomyPose endPose){
-        if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
-        double radius=Math.sqrt(
-            Math.pow(headCollider.geometry().width()*.5,2)+
-            Math.pow(headCollider.geometry().height()*.5,2)+
-            Math.pow(headCollider.geometry().depth()*.5,2));
-        Vec3 start=headCollider.worldCenter(),end=endPose.headCollider.worldCenter();
-        return Optional.of(new AABB(
-            Math.min(start.x,end.x)-radius,Math.min(start.y,end.y)-radius,Math.min(start.z,end.z)-radius,
-            Math.max(start.x,end.x)+radius,Math.max(start.y,end.y)+radius,Math.max(start.z,end.z)+radius));
-    }
-
-    boolean sweptHeadIntersects(AnatomyPose endPose,AABB obstacle){
-        return headCollider.sweptIntersects(endPose==null?null:endPose.headCollider,obstacle);
-    }
-
-    boolean headPathClear(AnatomyPose endPose,Iterable<AABB> obstacles){
-        Optional<AABB> broad=sweptHeadBounds(endPose);
-        if(broad.isEmpty())return true;
-        for(AABB obstacle:obstacles){
-            if(obstacle!=null&&broad.get().intersects(obstacle)&&sweptHeadIntersects(endPose,obstacle))return false;
+        AABB result=null;
+        for(AnatomyRegion region:List.of(
+                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+            PartPose part=regions.get(region);
+            if(part==null)continue;
+            AABB bounds=part.worldBounds().minmax(part.translated(translation).worldBounds());
+            result=result==null?bounds:result.minmax(bounds);
         }
-        return true;
+        return Optional.ofNullable(result);
     }
 
     boolean sweptHeadIntersects(Vec3 translation,AABB obstacle){
-        return obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
-            headCollider.geometry(),headCollider.worldCenter(),
-            headCollider.worldCenter().add(translation),headCollider.worldOrientation(),obstacle);
-    }
-
-    boolean headPathClear(Vec3 translation,Iterable<AABB> obstacles){
-        Optional<AABB> broad=sweptHeadBounds(translation);
-        if(broad.isEmpty())return true;
-        for(AABB obstacle:obstacles){
-            if(obstacle!=null&&broad.get().intersects(obstacle)&&sweptHeadIntersects(translation,obstacle))return false;
+        if(obstacle==null)return false;
+        for(AnatomyRegion region:List.of(
+                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+            PartPose part=regions.get(region);
+            if(part!=null&&part.sweptIntersects(part.translated(translation),obstacle))return true;
         }
-        return true;
+        return false;
     }
 
-    /** Intersect the single composite head collider with a world-space segment. */
-    Optional<RayHit> rayPickHead(Vec3 worldStart,Vec3 worldEnd){
-        if(worldStart==null||worldEnd==null)return Optional.empty();
-        OptionalDouble fraction=headCollider.intersectionFraction(worldStart,worldEnd);
-        if(fraction.isEmpty())return Optional.empty();
-        double distance=fraction.getAsDouble();
-        return Optional.of(new RayHit(AnatomyRegion.SKULL,distance,
-            worldStart.add(worldEnd.subtract(worldStart).scale(distance))));
-    }
-
-    /** Return the nearest rendered anatomy region; never used for physics. */
+    /** Return the nearest independently tracked anatomical hitbox. */
     Optional<RayHit> rayPick(Vec3 worldStart,Vec3 worldEnd){
         if(worldStart==null||worldEnd==null)return Optional.empty();
         double nearest=Double.POSITIVE_INFINITY;
         AnatomyRegion selected=null;
         for(AnatomyRegion region:AnatomyRegion.all()){
             PartPose part=regions.get(region);
-            if(part==null)continue;
+            if(part==null||part.geometry().depth()<=0)continue;
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
             if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
                 nearest=fraction.getAsDouble();

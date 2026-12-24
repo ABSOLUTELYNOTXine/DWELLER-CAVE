@@ -1,6 +1,8 @@
 package io.github.lexlavelock.vorax;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.effect.*;
@@ -27,6 +29,8 @@ public final class Vorax {
     static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
     static final DeferredRegister<SoundEvent> SOUNDS=DeferredRegister.create(ForgeRegistries.SOUND_EVENTS,ID);
     static final DeferredRegister<MobEffect> EFFECTS=DeferredRegister.create(ForgeRegistries.MOB_EFFECTS,ID);
+    static final DeferredRegister<ParticleType<?>> PARTICLES=DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES,ID);
+    static final RegistryObject<SimpleParticleType> BLOOD_DRIP=PARTICLES.register("blood_drip",()->new SimpleParticleType(false));
     static final RegistryObject<MobEffect> STUN=EFFECTS.register("stunned",()->{
         String modifierId=STUN_MODIFIER_UUID;
         MobEffect effect=new MobEffect(MobEffectCategory.HARMFUL,0x521321){};
@@ -58,6 +62,10 @@ public final class Vorax {
     static final ForgeConfigSpec.IntValue MEMORY=CFG.defineInRange("lostTrailSeconds",14,4,90);
     static final ForgeConfigSpec.IntValue BUDGET=CFG.comment("Maximum expanded cells per primary route search.").defineInRange("searchBudget",256,64,768);
     static final ForgeConfigSpec.BooleanValue BREAK=CFG.comment("Four strikes on recent player barricades and closed doors. Also respects mobGriefing and destruction events.").define("breakBarricades",true);
+    static final ForgeConfigSpec.BooleanValue BLOOD_DRIPS=CFG.define("bloodDrips",true);
+    static final ForgeConfigSpec.DoubleValue BLOOD_DRIP_HEALTH=CFG.defineInRange("bloodDripHealthThreshold",.5,.05,1.0);
+    static final ForgeConfigSpec.IntValue BLOOD_DRIP_DAMAGE_WINDOW=CFG.defineInRange("bloodDripDamageWindowSeconds",5,1,60);
+    static final ForgeConfigSpec.IntValue BLOOD_DRIP_CHANCE=CFG.defineInRange("bloodDripChanceDenominator",10,1,100);
     static final int DAMAGE=18;
     static final ForgeConfigSpec.IntValue FOCUS=CFG.comment("Chance of turning the captive's first-person view toward Vorax during a throw. Set to zero to disable view turns, including executions.").defineInRange("grabLookPercent",60,0,100);
     static final ForgeConfigSpec.IntValue GRABS=CFG.defineInRange("grabPercent",27,0,100);
@@ -69,7 +77,7 @@ public final class Vorax {
     static final ForgeConfigSpec SPEC=CFG.build();
     public Vorax(){
         IEventBus bus=FMLJavaModLoadingContext.get().getModEventBus();
-        ENTITIES.register(bus); SOUNDS.register(bus); EFFECTS.register(bus);
+        ENTITIES.register(bus); SOUNDS.register(bus); EFFECTS.register(bus); PARTICLES.register(bus);
         bus.addListener(Vorax::attributes);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER,SPEC,ID+"-server.toml");
         var game=MinecraftForge.EVENT_BUS;

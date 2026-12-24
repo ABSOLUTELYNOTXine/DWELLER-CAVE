@@ -12,56 +12,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * Authoritative world collision adapter for Raymond's single composite head OBB.
- * The root entity's physical box is the OBB's world-space envelope; exact sweeps
- * are tested against the oriented head geometry, never against anatomy part lists.
- */
+/** Authoritative block and fluid collision for the complete tracked anatomy rig. */
 final class AnatomyCollision {
     private AnatomyCollision(){}
 
-    /**
-     * Clip one proposed root translation against the solved head assembly.
-     * World block shapes are collected once for the full swept broad phase;
-     * a bounded binary search then finds the longest safe prefix.
-     */
     static Vec3 clipTranslation(Level level,Entity entity,AnatomyPose pose,Vec3 proposed){
-        if(level==null||entity==null||pose==null||proposed==null||
-            !Double.isFinite(proposed.x)||!Double.isFinite(proposed.y)||!Double.isFinite(proposed.z))
-            throw new IllegalArgumentException("Head movement clipping requires finite inputs");
-        if(proposed.lengthSqr()<1.0e-12)return Vec3.ZERO;
-
-        Optional<AABB> optionalBounds=pose.sweptHeadBounds(proposed);
-        if(optionalBounds.isEmpty())return proposed;
-        AABB sweptBounds=optionalBounds.get();
-        if(!level.getWorldBorder().isWithinBounds(sweptBounds))return Vec3.ZERO;
-        if(!loaded(level,sweptBounds))return Vec3.ZERO;
-
-        List<AABB> obstacles=new ArrayList<>();
-        for(VoxelShape shape:level.getBlockCollisions(entity,sweptBounds)){
-            if(shape.isEmpty())continue;
-            shape.forAllBoxes((minX,minY,minZ,maxX,maxY,maxZ)->{
-                AABB obstacle=new AABB(minX,minY,minZ,maxX,maxY,maxZ);
-                if(sweptBounds.intersects(obstacle))obstacles.add(obstacle);
-            });
-        }
-
-        if(pose.headPathClear(proposed,obstacles))return proposed;
-        if(!pose.headPathClear(Vec3.ZERO,obstacles))return Vec3.ZERO;
-
-        double low=0,high=1;
-        for(int i=0;i<12;i++){
-            double middle=(low+high)*.5;
-            Vec3 candidate=proposed.scale(middle);
-            if(pose.headPathClear(candidate,obstacles))low=middle;
-            else high=middle;
-        }
-        double length=proposed.length();
-        double safeFraction=Math.max(0,low-Math.min(low,.001/length));
-        return proposed.scale(safeFraction);
+        return clipTranslation(level,entity,pose,pose,proposed);
     }
 
-    /** Clip translation while the support frame changes between solved head poses. */
     static Vec3 clipTranslation(Level level,Entity entity,AnatomyPose startPose,
                                 AnatomyPose endPose,Vec3 proposed){
         return clipTranslationDetailed(level,entity,startPose,endPose,proposed).allowed();
@@ -72,52 +30,57 @@ final class AnatomyCollision {
                                                         Vec3 proposed){
         if(level==null||entity==null||startPose==null||endPose==null||proposed==null||
             !Double.isFinite(proposed.x)||!Double.isFinite(proposed.y)||!Double.isFinite(proposed.z))
-            throw new IllegalArgumentException("Rotating head movement clipping requires finite poses and translation");
+            throw new IllegalArgumentException("Anatomical movement clipping requires finite poses and translation");
         if(proposed.lengthSqr()<1.0e-12)return new ClipResult(Vec3.ZERO,null);
-        Optional<AABB> broad=startPose.sweptHeadBounds(endPose.translated(proposed));
+        AnatomyPose requestedEnd=endPose.translated(proposed);
+        Optional<AABB> broad=startPose.sweptBounds(requestedEnd);
         if(broad.isEmpty())return new ClipResult(proposed,null);
         AABB sweptBounds=broad.get();
-        if(!level.getWorldBorder().isWithinBounds(sweptBounds)||!loaded(level,sweptBounds))return new ClipResult(Vec3.ZERO,null);
-
+        if(!level.getWorldBorder().isWithinBounds(sweptBounds)||!loaded(level,sweptBounds))
+            return new ClipResult(Vec3.ZERO,null);
         List<AABB> obstacles=blockShapes(level,entity,sweptBounds);
-        if(startPose.headPathClear(endPose.translated(proposed),obstacles))return new ClipResult(proposed,null);
-        if(!startPose.headPathClear(endPose,obstacles))
+        if(startPose.anatomyPathClear(requestedEnd,obstacles))
+            return new ClipResult(proposed,null);
+        if(!startPose.anatomyPathClear(endPose,obstacles))
             return new ClipResult(Vec3.ZERO,firstContact(startPose,endPose,obstacles));
-
         double low=0,high=1;
         for(int i=0;i<12;i++){
             double middle=(low+high)*.5;
             AnatomyPose candidate=endPose.translated(proposed.scale(middle));
-            if(startPose.headPathClear(candidate,obstacles))low=middle;
+            if(startPose.anatomyPathClear(candidate,obstacles))low=middle;
             else high=middle;
         }
         double length=proposed.length();
         double safeFraction=Math.max(0,low-Math.min(low,.001/length));
-        Vec3 allowed=proposed.scale(safeFraction);
-        AnatomyPose blockedEnd=endPose.translated(proposed);
-        return new ClipResult(allowed,firstContact(startPose,blockedEnd,obstacles));
+        return new ClipResult(proposed.scale(safeFraction),firstContact(startPose,requestedEnd,obstacles));
     }
 
-    private static Contact firstContact(AnatomyPose startPose,AnatomyPose endPose,
-                                        List<AABB> obstacles){
-        AnatomyPose.HeadCollider start=startPose.headCollider(),end=endPose.headCollider();
-        for(AABB obstacle:obstacles)
-            if(start.sweptIntersects(end,obstacle))return new Contact(AnatomyRegion.SKULL,obstacle);
+    private static Contact firstContact(AnatomyPose startPose,AnatomyPose endPose,List<AABB> obstacles){
+        for(AnatomyRegion region:AnatomyRegion.all()){
+            AnatomyPose.PartPose start=startPose.region(region).orElse(null);
+            AnatomyPose.PartPose end=endPose.region(region).orElse(null);
+            if(start==null||end==null)continue;
+            for(AABB obstacle:obstacles)
+                if(start.sweptIntersects(end,obstacle))return new Contact(region,obstacle);
+        }
         return null;
     }
 
     record Contact(AnatomyRegion region,AABB obstacle){}
     record Movement(Vec3 requested,Vec3 allowed,Vec3 actual,Contact contact){}
-
     private record ClipResult(Vec3 allowed,Contact contact){}
 
-    static Vec3 moveHeadLimited(Level level,Entity entity,AnatomyPose startPose,
-                                AnatomyPose endPose,Vec3 proposed){
-        return moveHeadLimitedDetailed(level,entity,startPose,endPose,proposed).actual();
+    static Vec3 moveAnatomyLimited(Level level,Entity entity,AnatomyPose pose,Vec3 proposed){
+        return moveAnatomyLimited(level,entity,pose,pose,proposed);
     }
 
-    static Movement moveHeadLimitedDetailed(Level level,Entity entity,AnatomyPose startPose,
-                                             AnatomyPose endPose,Vec3 proposed){
+    static Vec3 moveAnatomyLimited(Level level,Entity entity,AnatomyPose startPose,
+                                   AnatomyPose endPose,Vec3 proposed){
+        return moveAnatomyLimitedDetailed(level,entity,startPose,endPose,proposed).actual();
+    }
+
+    static Movement moveAnatomyLimitedDetailed(Level level,Entity entity,AnatomyPose startPose,
+                                                AnatomyPose endPose,Vec3 proposed){
         ClipResult result=clipTranslationDetailed(level,entity,startPose,endPose,proposed);
         Vec3 safe=result.allowed();
         if(safe.lengthSqr()<1.0e-12)
@@ -130,7 +93,7 @@ final class AnatomyCollision {
         }finally{
             entity.noPhysics=previousNoPhysics;
         }
-        if(entity instanceof Hunter hunter)hunter.refreshHeadCollisionBox();
+        if(entity instanceof Hunter hunter)hunter.refreshAnatomyCollisionBox();
         return new Movement(proposed,safe,entity.position().subtract(origin),result.contact());
     }
 
@@ -147,52 +110,27 @@ final class AnatomyCollision {
     }
 
     private static boolean loaded(Level level,AABB bounds){
-        int minChunkX=Mth.floor(bounds.minX)>>4;
-        int maxChunkX=Mth.floor(bounds.maxX)>>4;
-        int minChunkZ=Mth.floor(bounds.minZ)>>4;
-        int maxChunkZ=Mth.floor(bounds.maxZ)>>4;
+        int minChunkX=Mth.floor(bounds.minX)>>4,maxChunkX=Mth.floor(bounds.maxX)>>4;
+        int minChunkZ=Mth.floor(bounds.minZ)>>4,maxChunkZ=Mth.floor(bounds.maxZ)>>4;
         int sampleY=Mth.floor(bounds.minY);
-        for(int chunkX=minChunkX;chunkX<=maxChunkX;chunkX++){
-            for(int chunkZ=minChunkZ;chunkZ<=maxChunkZ;chunkZ++){
+        for(int chunkX=minChunkX;chunkX<=maxChunkX;chunkX++)
+            for(int chunkZ=minChunkZ;chunkZ<=maxChunkZ;chunkZ++)
                 if(!level.hasChunkAt(new BlockPos(chunkX<<4,sampleY,chunkZ<<4)))return false;
-            }
-        }
         return true;
-    }
-
-    /**
-     * Move the entity's logical anchor by the longest safe head-only translation.
-     * The entity's ordinary block collider is disabled only for Entity.move;
-     * the solved head assembly has already performed the authoritative block test.
-     */
-    static Vec3 moveHeadLimited(Level level,Entity entity,AnatomyPose pose,Vec3 proposed){
-        Vec3 safe=clipTranslation(level,entity,pose,proposed);
-        if(safe.lengthSqr()<1.0e-12)return Vec3.ZERO;
-        Vec3 origin=entity.position();
-        boolean previousNoPhysics=entity.noPhysics;
-        entity.noPhysics=true;
-        try{
-            entity.move(net.minecraft.world.entity.MoverType.SELF,safe);
-        }finally{
-            entity.noPhysics=previousNoPhysics;
-        }
-        if(entity instanceof Hunter hunter)hunter.refreshHeadCollisionBox();
-        return entity.position().subtract(origin);
     }
 
     static boolean headPathIntersectsLiquid(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
         if(level==null||entity==null||pose==null||translation==null)
-            throw new IllegalArgumentException("Head fluid query requires a level, entity, pose and translation");
+            throw new IllegalArgumentException("Head fluid query requires a level, anatomy pose and translation");
         Optional<AABB> bounds=pose.sweptHeadBounds(translation);
         if(bounds.isEmpty())return false;
         AABB swept=bounds.get();
         if(!level.getWorldBorder().isWithinBounds(swept)||!loaded(level,swept))return true;
-
         int minX=Mth.floor(swept.minX),maxX=Mth.floor(swept.maxX);
         int minY=Mth.floor(swept.minY),maxY=Mth.floor(swept.maxY);
         int minZ=Mth.floor(swept.minZ),maxZ=Mth.floor(swept.maxZ);
-        for(int x=minX;x<=maxX;x++){
-            for(int y=minY;y<=maxY;y++){
+        for(int x=minX;x<=maxX;x++)
+            for(int y=minY;y<=maxY;y++)
                 for(int z=minZ;z<=maxZ;z++){
                     BlockPos pos=new BlockPos(x,y,z);
                     var fluid=level.getFluidState(pos);
@@ -205,54 +143,39 @@ final class AnatomyCollision {
                         AABB fluidBounds=new AABB(
                             minBoxX+pos.getX(),minBoxY+pos.getY(),minBoxZ+pos.getZ(),
                             maxBoxX+pos.getX(),maxBoxY+pos.getY(),maxBoxZ+pos.getZ());
-                        if(swept.intersects(fluidBounds)&&
-                            pose.sweptHeadIntersects(translation,fluidBounds))intersects[0]=true;
+                        if(swept.intersects(fluidBounds)&&pose.sweptHeadIntersects(translation,fluidBounds))
+                            intersects[0]=true;
                     });
                     if(intersects[0])return true;
                 }
-            }
-        }
         return false;
     }
 
-    static boolean headPathClearForMovement(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
-        return headPathClear(level,entity,pose,translation)&&
+    static boolean anatomyPathClearForMovement(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
+        return anatomyPathClear(level,entity,pose,translation)&&
             !headPathIntersectsLiquid(level,entity,pose,translation);
     }
 
-    static boolean headPathClear(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
-        if(pose==null)throw new IllegalArgumentException("Head collision query requires an anatomy pose");
-        return headPathClear(level,entity,pose.sweptHeadBounds(translation),
-            obstacle->pose.sweptHeadIntersects(translation,obstacle));
+    static boolean anatomyPathClear(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
+        if(pose==null)throw new IllegalArgumentException("Anatomy collision query requires a solved pose");
+        return anatomyPathClear(level,entity,pose.sweptBounds(translation),
+            obstacle->pose.sweptIntersects(translation,obstacle));
     }
 
-    static boolean headPathClear(Level level,Entity entity,AnatomyPose startPose,AnatomyPose endPose){
+    static boolean anatomyPathClear(Level level,Entity entity,AnatomyPose startPose,AnatomyPose endPose){
         if(startPose==null||endPose==null)
-            throw new IllegalArgumentException("Rotational head collision query requires both poses");
-        return headPathClear(level,entity,startPose.sweptHeadBounds(endPose),
-            obstacle->startPose.sweptHeadIntersects(endPose,obstacle));
+            throw new IllegalArgumentException("Anatomical collision query requires both solved poses");
+        return anatomyPathClear(level,entity,startPose.sweptBounds(endPose),
+            obstacle->startPose.sweptIntersects(endPose,obstacle));
     }
 
-    private static boolean headPathClear(Level level,Entity entity,Optional<AABB> optionalBounds,
-                                         Predicate<AABB> intersects){
+    private static boolean anatomyPathClear(Level level,Entity entity,Optional<AABB> optionalBounds,
+                                            Predicate<AABB> intersects){
         if(level==null||entity==null)
-            throw new IllegalArgumentException("Head collision query requires a level and entity");
+            throw new IllegalArgumentException("Anatomy collision query requires a level and entity");
         if(optionalBounds.isEmpty())return true;
         AABB sweptBounds=optionalBounds.get();
-        if(!level.getWorldBorder().isWithinBounds(sweptBounds))return false;
-
-        int minChunkX=Mth.floor(sweptBounds.minX)>>4;
-        int maxChunkX=Mth.floor(sweptBounds.maxX)>>4;
-        int minChunkZ=Mth.floor(sweptBounds.minZ)>>4;
-        int maxChunkZ=Mth.floor(sweptBounds.maxZ)>>4;
-        int sampleY=Mth.floor(sweptBounds.minY);
-        for(int chunkX=minChunkX;chunkX<=maxChunkX;chunkX++){
-            for(int chunkZ=minChunkZ;chunkZ<=maxChunkZ;chunkZ++){
-                BlockPos sample=new BlockPos(chunkX<<4,sampleY,chunkZ<<4);
-                if(!level.hasChunkAt(sample))return false;
-            }
-        }
-
+        if(!level.getWorldBorder().isWithinBounds(sweptBounds)||!loaded(level,sweptBounds))return false;
         for(VoxelShape shape:level.getBlockCollisions(entity,sweptBounds)){
             if(shape.isEmpty())continue;
             boolean[] blocked={false};

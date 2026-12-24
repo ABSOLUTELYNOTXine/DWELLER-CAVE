@@ -357,7 +357,7 @@ public final class Hunter extends Monster {
     private int obstacleJumpAge,nextObstacleJump,blockedRouteTicks;
     private Vec3 obstacleJumpVelocity=Vec3.ZERO;
     private boolean obstacleJumpLeftGround,obstacleLandingConfirmed;
-    private boolean headColliderReady;
+    private boolean anatomyColliderReady;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
     private int hiddenTicks,lastEvidence,quietUntil;
     private static final class Exposure { int first,last; }
@@ -386,23 +386,31 @@ public final class Hunter extends Monster {
     public Hunter(EntityType<? extends Hunter> type,Level level){
         super(type,level);
         xpReward=35;
-        headColliderReady=true;
+        anatomyColliderReady=true;
         noPhysics=true;
-        refreshHeadCollisionBox();
+        refreshAnatomyCollisionBox();
     }
 
-    void refreshHeadCollisionBox(){
-        if(headColliderReady)setBoundingBox(anatomyPose().headCollider().worldBounds());
+    void refreshAnatomyCollisionBox(){
+        if(anatomyColliderReady)setBoundingBox(anatomyPose().worldBounds());
     }
 
     AnatomyPose anatomyPose(){return bodyPose().anatomy();}
 
-    Optional<AnatomyPose.RayHit> pickHeadCollider(Vec3 worldStart,Vec3 worldEnd){
-        return anatomyPose().rayPickHead(worldStart,worldEnd);
+    Optional<AnatomyPose.RayHit> pickAnatomicalHitbox(Vec3 worldStart,Vec3 worldEnd){
+        return anatomyPose().rayPick(worldStart,worldEnd);
+    }
+
+    AnatomyRegion lastHitAnatomyRegion(){
+        int index=entityData.get(HIT_REGION);
+        AnatomyRegion[] regions=AnatomyRegion.values();
+        return index<0||index>=regions.length?null:regions[index];
     }
 
     HitRegion lastHitRegion(){
-        return entityData.get(HIT_REGION)==HitRegion.HEAD.ordinal()?HitRegion.HEAD:null;
+        AnatomyRegion region=lastHitAnatomyRegion();
+        return region==AnatomyRegion.SKULL||region==AnatomyRegion.MUZZLE||
+            region==AnatomyRegion.BRIDGE||region==AnatomyRegion.JAW?HitRegion.HEAD:null;
     }
 
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
@@ -418,29 +426,29 @@ public final class Hunter extends Monster {
         double supportY=supportingSurfaceY(getX(),getZ(),getY());
         return Double.isFinite(supportY)&&Math.abs(getY()-supportY)<=.075;
     }
-    private AnatomyPose.RayHit clearHeadHit(Entity actor,Vec3 start,Vec3 end){
-        AnatomyPose.RayHit hit=pickHeadCollider(start,end).orElse(null);
+    private AnatomyPose.RayHit clearAnatomicalHit(Entity actor,Vec3 start,Vec3 end){
+        AnatomyPose.RayHit hit=pickAnatomicalHitbox(start,end).orElse(null);
         if(hit==null||!Encounter.clear(level(),start,hit.point(),actor))return null;
         return hit;
     }
 
-    private AnatomyPose.RayHit projectileHeadHit(Projectile projectile){
+    private AnatomyPose.RayHit projectileAnatomyHit(Projectile projectile){
         if(projectile==null)return null;
         Vec3 current=projectile.position();
-        AnatomyPose.RayHit hit=clearHeadHit(projectile,current,current.add(projectile.getDeltaMovement()));
+        AnatomyPose.RayHit hit=clearAnatomicalHit(projectile,current,current.add(projectile.getDeltaMovement()));
         if(hit!=null)return hit;
         Vec3 previous=projectile.getPosition(0.0F);
-        if(previous.distanceToSqr(current)>1.0e-10)return clearHeadHit(projectile,previous,current);
-        return clearHeadHit(projectile,current,current);
+        if(previous.distanceToSqr(current)>1.0e-10)return clearAnatomicalHit(projectile,previous,current);
+        return clearAnatomicalHit(projectile,current,current);
     }
 
-    private AnatomyPose.RayHit playerMeleeHeadHit(Player attacker){
+    private AnatomyPose.RayHit playerMeleeAnatomyHit(Player attacker){
         if(attacker==null)return null;
         Vec3 start=attacker.getEyePosition(),direction=attacker.getViewVector(1.0F);
         if(direction.lengthSqr()<1.0e-12)return null;
         double reach=attacker.getAttributeValue(ForgeMod.ENTITY_REACH.get());
         if(attacker.getAbilities().instabuild)reach+=3.0;
-        return clearHeadHit(attacker,start,start.add(direction.normalize().scale(reach)));
+        return clearAnatomicalHit(attacker,start,start.add(direction.normalize().scale(reach)));
     }
 
     @Override
@@ -664,10 +672,10 @@ public final class Hunter extends Monster {
         boolean playerMelee=source.getEntity() instanceof Player&&direct==source.getEntity();
         AnatomyPose.RayHit resolvedHit=null;
         if(direct instanceof Projectile projectile){
-            resolvedHit=projectileHeadHit(projectile);
+            resolvedHit=projectileAnatomyHit(projectile);
             if(resolvedHit==null)return false;
         }else if(playerMelee){
-            resolvedHit=playerMeleeHeadHit((Player)source.getEntity());
+            resolvedHit=playerMeleeAnatomyHit((Player)source.getEntity());
             if(resolvedHit==null)return false;
         }
         float before=getHealth();
@@ -675,7 +683,7 @@ public final class Hunter extends Monster {
         if(accepted&&!level().isClientSide&&getHealth()<before)
             entityData.set(LAST_BLOOD_DAMAGE_TICK,tickCount);
         if(accepted&&!level().isClientSide&&resolvedHit!=null){
-            entityData.set(HIT_REGION,HitRegion.HEAD.ordinal());
+            entityData.set(HIT_REGION,resolvedHit.region().ordinal());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
             if(direct instanceof Arrow arrow)anatomicalArrows.attach(arrow,resolvedHit,anatomyPose());
         }
@@ -808,7 +816,7 @@ public final class Hunter extends Monster {
         if(target==null)return false;
         Vec3 desired=target.subtract(position()).multiply(1,0,1);
         if(desired.horizontalDistanceSqr()<.001)return false;
-        org.joml.Vector3f axis=anatomyPose().headCollider().worldOrientation()
+        org.joml.Vector3f axis=anatomyPose().require(AnatomyRegion.SKULL).worldOrientation()
             .transform(new org.joml.Vector3f(0,0,1));
         Vec3 facing=new Vec3(axis.x,0,axis.z);
         if(facing.horizontalDistanceSqr()<1.0e-8)return false;
@@ -891,14 +899,14 @@ public final class Hunter extends Monster {
         if(isAlive()){
             if(!level().isClientSide){
                 updateBodyPose();
-                refreshHeadCollisionBox();
+                refreshAnatomyCollisionBox();
                 ServerLevel serverLevel=(ServerLevel)level();
                 anatomicalArrows.tickServer(this,serverLevel);
                 CompoundTag snapshot=anatomicalArrows.snapshot(serverLevel);
                 if(!snapshot.equals(entityData.get(EMBEDDED_ARROWS)))
                     entityData.set(EMBEDDED_ARROWS,snapshot);
             }else{
-                refreshHeadCollisionBox();
+                refreshAnatomyCollisionBox();
                 anatomicalArrows.tickClient(this,entityData.get(EMBEDDED_ARROWS));
             }
         }
@@ -1690,7 +1698,7 @@ public final class Hunter extends Monster {
         if(distance>=BUFFER-.002)return false;
         Vec3 back=distance>.01?delta.scale(1/distance):getViewVector(1).multiply(-1,0,-1).normalize();
         Vec3 retreat=back.scale(Math.min(.18,BUFFER-distance));
-        if(!AnatomyCollision.headPathClearForMovement(
+        if(!AnatomyCollision.anatomyPathClearForMovement(
             level(),this,bodyPose().anatomy(),retreat))return false;
         intent=retreat;
         return true;
@@ -2561,7 +2569,7 @@ public final class Hunter extends Monster {
             if(next.face()==Direction.DOWN&&next.grade()==0&&line.y==0&&
                     line.dot(delta)>=(hauling?distance*.998:-.001)&&roof(next.pos())==height){
                 Vec3 extra=delta.add(line.scale(speed-distance));
-                if(AnatomyCollision.headPathClearForMovement(
+                if(AnatomyCollision.anatomyPathClearForMovement(
                     level(),this,bodyPose().anatomy(),extra)){
                     intent=extra;edge=path.removeFirst();
                 }
@@ -2813,8 +2821,8 @@ public final class Hunter extends Monster {
                 step=Vec3.ZERO;
                 if(edge!=null&&jump==null&&intent.x!=0&&intent.z!=0){
                     Vec3 x=new Vec3(intent.x,0,0),z=new Vec3(0,0,intent.z);
-                    if(AnatomyCollision.headPathClearForMovement(level(),this,movementStartPose,x))step=x;
-                    else if(AnatomyCollision.headPathClearForMovement(level(),this,movementStartPose,z))step=z;
+                    if(AnatomyCollision.anatomyPathClearForMovement(level(),this,movementStartPose,x))step=x;
+                    else if(AnatomyCollision.anatomyPathClearForMovement(level(),this,movementStartPose,z))step=z;
                 }
             }
             if(obstacleJump!=null&&obstacleJumpLeftGround&&
@@ -2830,7 +2838,7 @@ public final class Hunter extends Monster {
             updateBodyPose(step);
             AnatomyPose movementEndPose=bodyPose().anatomy();
             if(step.lengthSqr()>0&&level().hasChunkAt(BlockPos.containing(origin.add(step)))){
-                AnatomyCollision.Movement movement=AnatomyCollision.moveHeadLimitedDetailed(
+                AnatomyCollision.Movement movement=AnatomyCollision.moveAnatomyLimitedDetailed(
                     level(),this,movementStartPose,movementEndPose,step);
                 lastHeadRequested=movement.requested();
                 lastHeadAllowed=movement.allowed();
@@ -2863,7 +2871,7 @@ public final class Hunter extends Monster {
             (body()==LOW||body()==BENT)&&roof(blockPosition())!=0)mark=pullMark();
         if(mark!=pullMark())entityData.set(PULL_MARK,mark);
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
-        refreshHeadCollisionBox();
+        refreshAnatomyCollisionBox();
         if(obstacleJump!=null){
             setOnGround(obstacleLandingConfirmed);
         }else{
