@@ -627,6 +627,8 @@ public final class MultipartProbeGameTests {
         hunter.setNoGravity(true);
         net.minecraft.world.entity.projectile.Arrow[] attached={null};
         Vec3[] initial={null};
+        String[] attachedRegion={null};
+        Vec3[] localOffset={null},localDirection={null};
 
         helper.runAtTickTime(3,()->{
             AnatomyPose pose=hunter.anatomyPose();
@@ -659,6 +661,10 @@ public final class MultipartProbeGameTests {
             var records=saved.getList("AnatomicalArrows",net.minecraft.nbt.Tag.TAG_COMPOUND);
             require(records.size()==1,
                 "The selected region and local arrow transform must be persisted with Hunter.");
+            CompoundTag record=records.getCompound(0);
+            attachedRegion[0]=record.getString("region");
+            localOffset[0]=new Vec3(record.getDouble("offsetX"),record.getDouble("offsetY"),record.getDouble("offsetZ"));
+            localDirection[0]=new Vec3(record.getDouble("directionX"),record.getDouble("directionY"),record.getDouble("directionZ"));
             AnatomicalArrowAttachments restored=new AnatomicalArrowAttachments();
             restored.load(saved);
             require(restored.size()==1,
@@ -674,8 +680,22 @@ public final class MultipartProbeGameTests {
             require(attached[0]!=null&&attached[0].isAlive(),
                 "The attached Arrow entity must remain present.");
             Vec3 delta=attached[0].position().subtract(initial[0]);
-            require(Math.abs(delta.x-1.0)<.18&&Math.abs(delta.y)<.18&&Math.abs(delta.z)<.18,
-                "The Arrow must follow the struck anatomy region when Hunter translates: "+delta);
+            AnatomyRegion region=AnatomyRegion.fromKey(attachedRegion[0]);
+            AnatomyPose.PartPose part=hunter.anatomyPose().region(region).orElse(null);
+            require(part!=null,"The saved anatomical region must remain available after parent movement.");
+            org.joml.Vector3f offset=part.worldOrientation().transform(new org.joml.Vector3f(
+                (float)localOffset[0].x,(float)localOffset[0].y,(float)localOffset[0].z));
+            Vec3 expected=part.worldCenter().add(offset.x,offset.y,offset.z);
+            require(attached[0].position().distanceTo(expected)<.025,
+                "The Arrow must resolve to the saved local offset on the current region transform; actual "+
+                    attached[0].position()+" expected "+expected+" delta "+delta);
+            org.joml.Vector3f expectedDirection=part.worldOrientation().transform(new org.joml.Vector3f(
+                (float)localDirection[0].x,(float)localDirection[0].y,(float)localDirection[0].z)).normalize();
+            Vec3 actualDirection=attached[0].getViewVector(1.0F);
+            require(actualDirection.dot(new Vec3(expectedDirection.x,expectedDirection.y,expectedDirection.z))>.995,
+                "The embedded Arrow must preserve its local direction as the struck region rotates.");
+            require(delta.x>.8,
+                "The attached Arrow must move with the translated Hunter instead of remaining at its old world position.");
             require(attached[0].isNoPhysics()&&attached[0].isNoGravity(),
                 "The Arrow must remain visual-only while attached.");
             hunter.discard();
