@@ -97,11 +97,15 @@ Owns client initialization, renderer registration, camera event wiring, and clie
 
 **`Skin.java`**
 
-Owns the procedural Hunter renderer, pose interpolation, articulated model fitting, and visual clearance. It reads a separate `SkinMotion` instance for each Hunter, uses `SkinMeshes` for UV-bearing model cubes, and samples pure gait / reaction data from `SkinMotionCurves`. Pose orchestration and visual clearance remain the next extraction targets.
+Owns the procedural Hunter renderer, pose interpolation, articulated model fitting, and visual clearance. It reads a separate `SkinMotion` instance for each Hunter, uses `SkinMeshes` for UV-bearing model cubes, samples pure gait / reaction data from `SkinMotionCurves`, and delegates solved mesh submission to `SkinMeshRenderer`. Pose orchestration and visual clearance remain the next extraction targets.
 
 **`SkinMeshes.java`**
 
 Owns the immutable client UV mesh definitions and maps each shared `AnatomyGeometry.Shape` to its atlas cube. It contains no pose, IK, or collision decisions.
+
+**`SkinMeshRenderer.java`**
+
+Submits the current solved `Skin` mesh transforms, adds measured mesh bounds to the shared clearance object, and emits eye quads. It owns no pose state and does not perform IK or collision decisions.
 
 **`SkinMotionCurves.java`**
 

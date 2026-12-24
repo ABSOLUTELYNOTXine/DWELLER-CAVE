@@ -12,7 +12,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -23,6 +22,7 @@ final class Skin extends EntityRenderer<Hunter> {
     static final int[] SIDES={-1,1};
 
     final WeakHashMap<Hunter,SkinMotion> states=new WeakHashMap<>();
+    final SkinMeshRenderer meshRenderer=new SkinMeshRenderer(this);
     final Quaternionf rot=new Quaternionf();
     final PoseStack matrix=new PoseStack();
     PoseStack outer;VertexConsumer buffer;int light,overlay;
@@ -92,9 +92,9 @@ final class Skin extends EntityRenderer<Hunter> {
         if(hand){
             matrix.pushPose();
             matrix.mulPose(Axis.XP.rotationDegrees(-90));
-            fixed(PALM,measure);
+            meshRenderer.fixed(PALM,measure);
             matrix.popPose();
-        }else fixed(FOOT,measure);
+        }else meshRenderer.fixed(FOOT,measure);
         double front=(hand?PALM.h:FOOT.d)*.5;
         double top=(hand?PALM.d:FOOT.h)*.5;
         // One no-cull quad per digit, starting on the upper rim of the
@@ -107,7 +107,7 @@ final class Skin extends EntityRenderer<Hunter> {
             double x=hand?(toe==0?(i==2?-.5:.5):1.5*toe):toe;
             matrix.pushPose();
             matrix.translate(x*TEXEL,-nail.h*.5,0);
-            fixed(nail,measure);
+            meshRenderer.fixed(nail,measure);
             matrix.popPose();
         }
         matrix.popPose();
@@ -125,7 +125,7 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     private void draw(Rig.Box bone){
         matrix.pushPose();matrix.last().pose().set(bone.pose);
-        fixed(mesh(bone.part),false);matrix.popPose();
+        meshRenderer.fixed(mesh(bone.part),false);matrix.popPose();
     }
     private void drawPad(Rig.Box pad,int i){
         matrix.pushPose();matrix.last().pose().set(pad.pose);digits(i,false);matrix.popPose();
@@ -1216,7 +1216,7 @@ final class Skin extends EntityRenderer<Hunter> {
             float follow=damp(dt,m.sight!=null?2.26f:1.3f);
             m.gazeX=Mth.lerp(follow,m.gazeX,x);m.gazeY=Mth.lerp(follow,m.gazeY,y);
             outer.pushPose();outer.mulPoseMatrix(skullMatrix);
-            for(int side:SIDES)eye(outer.last(),side*SOCKET_X+m.gazeX,SOCKET_Y+m.gazeY);
+            for(int side:SIDES)meshRenderer.eye(outer.last(),side*SOCKET_X+m.gazeX,SOCKET_Y+m.gazeY);
             outer.popPose();
             m.renderLevel=m.pos.y+skullMatrix.m31();
             if(hold)GripView.eyes(h,skullMatrix.m31()+SOCKET_Y*skullMatrix.m11()+.3343*skullMatrix.m21());
@@ -1303,13 +1303,13 @@ final class Skin extends EntityRenderer<Hunter> {
         int up=upper?-1:1;
         matrix.pushPose();
         matrix.translate(0,up*(TEXEL+front.h*.5),(upper?3:5.5)*TEXEL);
-        fixed(front,measure);
+        meshRenderer.fixed(front,measure);
         matrix.popPose();
         for(int sign:SIDES){
             matrix.pushPose();
             matrix.translate(sign*width*TEXEL,up*(TEXEL+side.h*.5),0);
             matrix.mulPose(Axis.YP.rotationDegrees(-90));
-            fixed(side,measure);
+            meshRenderer.fixed(side,measure);
             matrix.popPose();
         }
     }
@@ -1321,15 +1321,15 @@ final class Skin extends EntityRenderer<Hunter> {
             matrix.mulPose(Axis.ZP.rotationDegrees(90*edge));
             matrix.translate(-.5*TEXEL,TEXEL,MOUTH.d/2+TEXEL/2);
             matrix.mulPose(Axis.XP.rotationDegrees(90));
-            fixed(INNER_TOOTH,measure);
+            meshRenderer.fixed(INNER_TOOTH,measure);
             matrix.popPose();
         }
     }
     private void head(float gape,float fall,MultiBufferSource source,Hunter h,SkinMotion motion){
         boolean measure=source==null;
-        fixed(HEAD,measure);
+        meshRenderer.fixed(HEAD,measure);
         matrix.pushPose();matrix.translate(0,-2/12.,7/12.);
-        fixed(MUZZLE,measure);
+        meshRenderer.fixed(MUZZLE,measure);
         if(Rig.VERIFY&&!measure)motion.rig.snout.set(matrix.last().pose());
         if(!measure)buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
         teeth(true,measure);
@@ -1337,18 +1337,18 @@ final class Skin extends EntityRenderer<Hunter> {
         matrix.popPose();
         matrix.pushPose();matrix.translate(0,-1/12.,10/12.);
         matrix.mulPose(Axis.XP.rotation(SLOPE));matrix.translate(0,-1/12.,-3.5/12.);
-        fixed(BRIDGE,measure);matrix.popPose();
+        meshRenderer.fixed(BRIDGE,measure);matrix.popPose();
         matrix.pushPose();matrix.translate(0,-3/12.,-2/12.);
         matrix.mulPose(Axis.XP.rotation(gape*.5f));
         matrix.pushPose();matrix.translate(0,0,(1+.49*gape)/12.);
-        fixed(MOUTH,measure);
+        meshRenderer.fixed(MOUTH,measure);
         if(Rig.VERIFY&&!measure)motion.rig.hinge.set(matrix.last().pose());
         if(!measure)buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
         throatTeeth(measure);
         if(!measure)buffer=source.getBuffer(RenderType.entitySolid(HIDE));
         matrix.popPose();
         matrix.mulPose(Axis.XP.rotation(gape*.5f));matrix.translate(0,-1/12.,5.5/12.);
-        fixed(JAW,measure);
+        meshRenderer.fixed(JAW,measure);
         if(Rig.VERIFY&&!measure)motion.rig.measuredJaw(matrix.last().pose());
         if(!measure)ClientEffects.lip(h,motion,matrix.last().pose());
         // Two short cutouts under the chin use the same lighting as the skin. They
@@ -1357,31 +1357,9 @@ final class Skin extends EntityRenderer<Hunter> {
         teeth(false,measure);
         matrix.translate(0,-.6/12.,4.25/12.);
         matrix.mulPose(Axis.XP.rotation(fall));matrix.translate(0,-2/12.,0);
-        fixed(FRINGE,measure);
+        meshRenderer.fixed(FRINGE,measure);
         matrix.translate(.18/12.,0,-.6/12.);matrix.mulPose(Axis.YP.rotationDegrees(90));
-        fixed(TUFT,measure);matrix.popPose();
-    }
-    private void fixed(Part p,boolean measure){
-        var transform=matrix.last().pose();
-        if(measure){
-            clearance.include(transform,p.w,p.h,p.d+(p==HEAD?.0021:0));
-        }else{
-            outer.pushPose();outer.mulPoseMatrix(transform);
-            outer.scale(16f/12f,16f/12f,16f/12f);
-            p.mesh.compile(outer.last(),buffer,light,overlay,1f,1f,1f,1f);
-            outer.popPose();
-        }
-    }
-    // One opaque quad per eye, flush to the same constrained face. A tiny
-    // depth bias avoids coplanar flicker. There are no side faces or halos.
-    private void eye(PoseStack.Pose pose,float x,float y){
-        final float r=EYE_RADIUS;
-        eyeCorner(pose,x-r,y-r);eyeCorner(pose,x+r,y-r);
-        eyeCorner(pose,x+r,y+r);eyeCorner(pose,x-r,y+r);
-    }
-    private void eyeCorner(PoseStack.Pose pose,float x,float y){
-        buffer.vertex(pose.pose(),x,y,.3343f).color(255,255,255,255).uv(37.5f/128f,49.5f/64f)
-            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(pose.normal(),0,1,0).endVertex();
+        meshRenderer.fixed(TUFT,measure);matrix.popPose();
     }
     // Two-link solution in a vertical plane, with a fixed bend direction.
     // A positive bend hangs the elbow down on a forward reaching arm.
