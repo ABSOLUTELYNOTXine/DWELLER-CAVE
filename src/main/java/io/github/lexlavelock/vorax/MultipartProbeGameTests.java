@@ -948,21 +948,32 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.wander", timeoutTicks = 280)
     public static void hunterWandersWithoutPrey(GameTestHelper helper) {
-        // Give the surface planner a bounded, dark cave floor with head clearance.
-        for (int x = 0; x <= 12; x++) {
-            for (int z = 0; z <= 12; z++) {
-                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
-                helper.setBlock(new BlockPos(x, 7, z), Blocks.STONE.defaultBlockState());
-            }
+        // The room extends beyond the empty template footprint. Isolate its batch
+        // and explicitly carve the complete interior so natural terrain cannot
+        // alter the support graph used by the ambient route planner.
+        for(int x=1;x<12;x++)for(int y=2;y<=6;y++)for(int z=1;z<12;z++)
+            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
         }
-        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(6, 2, 6));
-        Vec3 start = hunter.position();
+        for(int y=2;y<=6;y++)for(int i=0;i<=12;i++){
+            helper.setBlock(new BlockPos(0,y,i),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(12,y,i),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(i,y,0),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(i,y,12),Blocks.STONE.defaultBlockState());
+        }
 
-        helper.runAtTickTime(220, () -> {
-            require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
-            require(hunter.position().distanceToSqr(start) > 1.0,
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,6));
+        Vec3 start=hunter.position();
+
+        helper.runAtTickTime(220,()->{
+            require(hunter.isAlive(),"A targetless Hunter must remain alive while wandering.");
+            require(hunter.getTarget()==null,
+                "Targetless cave wandering must not invent a combat target.");
+            require(hunter.position().distanceToSqr(start)>1.0,
                 "A targetless Hunter must choose and walk a cave route instead of freezing.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWandersWithoutPrey");
             helper.succeed();
