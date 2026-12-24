@@ -31,7 +31,7 @@ final class ClientEffects {
                 frequency=config.getReturnType().getMethod("dripFrequencyMultiplier");
                 intensity=config.getReturnType().getMethod("dripIntensityMultiplier");
                 window=config.getReturnType().getMethod("dripWindowMs");
-                emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emitPlain",
+                emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emit",
                     ClientLevel.class,SimpleParticleType.class,double.class,double.class,double.class,double.class,double.class,double.class);
                 var key=new ResourceLocation("simpleblood","blood_drip");
                 if(BuiltInRegistries.PARTICLE_TYPE.get(key) instanceof SimpleParticleType blood)type=blood;
