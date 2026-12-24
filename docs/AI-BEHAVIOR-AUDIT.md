@@ -10,6 +10,11 @@
 - **Prey lock:** routine scans never replace a valid selected prey, including during open stalking, retreat, standoff, or cover/listen. Reacquisition becomes possible only after the current prey is invalid. The policy is a single explicit predicate rather than phase-specific branches.
 - **Targetless movement:** low-speed cave waypoint wandering is implemented, and an unreachable waypoint is abandoned instead of being retried forever.
 
+## Implemented behavior and remaining verification
+
+- **Profile separation:** Calm (legacy ID 0), ordinary (ID 1), and aggressive (ID 2) keep the same renderer, texture and animation code. Profile selection is server-side policy only. Calm will not initiate attacks, including the close-range spring path, until provoked; ordinary retains its inherited close-range spring behavior; aggressive retains the explicit visible-target escalation gate (under 25 blocks after 10 phase ticks) and the earlier hunt gate (under 28 blocks after 10 phase ticks). `checkBehavior` covers the profile policies and threshold boundaries.
+- **Anatomical regions:** production Hunter publishes 19 server-authored `AnatomyPose` regions and 19 cached `PartEntity` broad-phase children. Damage selection refines the ray against oriented geometry; the root movement collider remains separate. A real connected remote-client `Player.attack` test is still missing.
+
 ## Approved behavior still to implement
 
 ### 1. Three profiles, identical appearance
@@ -26,7 +31,7 @@ The implementation now samples a uniform full circle while the aggressive profil
 
 On reaching the rear 120-degree sector, Raymond searches for an occluded `Corner` and uses the existing `PEEK` pose rather than introducing a second renderer. Aggressive peeks prepare in 6-9 ticks, expose for 22-30 ticks, and react after three consecutive mutual eye-contact ticks by retracting and entering the existing `ROAR → HUNT` path. If the player does not notice the peek, Raymond hides again and waits 28 ticks so the head can retract before retrying. Calm and ordinary retain the original corner-observation timing. `checkBehavior` covers the rear-sector gate, full-circle sampling and timing policies. Forge GameTests verify connected flank routing through a deliberate opening, rejection of a sealed divider, and rejection of corners with a broken return wall or blocked eye pocket.
 
-The separate freeze/twitch decision and its dedicated sound are still open. The noticed-peek response currently reuses the existing roar cue. Live client visibility, actual player attention and the visual timing of the micro-appearance still need in-game verification.
+The current aggressive micro-peek has a bounded six-tick pause after three consecutive mutual eye-contact ticks, then transitions to the existing challenge path. A separate authored freeze/twitch cue is not available; the current noticed-peek response reuses the roar cue. Live client visibility, actual player attention, posture, and visual timing of the micro-appearance still need in-game verification.
 
 ### 3. Additional prey
 
@@ -38,7 +43,7 @@ The no-prey fallback now pauses between reachable floor waypoints: most pauses r
 
 ### 5. Damage-only anatomical hitboxes and arrows
 
-The current three production PartEntity regions are broad HEAD / NECK / TORSO proxies. They are not final hitboxes. The next system must give every major anatomical model part an authoritative damage-only volume derived from shared transforms. Those volumes must not collide with blocks, alter the root collider, or change the existing movement physics. Arrows should remain visibly embedded in the struck part and follow its transform; this is projectile presentation and damage attribution, not a new physical blocker.
+The production Hunter has 19 cached `PartEntity` children, with the same `AnatomyPose` driving broad-phase region bounds and oriented narrow-phase selection for skull, muzzle, bridge, jaw, neck, torso, waist, arms and legs. The head sweep uses only SKULL / MUZZLE / BRIDGE for world collision; other regions are damage-only. Live connected-client selection and the complete networked `Player.attack` path are still unverified. Projectile embedding on the rendered anatomical surface remains open.
 
 ### 6. Wall and ceiling movement
 
@@ -50,5 +55,5 @@ Surface proves route topology, not full locomotion. The root still uses a postur
 - Forge GameTest `caveEchoTravelsAroundCornerButNotThroughWall` passed in CI #130. It carves a closed chamber, leaves one deliberate opening in the divider, confirms the flood reaches that opening and listener, and confirms the solid direct-path cell is excluded. The same test seals the opening and verifies the listener is no longer reachable.
 - The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
 - All three visual profiles must remain identical; only AI decisions may differ.
-- The current three PartEntity regions are prototypes, not final per-model-part hitboxes.
+- The 19 production anatomical regions are server-authored and covered by geometry, packet-target and resolver tests; live remote-client attack selection remains unverified.
 - Ragdollified, Ragdollified PR, and Ragdollified Amputation have partial reflective integrations. Simple Blood still uses the external mod's client API rather than a self-contained Forge particle implementation.
