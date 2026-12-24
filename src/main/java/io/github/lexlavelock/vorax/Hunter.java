@@ -742,6 +742,33 @@ public final class Hunter extends Monster {
     }
     public String report(){String target=prey!=null?prey.getScoreboardName():wildlifeTarget!=null?wildlifeTarget.getName().getString():"-";return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+target+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
     boolean hasLocomotionGoal(BlockPos expected){return expected!=null&&expected.equals(goal);}
+    String headMovementDebug(){
+        if(goal==null)return "headClip=goal-null";
+        Vec3 delta=Vec3.atBottomCenterOf(goal).subtract(position());
+        Vec3 requested=delta.lengthSqr()<1.0e-10?Vec3.ZERO:
+            delta.normalize().scale(Math.min(.20,delta.length()));
+        AnatomyPose pose=bodyPose().anatomy();
+        Vec3 clipped=AnatomyCollision.clipTranslation(level(),this,pose,requested);
+        var bounds=pose.sweptHeadBounds(requested);
+        int[] counts={0,0};
+        StringBuilder blockers=new StringBuilder();
+        if(bounds.isPresent()){
+            for(var shape:level().getBlockCollisions(this,bounds.get())){
+                if(shape.isEmpty())continue;
+                counts[0]++;
+                shape.forAllBoxes((minX,minY,minZ,maxX,maxY,maxZ)->{
+                    AABB obstacle=new AABB(minX,minY,minZ,maxX,maxY,maxZ);
+                    if(bounds.get().intersects(obstacle)&&pose.sweptHeadIntersects(requested,obstacle)){
+                        counts[1]++;
+                        if(blockers.length()<220)blockers.append(" ").append(obstacle);
+                    }
+                });
+            }
+        }
+        return "requested="+requested+" clipped="+clipped+" skull="+pose.require(AnatomyRegion.SKULL).worldCenter()+
+            " bounds="+bounds.orElse(null)+" shapes="+counts[0]+" hits="+counts[1]+" blockers="+blockers;
+    }
+
     String obstacleJumpDebug(){
         boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1;
         boolean stableLaunch=preparedRise
