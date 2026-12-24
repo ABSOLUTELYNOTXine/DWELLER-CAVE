@@ -214,13 +214,15 @@ public final class LocomotionGameTests {
             Vec3 midpoint=anatomy.require(AnatomyRegion.SKULL).worldCenter()
                 .add(translation.scale(.5));
             BlockPos obstacle=BlockPos.containing(midpoint);
-            helper.setBlock(obstacle,Blocks.STONE.defaultBlockState());
+            helper.getLevel().setBlock(obstacle,Blocks.STONE.defaultBlockState(),3);
+            require(helper.getLevel().getBlockState(obstacle).is(Blocks.STONE),
+                "The collision obstacle must be placed at the absolute swept-head coordinates: "+obstacle);
 
             require(!AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
                 "The world query must reject a block crossed by the solved head assembly; "+
                     "obstacle="+obstacle+" skull="+anatomy.require(AnatomyRegion.SKULL).worldCenter());
 
-            helper.setBlock(obstacle,Blocks.AIR.defaultBlockState());
+            helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
             require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
                 "The same head translation must be clear after removing the obstacle.");
             require(AnatomyPose.worldCollisionRegions().stream().noneMatch(region->
