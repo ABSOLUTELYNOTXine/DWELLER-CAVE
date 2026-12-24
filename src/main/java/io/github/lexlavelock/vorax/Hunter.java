@@ -81,6 +81,8 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_TORSO_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<CompoundTag> POSE_APPENDAGES=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> HIT_REGION=data(), HIT_SEQUENCE=data();
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
@@ -358,6 +360,8 @@ public final class Hunter extends Monster {
     private double networkTargetX,networkTargetY,networkTargetZ;
     private boolean hasNetworkTarget;
     private final BodyPose.Simulation bodyPoseSimulation=new BodyPose.Simulation();
+    private final BodyPoseCodec.Cache appendagePoseCache=new BodyPoseCodec.Cache();
+    private final Clearance anatomyClearance=new Clearance();
     private int nextIdleWander;
     private BlockPos lastWanderGoal;
     private Vec3 previousPosePosition;
@@ -429,6 +433,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_TORSO_ROT,new org.joml.Vector3f());
         entityData.define(POSE_NECK_ROT,new org.joml.Vector3f());
         entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
+        entityData.define(POSE_APPENDAGES,new CompoundTag());
         entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
@@ -454,7 +459,17 @@ public final class Hunter extends Monster {
         if(!entityData.get(POSE_READY))return BodyPose.rest(frame,body());
         return BodyPose.fromLocal(frame,
             readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD),
-            readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT));
+            readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT),
+            readAppendagePoses());
+    }
+
+    private Map<AnatomyRegion,BodyPose.MeshPose> readAppendagePoses(){
+        return appendagePoseCache.get(entityData.get(POSE_APPENDAGES));
+    }
+
+    private void writeAppendagePoses(Map<AnatomyRegion,BodyPose.MeshPose> poses){
+        CompoundTag packed=BodyPoseCodec.encode(poses);
+        if(!packed.equals(entityData.get(POSE_APPENDAGES)))entityData.set(POSE_APPENDAGES,packed);
     }
     private Vec3 readPose(EntityDataAccessor<org.joml.Vector3f> accessor){
         org.joml.Vector3f value=entityData.get(accessor);
@@ -481,14 +496,97 @@ public final class Hunter extends Monster {
         float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
         BodySupport.Sample support=BodySupport.sampleContacts(this,frame);
         BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,
-            relativeHeadYaw,getYRot(),action(),support);
+            relativeHeadYaw,getYRot(),action(),support,swingSide());
+        pose=fitAppendageClearance(pose,frame);
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
         writePose(POSE_HEAD,pose.head().localCenter());
         writePose(POSE_TORSO_ROT,pose.torso().localRotation());
         writePose(POSE_NECK_ROT,pose.neck().localRotation());
         writePose(POSE_HEAD_ROT,pose.head().localRotation());
+        writeAppendagePoses(pose.appendages());
         if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
+    }
+
+    private BodyPose fitAppendageClearance(BodyPose pose,BodyFrame frame){
+        anatomyClearance.prepareFixedRoot(this,position(),frame.rotation());
+        EnumMap<AnatomyRegion,BodyPose.MeshPose> fitted=new EnumMap<>(AnatomyRegion.class);
+        org.joml.Quaternionf inverseFrame=new org.joml.Quaternionf(frame.rotation()).conjugate();
+
+        fitAppendageChain(pose,frame,inverseFrame,fitted,
+            AnatomyRegion.LEFT_THIGH,AnatomyRegion.LEFT_SHIN,AnatomyRegion.LEFT_FOOT,false);
+        fitAppendageChain(pose,frame,inverseFrame,fitted,
+            AnatomyRegion.RIGHT_THIGH,AnatomyRegion.RIGHT_SHIN,AnatomyRegion.RIGHT_FOOT,false);
+        fitAppendageChain(pose,frame,inverseFrame,fitted,
+            AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,true);
+        fitAppendageChain(pose,frame,inverseFrame,fitted,
+            AnatomyRegion.RIGHT_UPPER_ARM,AnatomyRegion.RIGHT_FOREARM,AnatomyRegion.RIGHT_PALM,true);
+        return pose.withAppendages(fitted);
+    }
+
+    private void fitAppendageChain(BodyPose pose,BodyFrame frame,org.joml.Quaternionf inverseFrame,
+                                   EnumMap<AnatomyRegion,BodyPose.MeshPose> fitted,
+                                   AnatomyRegion proximalRegion,AnatomyRegion middleRegion,
+                                   AnatomyRegion distalRegion,boolean wristFrame){
+        BodyPose.MeshPose proximal=pose.appendages().get(proximalRegion);
+        BodyPose.MeshPose middle=pose.appendages().get(middleRegion);
+        BodyPose.MeshPose distal=pose.appendages().get(distalRegion);
+        if(proximal==null||middle==null||distal==null)return;
+
+        org.joml.Matrix4f proximalMatrix=appendageModelMatrix(proximal,frame,false);
+        org.joml.Matrix4f middleMatrix=appendageModelMatrix(middle,frame,false);
+        org.joml.Matrix4f distalMatrix=appendageModelMatrix(distal,frame,wristFrame);
+        AnatomyGeometry.Shape proximalShape=proximalRegion.geometry();
+        AnatomyGeometry.Shape middleShape=middleRegion.geometry();
+        AnatomyGeometry.Shape distalShape=distalRegion.geometry();
+
+        anatomyClearance.beginRigid();
+        anatomyClearance.include(proximalMatrix,
+            proximalShape.width(),proximalShape.height(),proximalShape.depth());
+        anatomyClearance.include(middleMatrix,
+            middleShape.width(),middleShape.height(),middleShape.depth());
+        if(wristFrame){
+            anatomyClearance.include(distalMatrix,
+                distalShape.width(),distalShape.depth(),distalShape.height());
+        }else{
+            anatomyClearance.include(distalMatrix,
+                distalShape.width(),distalShape.height(),distalShape.depth());
+        }
+
+        org.joml.Matrix4f carrier=new org.joml.Matrix4f();
+        if(anatomyClearance.fitRigid(carrier)){
+            org.joml.Vector3f modelShift=new org.joml.Vector3f(
+                carrier.m30(),carrier.m31(),carrier.m32());
+            inverseFrame.transform(modelShift);
+            Vec3 localShift=new Vec3(modelShift.x,modelShift.y,modelShift.z);
+            proximal=translateMeshPose(proximal,localShift);
+            middle=translateMeshPose(middle,localShift);
+            distal=translateMeshPose(distal,localShift);
+        }
+
+        fitted.put(proximalRegion,proximal);
+        fitted.put(middleRegion,middle);
+        fitted.put(distalRegion,distal);
+    }
+
+    private static org.joml.Matrix4f appendageModelMatrix(BodyPose.MeshPose pose,
+                                                           BodyFrame frame,boolean wristFrame){
+        Vec3 pivot=new Vec3(0,.5,0);
+        Vec3 center=BodyPose.rotateAround(pivot,pose.resolvedLocalCenter(),frame.rotation());
+        org.joml.Quaternionf local=pose.localOrientation();
+        if(wristFrame)local.rotateX(Mth.HALF_PI);
+        org.joml.Quaternionf model=BodyPose.combineOrientation(frame.rotation(),local);
+        return new org.joml.Matrix4f().rotation(model)
+            .setTranslation((float)center.x,(float)center.y,(float)center.z);
+    }
+
+    private static BodyPose.MeshPose translateMeshPose(BodyPose.MeshPose pose,Vec3 shift){
+        return new BodyPose.MeshPose(
+            pose.anchorLocalCenter().add(shift),
+            pose.proximalLocal().add(shift),
+            pose.distalLocal().add(shift),
+            pose.resolvedLocalCenter().add(shift),
+            pose.localOrientation());
     }
     public int familiarity(UUID player){return socialMemory.familiarity(player);}
     void rememberPlayerDoor(UUID player,BlockPos pos,long gameTime){
