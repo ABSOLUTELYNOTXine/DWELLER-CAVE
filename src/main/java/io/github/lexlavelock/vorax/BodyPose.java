@@ -59,14 +59,18 @@ final class BodyPose {
     private final Segment neck;
     private final Segment head;
     private final Map<AnatomyRegion,MeshPose> appendages;
+    private final double jawHinge;
 
     private BodyPose(BodyFrame frame,Segment torso,Segment neck,Segment head,
-                     Map<AnatomyRegion,MeshPose> appendages){
+                     Map<AnatomyRegion,MeshPose> appendages,double jawHinge){
+        if(!Double.isFinite(jawHinge)||jawHinge<0||jawHinge>1.2)
+            throw new IllegalArgumentException("Invalid jaw hinge angle");
         this.frame=frame;
         this.torso=torso;
         this.neck=neck;
         this.head=head;
         this.appendages=Map.copyOf(appendages);
+        this.jawHinge=jawHinge;
     }
 
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head){
@@ -81,16 +85,28 @@ final class BodyPose {
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
                               Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation,
                               Map<AnatomyRegion,MeshPose> appendages){
+        return fromLocal(frame,torso,neck,head,torsoRotation,neckRotation,headRotation,
+            appendages,.065);
+    }
+
+    static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head,
+                              Vec3 torsoRotation,Vec3 neckRotation,Vec3 headRotation,
+                              Map<AnatomyRegion,MeshPose> appendages,double jawHinge){
         return new BodyPose(frame,
             new Segment(torso,.47,torsoRotation),
             new Segment(neck,.28,neckRotation),
-            new Segment(head,.39,headRotation),appendages);
+            new Segment(head,.39,headRotation),appendages,jawHinge);
     }
 
     BodyPose withAppendages(Map<AnatomyRegion,MeshPose> solved){
-        return new BodyPose(frame,torso,neck,head,solved);
+        return new BodyPose(frame,torso,neck,head,solved,jawHinge);
     }
 
+    BodyPose withJawHinge(double angle){
+        return new BodyPose(frame,torso,neck,head,appendages,angle);
+    }
+
+    double jawHinge(){return jawHinge;}
     Map<AnatomyRegion,MeshPose> appendages(){return appendages;}
 
     static Quaternionf interpolateOrientation(Quaternionf current,Quaternionf target,double amount){
@@ -344,6 +360,7 @@ final class BodyPose {
         private BodyFrame previousFrame;
         private Vec3 previousMovement=Vec3.ZERO;
         private double gaitPhase,turnMomentum,headTurnMomentum,impact;
+        private double jawHinge=.065,jawVelocity;
         private float previousYaw,previousHeadYaw;
         private int previousPosture=-1,previousAction=Hunter.IDLE;
         private boolean initialized;
@@ -529,6 +546,11 @@ final class BodyPose {
             if(!initialized||action!=previousAction)actionAge=0;
             else actionAge=Math.min(1200,actionAge+1);
 
+            double jawTarget=jawTarget(action,actionAge,gaitPhase);
+            double jawAcceleration=(jawTarget-jawHinge)*.42-jawVelocity*.62;
+            jawVelocity=clamp(jawVelocity+jawAcceleration,-.12,.12);
+            jawHinge=clamp(jawHinge+jawVelocity,0,1.12);
+
             previousMovement=localMovement;
             previousYaw=bodyYaw;
             previousHeadYaw=relativeHeadYaw;
@@ -540,9 +562,33 @@ final class BodyPose {
                 base.torso.localCenter.add(torsoOffset),
                 base.neck.localCenter.add(neckOffset),
                 base.head.localCenter.add(headOffset),
-                torsoRotation,neckRotation,headRotation);
+                torsoRotation,neckRotation,headRotation).withJawHinge(jawHinge);
             return solved.withAppendages(solveAppendages(
                 solved,gaitPhase,travel,posture,action,swingSide,actionAge));
+        }
+
+        static double jawTarget(int action,int age,double gaitPhase){
+            int tick=Math.max(0,age);
+            return clamp(switch(action){
+                case Hunter.ROARING -> .96;
+                case Hunter.SNAP -> .055+.84*smooth01(tick/4.0)*(1-.42*smooth01((tick-8)/7.0));
+                case Hunter.BITE -> .045+.72*smooth01(tick/8.0)*(1-smooth01((tick-24)/18.0));
+                case Hunter.FEED -> .17+.035*Math.sin(tick*.31);
+                case Hunter.HOLD -> .24;
+                case Hunter.RELEASE -> .055+.24*(1-smooth01(tick/12.0));
+                case Hunter.SWIPE -> .21;
+                case Hunter.HAMMER -> .27;
+                case Hunter.REEL -> .33;
+                case Hunter.MAUL -> .29;
+                case Hunter.LEAP, Hunter.COIL -> .16;
+                case Hunter.OBSTACLE_JUMP -> .12;
+                default -> .065+.018*(.5+.5*Math.sin(gaitPhase*.5));
+            },0,1.12);
+        }
+
+        private static double smooth01(double value){
+            double t=clamp(value,0,1);
+            return t*t*(3-2*t);
         }
 
         private static double wrapDegrees(double angle){
