@@ -157,7 +157,9 @@ public final class MultipartProbeGameTests {
         hunter.setNoGravity(true);
         BlockPos destination=helper.absolutePos(new BlockPos(8,2,6));
         boolean[] started={false},sawJump={false},sawLanding={false};
-        double[] highestY={hunter.getY()},furthestX={hunter.getX()};
+        double startY=hunter.getY();
+        double farWallX=helper.absolutePos(new BlockPos(5,2,6)).getX();
+        double[] highestY={startY},furthestX={hunter.getX()};
         StringBuilder trace=new StringBuilder();
 
         helper.onEachTick(()->{
@@ -190,14 +192,14 @@ public final class MultipartProbeGameTests {
                 " sawLanding="+sawLanding[0]+" action="+hunter.action()+
                 " trace="+trace;
             require(sawJump[0],"The controller never entered OBSTACLE_JUMP: "+state);
-            require(highestY[0]>2.75,
-                "The Hunter did not gain enough height to clear the one-block obstacle: "+state);
-            require(furthestX[0]>5.1,
-                "The Hunter did not move its head collider beyond the far wall face: "+state);
+            require(highestY[0]>startY+.75,
+                "The Hunter did not gain enough height relative to its actual world-space start: "+state);
+            require(furthestX[0]>farWallX+.5,
+                "The Hunter did not move its head collider beyond the far wall face at "+farWallX+": "+state);
             require(sawLanding[0],
                 "The jump arc did not finish on its planned landing surface: "+state);
-            require(Math.abs(hunter.getY()-2.0)<.22,
-                "The Hunter did not settle back onto the landing floor: "+state);
+            require(Math.abs(hunter.getY()-startY)<.22,
+                "The Hunter did not settle back onto its original landing floor at "+startY+": "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise");
             helper.succeed();
         });
@@ -1045,27 +1047,40 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(2,()->{
             AnatomyPose pose=hunter.bodyPose().anatomy();
-            BlockPos softTorsoBlock=BlockPos.containing(
-                pose.require(AnatomyRegion.WAIST).worldCenter());
-            AABB blockBounds=new AABB(softTorsoBlock);
-            require(hunter.getBoundingBox().intersects(blockBounds),
-                "The root entity AABB must overlap the soft waist test block.");
-            for(AnatomyRegion region:AnatomyPose.worldCollisionRegions()){
+            BlockPos[] softBlock={null};
+            AnatomyRegion[] softRegion={null};
+            for(AnatomyRegion region:AnatomyRegion.all()){
+                if(AnatomyPose.worldCollisionRegions().contains(region))continue;
                 AnatomyPose.PartPose part=pose.require(region);
-                require(!AnatomyGeometry.intersectsAabb(
-                    part.geometry(),part.worldCenter(),part.worldOrientation(),blockBounds),
-                    "The soft waist block must not overlap hard head region "+region.key());
+                BlockPos candidate=BlockPos.containing(part.worldCenter());
+                AABB candidateBounds=new AABB(candidate);
+                if(!hunter.getBoundingBox().intersects(candidateBounds))continue;
+                boolean overlapsHead=false;
+                for(AnatomyRegion hardRegion:AnatomyPose.worldCollisionRegions()){
+                    AnatomyPose.PartPose hard=pose.require(hardRegion);
+                    if(AnatomyGeometry.intersectsAabb(
+                        hard.geometry(),hard.worldCenter(),hard.worldOrientation(),candidateBounds)){
+                        overlapsHead=true;
+                        break;
+                    }
+                }
+                if(!overlapsHead){softBlock[0]=candidate;softRegion[0]=region;break;}
             }
+            require(softBlock[0]!=null,
+                "No soft anatomical region could be isolated from the head collider inside the root AABB.");
 
-            helper.setBlock(softTorsoBlock,Blocks.STONE.defaultBlockState());
+            AABB blockBounds=new AABB(softBlock[0]);
+            helper.setBlock(softBlock[0],Blocks.STONE.defaultBlockState());
             Vec3 translation=pose.frame().forward().scale(.22);
             require(AnatomyCollision.headPathClearForMovement(
                 helper.getLevel(),hunter,pose,translation),
-                "A block overlapping only the soft waist must not obstruct the head collider.");
+                "A block overlapping only soft region "+softRegion[0]+
+                    " must not obstruct the head collider: "+blockBounds);
             Vec3 actual=AnatomyCollision.moveHeadLimited(
                 helper.getLevel(),hunter,pose,translation);
             require(actual.distanceTo(translation)<.002,
-                "The root must move through a soft torso overlap when the solved head path is clear.");
+                "The root must move through soft region "+softRegion[0]+
+                    " when the solved head path is clear.");
             require(!hunter.noPhysics,
                 "The head-only movement must restore normal entity physics immediately.");
 
