@@ -121,8 +121,11 @@ final class AnatomyPose {
         for(Map.Entry<AnatomyRegion,BodyPose.MeshPose> entry:pose.appendages().entrySet()){
             AnatomyRegion region=entry.getKey();
             BodyPose.MeshPose mesh=entry.getValue();
+            Quaternionf meshOrientation=mesh.localOrientation();
+            if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM)
+                meshOrientation.rotateX((float)(Math.PI*.5));
             addPoint(regions,frame,supportRotation,region,
-                mesh.anchorLocalCenter(),mesh.resolvedLocalCenter(),mesh.localOrientation());
+                mesh.anchorLocalCenter(),mesh.resolvedLocalCenter(),meshOrientation);
         }
         return new AnatomyPose(frame,regions);
     }
