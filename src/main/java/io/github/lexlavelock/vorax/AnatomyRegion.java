@@ -4,8 +4,8 @@ import java.util.List;
 
 /**
  * Stable logical identity and parent hierarchy for independently rendered
- * anatomical regions. This catalogue does not create hitboxes; it defines
- * the region tree that a future shared AnatomyPose will transform.
+ * anatomical regions. AnatomyPose resolves each region from shared server-side
+ * body and appendage transforms.
  */
 enum AnatomyRegion {
     TORSO("torso",AnatomyGeometry.BODY,null),

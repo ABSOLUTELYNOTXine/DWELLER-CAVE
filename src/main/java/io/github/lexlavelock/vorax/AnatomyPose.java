@@ -9,9 +9,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /**
- * Immutable server-authored snapshot of the anatomical anchors that currently
- * have authoritative transforms. Client interpolation and multipart placement
- * consume these same anchors; unimplemented regions remain absent.
+ * Immutable server-authored snapshot of all 19 primary anatomical regions.
+ * Client interpolation, multipart placement and oriented damage selection
+ * consume the same world-space centers and orientations.
  */
 final class AnatomyPose {
     record PartPose(

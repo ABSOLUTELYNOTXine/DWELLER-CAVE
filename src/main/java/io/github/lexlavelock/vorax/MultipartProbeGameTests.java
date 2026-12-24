@@ -407,6 +407,8 @@ public final class MultipartProbeGameTests {
                 "Hunter must expose one independently registered broad-phase part for every solved anatomy region.");
             require(!hunter.isPickable(),
                 "The broad parent AABB must not compete with anatomical hit regions.");
+            require(!hunter.isPushable()&&!hunter.isPushedByFluid(),
+                "The broad parent anchor must not push other entities or receive independent fluid impulses.");
             Set<Integer> ids = new HashSet<>();
             for (PartEntity<?> part : parts) {
                 require(part.isPickable(), "Every Hunter region must be pickable.");
@@ -423,6 +425,33 @@ public final class MultipartProbeGameTests {
                 require(helper.getLevel().getEntityOrPart(part.getId()) == part,
                     "The server must resolve every Hunter child ID to the exact part.");
             }
+
+            require(AnatomyRegion.all().size()==19,
+                "The anatomical hierarchy must expose all 19 stable primary regions.");
+            for(Direction support:Direction.values()){
+                int aim=support.getAxis().isHorizontal()?1:0;
+                BodyFrame frame=BodyFrame.of(new Vec3(8.5,8.5,8.5),support,43.0f,aim);
+                for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
+                    AnatomyPose transformed=BodyPose.rest(frame,posture).anatomy();
+                    for(AnatomyRegion region:AnatomyRegion.all()){
+                        AnatomyPose.PartPose part=transformed.region(region).orElse(null);
+                        require(part!=null,
+                            "Every region must have an authoritative transform for "+support+" posture "+posture+": "+region.key());
+                        Vec3 center=part.worldCenter();
+                        var orientation=part.worldOrientation();
+                        require(Double.isFinite(center.x)&&Double.isFinite(center.y)&&Double.isFinite(center.z),
+                            "Region centers must remain finite for "+support+" posture "+posture+": "+region.key());
+                        require(Math.abs(orientation.lengthSquared()-1.0f)<1.0e-4f,
+                            "World region orientation must remain normalized for "+support+" posture "+posture+": "+region.key());
+                        require(part.worldBounds().contains(center)&&transformed.contains(region,center),
+                            "The exact oriented region and its broad bounds must contain their solved center for "+
+                                support+" posture "+posture+": "+region.key());
+                    }
+                }
+            }
+            require(AnatomyPose.worldCollisionRegions().equals(java.util.List.of(
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
+                "Only the skull, muzzle and bridge may participate in the hard head assembly sweep.");
 
             AnatomyPose pose=hunter.anatomyPose();
             for(int i=0;i<parts.length;i++){

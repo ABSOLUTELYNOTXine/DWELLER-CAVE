@@ -73,7 +73,7 @@ This roadmap distinguishes completed repository preparation from features that s
 ## 4. Raymond body simulation
 
 - [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
-- [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains for torso, waist, neck/skull assembly, and both arm / leg chains; verify key round-trips and bilateral identity in `checkBehavior`. This is metadata, not live hitboxes.
+- [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains for torso, waist, neck/skull assembly, and both arm / leg chains; resolve all 19 through the shared server-authored `AnatomyPose`, cached production `PartEntity` children and oriented narrow-phase damage selection. The root collision and live remote-client selection limits remain listed separately.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add shared oriented-mesh AABB, point-containment, finite-segment intersection, and earliest segment-hit fraction math from `AnatomyGeometry.Shape`; verify rotated broad bounds and narrow-phase hits / misses.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.

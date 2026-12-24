@@ -13,11 +13,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * World-query adapter for the solved head-only anatomy collider.
+ * Authoritative block-query adapter for the solved head assembly used by
+ * Hunter.travel. It clips the logical root translation against SKULL, MUZZLE
+ * and BRIDGE only, then moves the root through the longest safe prefix.
  *
- * The root entity AABB is still used by vanilla movement today. This adapter
- * is the exact block-shape query needed by the future head-led movement solver;
- * it deliberately does not turn the neck, torso, or limbs into solid colliders.
+ * The posture-sized root AABB still serves as a clearance envelope in posture
+ * fitting and some liquid / engine queries. This class does not claim that all
+ * non-travel root-AABB consumers have been replaced.
  */
 final class AnatomyCollision {
     private AnatomyCollision(){}
