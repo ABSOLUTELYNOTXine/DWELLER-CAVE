@@ -64,6 +64,9 @@ final class AnatomyPose {
         }
     }
 
+    private static final java.util.List<AnatomyRegion> WORLD_COLLISION_HEAD=java.util.List.of(
+        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE);
+
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
 
@@ -192,6 +195,55 @@ final class AnatomyPose {
     Optional<AABB> worldBounds(AnatomyRegion region){
         PartPose pose=regions.get(region);
         return pose==null?Optional.empty():Optional.of(pose.worldBounds());
+    }
+
+    /**
+     * The hard world collider is the head assembly only. NECK, TORSO, WAIST
+     * and appendages remain articulated visual / inertial geometry.
+     */
+    static java.util.List<AnatomyRegion> worldCollisionRegions(){
+        return WORLD_COLLISION_HEAD;
+    }
+
+    Optional<AABB> sweptHeadBounds(Vec3 translation){
+        if(translation==null||!Double.isFinite(translation.x)||
+            !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
+            throw new IllegalArgumentException("Non-finite head sweep translation");
+        AABB bounds=null;
+        for(AnatomyRegion region:WORLD_COLLISION_HEAD){
+            PartPose part=regions.get(region);
+            if(part==null)continue;
+            AABB start=part.worldBounds();
+            AABB end=AnatomyGeometry.worldBounds(part.geometry(),
+                part.worldCenter().add(translation),part.worldOrientation());
+            AABB swept=start.minmax(end);
+            bounds=bounds==null?swept:bounds.minmax(swept);
+        }
+        return Optional.ofNullable(bounds);
+    }
+
+    boolean sweptHeadIntersects(Vec3 translation,AABB obstacle){
+        if(obstacle==null)return false;
+        if(translation==null||!Double.isFinite(translation.x)||
+            !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
+            throw new IllegalArgumentException("Non-finite head sweep translation");
+        for(AnatomyRegion region:WORLD_COLLISION_HEAD){
+            PartPose part=regions.get(region);
+            if(part!=null&&AnatomyGeometry.sweptIntersectsAabb(
+                part.geometry(),part.worldCenter(),part.worldCenter().add(translation),
+                part.worldOrientation(),obstacle))return true;
+        }
+        return false;
+    }
+
+    boolean headPathClear(Vec3 translation,Iterable<AABB> obstacles){
+        Optional<AABB> broad=sweptHeadBounds(translation);
+        if(broad.isEmpty())return true;
+        for(AABB obstacle:obstacles){
+            if(obstacle!=null&&broad.get().intersects(obstacle)&&
+                sweptHeadIntersects(translation,obstacle))return false;
+        }
+        return true;
     }
 
     /** Return the nearest currently solved region along a finite world-space segment. */
