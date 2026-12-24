@@ -1,4 +1,4 @@
-# Single head collider and landing-driven jump audit
+# Single head OBB and landing-driven jump audit
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
 **Active branch:** `port/forge-1.20.1`
@@ -23,7 +23,7 @@ The runtime controller integrates horizontal velocity and gravity. It does not u
 
 ## Optional Simple Blood integration
 
-`SimpleBloodCompatibility` is client-only. It checks whether `simpleblood` is loaded, resolves only the registered `simpleblood:blood_drip` particle, and emits that particle at the lower jaw of a wounded Raymond. No particle is registered by DWELLER-CAVE, no Simple Blood source/assets are copied, and there is no fallback blood particle when Simple Blood is absent.
+`ClientEffects.lip` runs at the rendered lower-jaw matrix. It checks whether `simpleblood` is loaded, resolves the registered `simpleblood:blood_drip` particle, and calls Simple Blood's own `ClientBloodParticleSpawner.emitThrown` entry point. It produces no particle if Simple Blood is absent or its drip type is unavailable. DWELLER-CAVE registers no substitute particle and copies no Simple Blood source or assets.
 
 ## Automated checks required for this change
 

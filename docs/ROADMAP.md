@@ -115,23 +115,12 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 5. Collision and regional damage
 
-- [x] Separate the logical Hunter root, the hard head block sweep, and the independently selectable anatomical damage regions. The hard sweep uses SKULL / MUZZLE / BRIDGE; the moving JAW is a damage region, not a hard blocker, because its articulated OBB overlaps the soft torso envelope in normal poses.
-- [x] Use the swept head OBB path for the server movement step while the root is moved only through the validated safe prefix (Forge GameTest #415).
-- [ ] Prove that the remaining vanilla root-AABB consumers, entity tracking, fluids and multiplayer behavior remain correct on a dedicated client/server world.
-- [x] Audit Forge 1.20.x `IForgeEntity` / `PartEntity`, server/client part registration, level AABB queries, and player attack redirection.
-- [x] Verify at runtime that `ServerboundInteractPacket#getTarget(...)` resolves serialized HEAD, NECK, and TORSO child IDs to the exact `PartEntity` in the pinned Forge 47.4.28 runtime (packet round-trip Forge GameTest; CI #75 shows the completion marker).
-- [x] Add a separate summonable `MultipartProbe` with cached HEAD, NECK, and TORSO parts, no independent save/spawn packet, and parent NBT hit markers.
-- [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
-- [x] Make CI reject GameTest bootstrap failures and require an explicit completion marker before publishing an artifact (verified by successful marker-gated CI #75).
-- [x] Verify server-side child registration, unique IDs, level lookup, culling coverage, AABB broad phase, representative `ServerboundInteractPacket` target round-trips and exactly-once parent damage for HEAD / NECK / TORSO / JAW (Forge GameTest #415).
-- [ ] In a live dedicated-server/client world verify client tracking start/stop, remote ray selection, add/remove across chunk unloads and exactly-once parent damage over the real network.
-- [x] Expand `Hunter` from the initial HEAD / NECK / TORSO prototype to 19 cached `PartEntity` children, retaining the existing first 18 ordinals and appending JAW; all child IDs are distinct, registered, and resolvable in the server level (Forge GameTest #415).
-- [x] Use the same immutable server-authored `AnatomyPose` for all 19 visible primary mesh regions and the part placement / OBB narrow phase; no by-eye sample boxes or client-only IK are used as authoritative hit transforms.
-- [x] Cover skull, muzzle, bridge, jaw, torso, waist, both upper arms, forearms, palms, thighs, shins and feet with individual oriented bounds and transformed narrow-phase tests; decorative teeth and planes remain assigned to their parent mesh.
-- [x] Route the nearest anatomical OBB result through the server melee resolver and parent damage record while keeping the separate JAW region damage-only rather than part of the hard world collider.
-- [ ] Validate the complete real client ray-selection and connected `Player.attack` path on a dedicated server/client; local GameTests do not emulate a live Netty connection.
-- [ ] Verify child parts do not affect block collision, entity pushing, navigation, or independent world saving.
-- [x] Validate server player melee rays against reach, creative bonus, nearest oriented region and block line-of-sight through the production resolver used by `hurtFromPart` (Forge GameTest #412 / #426).
+- [x] Replace the body-sized / multipart collision scheme with one composite oriented head OBB enclosing skull, muzzle, bridge and lower jaw.
+- [x] Store only that OBB's AABB envelope in the root entity and disable vanilla full-body block collision; perform movement with the exact swept head OBB.
+- [x] Validate direct player-melee and projectile hits against that same head OBB. Neck, torso, arms and legs are procedural pose data, not separate hitboxes.
+- [ ] Verify ordinary targeting, fluid behavior, entity pushes, tracking and multiplayer in a live dedicated client/server world.
+The earlier multipart prototype was superseded and removed. Its former packet/part tests are no longer part of the active architecture. Current verification covers one root entity, one composite head OBB, one broad-phase envelope, and custom swept collision. Connected-client targeting and tracking remain open as listed above.
+
 - [ ] Validate client ray selection and the full networked `Player.attack` path on a real remote client.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
 - [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.

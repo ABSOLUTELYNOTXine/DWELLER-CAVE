@@ -616,7 +616,7 @@ public final class HunterGameTests {
             Vec3 moved=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,pose,translation);
             require(moved.lengthSqr()<translation.lengthSqr()&&moved.dot(translation)>0,
                 "The root must stop at exact head OBB contact.");
-            require(!hunter.noPhysics,"Temporary collision handling must restore physics.");
+            require(hunter.noPhysics,"The single OBB remains the authoritative physics shape after the movement query.");
 
             helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
             hunter.setPos(pose.frame().origin().x,pose.frame().origin().y,pose.frame().origin().z);
@@ -659,7 +659,7 @@ public final class HunterGameTests {
             }
             require(softBlock[0]!=null,
                 "A soft anatomy voxel inside the old body envelope but outside the head OBB must be found.");
-            helper.setBlock(softBlock[0],Blocks.STONE.defaultBlockState(),3);
+            helper.getLevel().setBlock(softBlock[0],Blocks.STONE.defaultBlockState(),3);
             Vec3 translation=pose.frame().forward().scale(.12);
             require(AnatomyCollision.headPathClearForMovement(
                 helper.getLevel(),hunter,pose,translation),

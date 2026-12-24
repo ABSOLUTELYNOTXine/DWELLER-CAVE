@@ -25,6 +25,8 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.ForgeEventFactory;
 
@@ -384,15 +386,12 @@ public final class Hunter extends Monster {
         super(type,level);
         xpReward=35;
         headColliderReady=true;
+        noPhysics=true;
         updateHeadCollisionBox();
     }
 
     private void updateHeadCollisionBox(){
         if(headColliderReady)setBoundingBox(anatomyPose().headCollider().worldBounds());
-    }
-
-    @Override public AABB getBoundingBox(){
-        return headColliderReady?anatomyPose().headCollider().worldBounds():super.getBoundingBox();
     }
 
     AnatomyPose anatomyPose(){return bodyPose().anatomy();}
@@ -864,6 +863,7 @@ public final class Hunter extends Monster {
         return true;
     }
     @Override public void tick(){
+        noPhysics=true;
         super.tick();
         if(isAlive()){
             if(!level().isClientSide){
@@ -875,6 +875,7 @@ public final class Hunter extends Monster {
                 if(!snapshot.equals(entityData.get(EMBEDDED_ARROWS)))
                     entityData.set(EMBEDDED_ARROWS,snapshot);
             }else{
+                updateHeadCollisionBox();
                 anatomicalArrows.tickClient(this,entityData.get(EMBEDDED_ARROWS));
             }
         }

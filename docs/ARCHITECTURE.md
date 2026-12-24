@@ -170,11 +170,11 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ## Important current gaps
 
-### 1. Root collision is not yet globally head-only
+### 1. Single head collider is implemented; live engine integration remains open
 
-The active Forge branch has 19 server-authored damage regions and 19 cached `HunterPart` children. `AnatomyPose` provides the oriented narrow-phase geometry, while `Hunter.travel(...)` uses a separate head sweep over SKULL / MUZZLE / BRIDGE for block clearance. These responsibilities are separated.
+The active Forge branch uses one normal Hunter entity with one composite oriented head OBB. Its AABB envelope is stored as the root's broad-phase bounds. The entity disables vanilla body-box collision and performs block movement through the head OBB's swept narrow-phase test. The other 19 anatomical transforms are procedural mesh and spring data only; there are no child entities or independent body damage targets.
 
-The posture-sized vanilla root AABB still exists for other vanilla queries and systems. Its behavior has not been proven across fluids, entity pushing, chunk tracking, navigation, and dedicated-server multiplayer. Do not describe the complete entity as head-only-collision until those consumers have been checked in a live client/server world.
+The stored root AABB is now the world-space envelope of the head OBB rather than the posture-sized body box. Fluid checks and solid-block movement use the same head geometry. Live client/server verification is still required for player targeting, entity pushes, navigation, chunk tracking and multiplayer behavior.
 
 ### 2. Body pose is coupled, but the full contact solver is unfinished
 

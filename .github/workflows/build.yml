@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: .\gradlew.bat --no-daemon build
 
-      - name: Run Forge multipart GameTests
+      - name: Run Forge GameTests
         shell: pwsh
         run: |
           $logPath = Join-Path "run-gametest" "logs/latest.log"
@@ -55,8 +55,9 @@ jobs:
 
           $gameTestLog = Get-Content -LiteralPath $logPath -Raw
           $successMarkers = @(
-            "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage",
-            "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage",
+            "VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise",
+            "VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso",
+            "VORAX_GAMETEST_PASS: hunterUsesSingleCompositeHeadCollider",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveCow",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveSheep",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",
@@ -69,8 +70,7 @@ jobs:
             "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling",
             "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
             "VORAX_GAMETEST_PASS: cornerPeekRejectsBrokenOcclusionAndBlockedEyeGap",
-            "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall",
-            "VORAX_GAMETEST_PASS: hunterArrowFollowsStruckAnatomy"
+            "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {

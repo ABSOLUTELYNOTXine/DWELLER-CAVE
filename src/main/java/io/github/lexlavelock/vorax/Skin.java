@@ -344,6 +344,7 @@ final class Skin extends EntityRenderer<Hunter> {
             *u*(1-m.settling)*(1-m.emerge)*(1-m.work)*(1-m.air)*(1-m.force);
         // Reuse the existing procedural throw pose, but hold it for the
         // complete airborne interval. Recovery begins only after block contact.
+        float fang=h.fangTime()==0?-100:(int)h.level().getGameTime()-h.fangTime()+partial;
         if(h.action()==Hunter.OBSTACLE_JUMP){
             m.obstacleJumpPose=true;
             m.leaping=1;
@@ -362,7 +363,6 @@ final class Skin extends EntityRenderer<Hunter> {
                 m.fangClose=0;
             }
         }else{
-            float fang=h.fangTime()==0?-100:(int)h.level().getGameTime()-h.fangTime()+partial;
             float biteFrame=fang-3.15f;
             m.leaping=Stride.ease((fang+11)/4)*Stride.ease((6-biteFrame)/5);
             m.jawDrive=Stride.ease((fang+4)/5)*Stride.ease((4.7f-biteFrame)/4);

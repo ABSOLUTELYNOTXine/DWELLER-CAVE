@@ -13,7 +13,6 @@ public final class VoraxClient {
         ClientEffects.init();
         Hunter.debris=Tremor::hit;
         MinecraftForge.EVENT_BUS.addListener(VoraxClient::camera);
-        MinecraftForge.EVENT_BUS.addListener(SimpleBloodCompatibility::clientTick);
         MinecraftForge.EVENT_BUS.addListener(GripView::fieldOfView);
         MinecraftForge.EVENT_BUS.addListener(Stride::tick);
     }

@@ -8,7 +8,7 @@ Read this file before making changes to DWELLER-CAVE.
 2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
 3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
 4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-5. [Single head collider and jump audit](docs/FORGE-MULTIPART-AUDIT.md) — one root OBB, landing-driven obstacle jumps, and optional Simple Blood integration.
+5. [Single head collider and jump audit](docs/SINGLE-HEAD-COLLIDER-AUDIT.md) — one root OBB, landing-driven obstacle jumps, and optional Simple Blood lower-jaw drips.
 6. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
 7. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
 8. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
