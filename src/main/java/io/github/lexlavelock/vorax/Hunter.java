@@ -1661,7 +1661,8 @@ public final class Hunter extends Monster {
             openingTicks=0;return false;
         }
         double away=prey.getLookAngle().dot(watchEyes().subtract(prey.getEyePosition()).normalize());
-        boolean exposed=gap<=18&&away<-.20&&!prey.isCrouching();
+        boolean crouching=prey instanceof Player player&&player.isCrouching();
+        boolean exposed=gap<=18&&away<-.20&&!crouching;
         openingTicks=exposed?Math.min(30,openingTicks+1):0;
         if(observing<20*Vorax.WATCH.get())return false;
         if(openingTicks>=18)return true;
