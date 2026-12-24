@@ -1,6 +1,7 @@
 package io.github.lexlavelock.vorax;
 
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.*;

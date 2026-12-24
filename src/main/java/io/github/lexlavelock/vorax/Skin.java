@@ -580,9 +580,10 @@ final class Skin extends EntityRenderer<Hunter> {
         m.smell=Mth.lerp(damp(dt,.55f),m.smell,m.action==Hunter.SNIFF?pulse(elapsed,3*Hunter.BREATH_TICKS):0);
         m.hear=Mth.lerp(damp(dt,.55f),m.hear,m.action==Hunter.LISTEN?pulse(elapsed,26):0);
         m.shout=Mth.lerp(damp(dt,.63f),m.shout,m.action==Hunter.ROARING?pulse(elapsed,h.cue==Hunter.BREACH_CUE?Hunter.BREACH_HOLD:21):0);
-        float opening=h.deathTime>0?VoiceLevels.at(VoiceLevels.forClip("death0"),h.deathTime+partial):m.gait.mouth(t);
+        VoiceCueScheduler voiceCue=VoiceCueScheduler.of(h);
+        float opening=h.deathTime>0?VoiceLevels.at(VoiceLevels.forClip("death0"),h.deathTime+partial):voiceCue.mouth(t);
         m.voice=Mth.lerp(damp(dt,opening>m.voice?1.58f:.61f),m.voice,opening);
-        if(t-m.gait.screamingAt<100&&h.phase()==Hunter.Phase.HUNT)
+        if(t-voiceCue.screamingAt()<100&&h.phase()==Hunter.Phase.HUNT)
             m.shout=Math.max(m.shout,.64f*m.voice);
         float beat=t*m.tempo+m.offset;
         m.breathing=.72f*sin(beat*.116)+.28f*sin(beat*.213-.34);
