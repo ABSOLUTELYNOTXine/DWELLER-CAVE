@@ -134,6 +134,79 @@ final class AnatomyGeometry {
         return true;
     }
 
+    /**
+     * Continuous translational sweep of a fixed-orientation OBB against a
+     * world AABB. The fifteen SAT axes are projected through the entire
+     * translation interval, so a thin obstacle cannot be skipped between
+     * the start and end poses. Rotation is intentionally fixed for this
+     * primitive; callers with changing orientation must subdivide/rebase it.
+     */
+    static boolean sweptIntersectsAabb(Shape shape,Vec3 start,Vec3 end,
+                                       Quaternionf orientation,AABB other){
+        if(other==null||shape.depth()<=0)return false;
+        if(!finite(start)||!finite(end))
+            throw new IllegalArgumentException("Non-finite swept anatomy center");
+        Quaternionf rotation=normalized(orientation);
+        AABB broad=worldBounds(shape,start,rotation).minmax(worldBounds(shape,end,rotation));
+        if(!broad.intersects(other))return false;
+
+        Vector3f localX=rotation.transform(new Vector3f(1,0,0));
+        Vector3f localY=rotation.transform(new Vector3f(0,1,0));
+        Vector3f localZ=rotation.transform(new Vector3f(0,0,1));
+        Vec3[] boxAxes={
+            new Vec3(localX.x,localX.y,localX.z),
+            new Vec3(localY.x,localY.y,localY.z),
+            new Vec3(localZ.x,localZ.y,localZ.z)
+        };
+        Vec3[] worldAxes={new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1)};
+        Vec3[] axes=new Vec3[15];
+        int count=0;
+        for(Vec3 axis:boxAxes)axes[count++]=axis;
+        for(Vec3 axis:worldAxes)axes[count++]=axis;
+        for(Vec3 boxAxis:boxAxes){
+            for(Vec3 worldAxis:worldAxes){
+                Vec3 cross=boxAxis.cross(worldAxis);
+                double lengthSquared=cross.lengthSqr();
+                if(lengthSquared>1.0e-12)axes[count++]=cross.scale(1.0/Math.sqrt(lengthSquared));
+            }
+        }
+
+        double[] halfBox={
+            shape.width()*.5,shape.height()*.5,shape.depth()*.5
+        };
+        double[] halfWorld={
+            other.getXsize()*.5,other.getYsize()*.5,other.getZsize()*.5
+        };
+        Vec3 otherCenter=other.getCenter();
+        Vec3 displacement=end.subtract(start);
+        Vec3 offset=otherCenter.subtract(start);
+        double enter=0,exit=1;
+
+        for(int i=0;i<count;i++){
+            Vec3 axis=axes[i];
+            double radius=halfBox[0]*Math.abs(axis.dot(boxAxes[0]))+
+                halfBox[1]*Math.abs(axis.dot(boxAxes[1]))+
+                halfBox[2]*Math.abs(axis.dot(boxAxes[2]))+
+                halfWorld[0]*Math.abs(axis.x)+
+                halfWorld[1]*Math.abs(axis.y)+
+                halfWorld[2]*Math.abs(axis.z);
+            double separation=offset.dot(axis);
+            double velocity=displacement.dot(axis);
+            if(Math.abs(velocity)<1.0e-10){
+                if(Math.abs(separation)>radius+SAT_EPSILON)return false;
+                continue;
+            }
+            double first=(separation-radius)/velocity;
+            double second=(separation+radius)/velocity;
+            if(first>second){double swap=first;first=second;second=swap;}
+            enter=Math.max(enter,first);
+            exit=Math.min(exit,second);
+            if(enter>exit+SAT_EPSILON)return false;
+            if(exit<0||enter>1)return false;
+        }
+        return enter<=1+SAT_EPSILON&&exit>=-SAT_EPSILON;
+    }
+
     /** Exact point containment in the oriented local box, not its broad AABB. */
     static boolean contains(Shape shape,Vec3 center,Quaternionf orientation,Vec3 worldPoint){
         if(!finite(center)||!finite(worldPoint))return false;
