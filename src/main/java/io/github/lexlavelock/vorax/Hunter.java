@@ -913,12 +913,17 @@ public final class Hunter extends Monster {
         setYHeadRot(Mth.approachDegrees(getYHeadRot(),a,33f));
         yBodyRot=Mth.approachDegrees(yBodyRot,getYRot(),14f);
     }
+    private VisionModel.Zone visionZone(Vec3 target){
+        BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
+        float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
+        return VisionModel.zone(getEyePosition(),frame,relativeHeadYaw,target);
+    }
     private boolean see(ServerPlayer p){
         return recognizes(p,Awareness.alert(this,p));
     }
     private boolean recognizes(ServerPlayer p,double alert){
         double d=distanceToSqr(p);
-        VisionModel.Zone zone=VisionModel.zone(position(),getYHeadRot(),p.position());
+        VisionModel.Zone zone=visionZone(p.position());
         double visualLimit=zone==VisionModel.Zone.PRIMARY?32*32:18*18;
         int id=p.getId();
         // Visual recognition always needs a clear voxel ray. Hearing never
