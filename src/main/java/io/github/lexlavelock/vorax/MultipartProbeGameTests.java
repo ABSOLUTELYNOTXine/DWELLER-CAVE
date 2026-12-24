@@ -493,14 +493,23 @@ public final class MultipartProbeGameTests {
         helper.runAtTickTime(60,()->{
             AnatomyPose pose=hunter.anatomyPose();
             Vec3 skull=pose.require(AnatomyRegion.SKULL).worldCenter();
-            Vec3 rayStart=skull.add(0,0,-2);
-            Vec3 rayEnd=skull.add(0,0,2);
-            AnatomyPose.RayHit expected=pose.rayPick(rayStart,rayEnd).orElse(null);
+            ServerPlayer attacker=helper.makeMockServerPlayerInLevel();
+            attacker.moveTo(skull.x,skull.y-attacker.getEyeHeight(),skull.z-3.0,0,0);
+            attacker.setYRot(0);
+            attacker.setXRot(0);
+
+            Vec3 playerRayStart=attacker.getEyePosition();
+            Vec3 playerRayEnd=playerRayStart.add(attacker.getViewVector(1.0F).scale(5.0));
+            AnatomyPose.RayHit expected=pose.rayPick(playerRayStart,playerRayEnd).orElse(null);
             require(expected!=null,
-                "The server attack-ray query must intersect a solved anatomical OBB.");
+                "The mock player's view ray must intersect a solved anatomical OBB.");
             Hunter.HitRegion expectedRegion=Hunter.hitRegion(expected.region());
-            require(expectedRegion!=null&&hunter.resolvesAnatomicalRay(expectedRegion,rayStart,rayEnd),
-                "The nearest OBB must be accepted by the production server narrow phase.");
+            require(expectedRegion!=null&&hunter.resolvePlayerMeleeRegion(attacker)==expectedRegion,
+                "The production player melee resolver must use the nearest reachable OBB and clear block line-of-sight.");
+
+            attacker.setYRot(180);
+            require(hunter.resolvePlayerMeleeRegion(attacker)==null,
+                "A player view ray that misses every anatomical OBB must resolve no damage region.");
 
             Vec3 missStart=skull.add(5,0,-2);
             Vec3 missEnd=skull.add(5,0,2);
@@ -508,7 +517,7 @@ public final class MultipartProbeGameTests {
                 "A ray outside every anatomical OBB must not select a damage region.");
             for(Hunter.HitRegion region:Hunter.HitRegion.values()){
                 if(region!=expectedRegion){
-                    require(!hunter.resolvesAnatomicalRay(region,rayStart,rayEnd),
+                    require(!hunter.resolvesAnatomicalRay(region,playerRayStart,playerRayEnd),
                         "A non-nearest broad phase region must fail the server narrow phase: "+region);
                 }
             }
