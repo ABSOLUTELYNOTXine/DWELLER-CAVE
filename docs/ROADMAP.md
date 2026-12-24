@@ -40,8 +40,9 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a dedicated obstacle-jump planner separate from combat pounce.
 - [x] Verify the one-block obstacle arc, landing-side support and every swept collision segment (Forge GameTest #791).
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
-- [ ] Verify the complete Hunter movement controller traverses that route in-world without losing contact, snapping its body frame or wedging its root collider. Surface GameTests cover route topology, not actual locomotion.
-- [ ] Replace the posture-sized axis-aligned root AABB with the agreed head-only world-collision and articulated-body solution; the current root box does not rotate with the wall/ceiling support frame.
+- [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #415).
+- [x] Use the solved SKULL / MUZZLE / BRIDGE OBB sweep as the server-authoritative block-clearance test during `Hunter.travel`; preserve the safe movement prefix and restore the root's prior physics state (Forge GameTest #415).
+- [ ] Finish separating the remaining posture-sized vanilla root AABB from every non-travel collision/query path; validate entity tracking, fluid behavior, pushes and multiplayer before claiming a globally head-only root.
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
 - [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
 - [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
@@ -57,7 +58,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Hold the selected aggressive flank route for a bounded 160-tick window, replan when the visible prey moves more than three blocks, and only transition to the existing roar/hunt path after reaching the player's rear 120-degree sector. Lost visibility never refreshes the target position through walls.
 - [x] Reuse the existing occlusion-aware `Corner` / `PEEK` system for aggressive micro-appearances: rear-biased corner selection, 6-9 tick preparation, 22-30 tick exposure, three-tick mutual eye-contact reaction, and a 28-tick retract/retry interval when unnoticed. Deterministic timing checks and Forge GameTests cover the route opening, sealed divider, full corner wall and eye-pocket clearance.
 - [ ] Add a dedicated behind-player freeze/twitch decision and the separate freeze sound; the current noticed-peek response reuses the existing roar cue. Verify the micro-appearance and timing visually in a live client.
-- [ ] Add damage-only anatomical hit volumes and arrow embedding that follows the struck part without changing block collision or movement physics.
+- [x] Add server-authored oriented damage volumes for all 19 independently selectable anatomical regions; keep damage-region geometry separate from the hard block collider (CI #415).
+- [ ] Add arrow embedding that follows the struck anatomical part without changing block collision or movement physics.
 
 ## 3. Refactor without losing the working creature
 
@@ -92,29 +94,33 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Preserve the last perceived head yaw/pitch after GAZE is cleared; continue bounded independent head searches around the remembered bearing (BehaviorCheck).
 - [ ] In-game verify that head direction remains natural after sight breaks and during targetless autonomous wandering.
 - [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
-- [x] Add an immutable shared `AnatomyPose` snapshot for the currently solved TORSO / NECK / SKULL anchors. Client interpolation and production Hunter multipart placement consume the same anchors; oriented bounds, point tests and nearest-region segment ray queries are exposed and verified by `checkBehavior` and Forge GameTests.
-- [ ] Extend `AnatomyPose` to all independently rendered meshes using actual procedural IK, gaze, jaw, and clearance transforms, then route live client selection and server damage validation through the complete shared snapshot. The current three broad PartEntity regions are still proxies.
+- [x] Add a server-authoritative `AnatomyPose` for all 19 primary mesh regions: WAIST, TORSO, NECK, SKULL, MUZZLE, BRIDGE, JAW, and both arms / legs. Limb positions use shared deterministic two-bone IK; JAW uses the synchronized server spring and the renderer's two-stage hinge transform.
+- [x] Drive the 19 production `HunterPart` broad-phase children and the server's oriented OBB narrow-phase ray selection from the same `AnatomyPose`; verify region identity, packet target lookup for representative regions, and exactly-once parent damage delegation (Forge GameTest #415).
+- [x] Extract and test the server player-melee region resolver: eye ray, `ENTITY_REACH`, creative reach bonus, nearest OBB and block line-of-sight all feed the same selection path used by `hurtFromPart` (Forge GameTest #412).
+- [ ] Add a real networked client-side ray-selection and `Player.attack` integration test; current Forge tests verify the shared resolver and packet target object locally, not a full connected client/server attack.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
 ## 5. Collision and regional damage
 
-- [ ] Define the logical root anchor, head-only world collider, and damage hit regions as separate systems.
-- [ ] Prove whether a custom head sweep with a non-blocking root can preserve entity tracking, movement, fluids, and multiplayer behavior.
+- [x] Separate the logical Hunter root, the hard head block sweep, and the independently selectable anatomical damage regions. The hard sweep uses SKULL / MUZZLE / BRIDGE; the moving JAW is a damage region, not a hard blocker, because its articulated OBB overlaps the soft torso envelope in normal poses.
+- [x] Use the swept head OBB path for the server movement step while the root is moved only through the validated safe prefix (Forge GameTest #415).
+- [ ] Prove that the remaining vanilla root-AABB consumers, entity tracking, fluids and multiplayer behavior remain correct on a dedicated client/server world.
 - [x] Audit Forge 1.20.x `IForgeEntity` / `PartEntity`, server/client part registration, level AABB queries, and player attack redirection.
 - [x] Verify at runtime that `ServerboundInteractPacket#getTarget(...)` resolves serialized HEAD, NECK, and TORSO child IDs to the exact `PartEntity` in the pinned Forge 47.4.28 runtime (packet round-trip Forge GameTest; CI #75 shows the completion marker).
 - [x] Add a separate summonable `MultipartProbe` with cached HEAD, NECK, and TORSO parts, no independent save/spawn packet, and parent NBT hit markers.
 - [x] Add a Forge GameTest for server-side multipart child-ID registration, AABB lookup, exactly-once parent damage delegation, and child removal.
 - [x] Make CI reject GameTest bootstrap failures and require an explicit completion marker before publishing an artifact (verified by successful marker-gated CI #75).
-- [ ] In a live world verify add/remove, tracking, child IDs, AABB selection, and exactly-once parent damage on a dedicated server/client.
-- [x] Add an initial three-region HEAD / NECK / TORSO PartEntity prototype to `Hunter`, driven by server-authored BodyPose anchors; Forge GameTest verifies registration, pose following, packet lookup and exactly-once damage delegation.
-- [x] Apply torso-to-neck and parent-to-child torso-plus-neck rotations to the head pivot; share the transform order with the procedural renderer and verify it with deterministic pivot-distance tests.
-- [ ] Replace the three broad proxy boxes with accurate hit volumes for every independently rendered anatomical model part. The current three PartEntity children are still broad, axis-aligned proxy regions. The proxy regions are an integration prototype, not accepted final hitboxes.
-- [ ] Extract a shared server-authoritative AnatomyPose / transform representation used by both renderer and hit selection; do not add sample boxes by eye or derive authoritative hit regions from client-only IK.
-- [ ] Cover skull, muzzle, bridge, jaw, torso, waist, both upper arms, forearms, palms, thighs, shins and feet with the same part transforms used to render those meshes; explicitly assign tiny decorative planes and teeth to their parent volume where appropriate.
-- [ ] Add transformed narrow-phase hit tests after broad-phase PartEntity selection, preserving the anatomical part identity and damage routing.
+- [x] Verify server-side child registration, unique IDs, level lookup, culling coverage, AABB broad phase, representative `ServerboundInteractPacket` target round-trips and exactly-once parent damage for HEAD / NECK / TORSO / JAW (Forge GameTest #415).
+- [ ] In a live dedicated-server/client world verify client tracking start/stop, remote ray selection, add/remove across chunk unloads and exactly-once parent damage over the real network.
+- [x] Expand `Hunter` from the initial HEAD / NECK / TORSO prototype to 19 cached `PartEntity` children, retaining the existing first 18 ordinals and appending JAW; all child IDs are distinct, registered, and resolvable in the server level (Forge GameTest #415).
+- [x] Use the same immutable server-authored `AnatomyPose` for all 19 visible primary mesh regions and the part placement / OBB narrow phase; no by-eye sample boxes or client-only IK are used as authoritative hit transforms.
+- [x] Cover skull, muzzle, bridge, jaw, torso, waist, both upper arms, forearms, palms, thighs, shins and feet with individual oriented bounds and transformed narrow-phase tests; decorative teeth and planes remain assigned to their parent mesh.
+- [x] Route the nearest anatomical OBB result through the server melee resolver and parent damage record while keeping the separate JAW region damage-only rather than part of the hard world collider.
+- [ ] Validate the complete real client ray-selection and connected `Player.attack` path on a dedicated server/client; local GameTests do not emulate a live Netty connection.
 - [ ] Verify child parts do not affect block collision, entity pushing, navigation, or independent world saving.
-- [ ] Validate player attack rays / hit selection on the server.
+- [x] Validate server player melee rays against reach, creative bonus, nearest oriented region and block line-of-sight through the production resolver used by `hurtFromPart` (Forge GameTest #412 / #415).
+- [ ] Validate client ray selection and the full networked `Player.attack` path on a real remote client.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
 - [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.
 - [ ] Test every posture, turn, wall contact, ceiling contact, and transition.

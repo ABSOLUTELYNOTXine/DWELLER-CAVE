@@ -239,8 +239,10 @@ final class AnatomyPose {
     }
 
     /**
-     * The hard world collider is the head assembly only. NECK, TORSO, WAIST
-     * and appendages remain articulated visual / inertial geometry.
+     * Hard block collision is limited to SKULL, MUZZLE and BRIDGE. The moving
+     * JAW keeps its own damage OBB, but its open hinge volume overlaps the soft
+     * torso envelope and must not become a rigid world blocker. NECK, TORSO,
+     * WAIST and appendages likewise remain articulated, non-blocking geometry.
      */
     static java.util.List<AnatomyRegion> worldCollisionRegions(){
         return WORLD_COLLISION_HEAD;
