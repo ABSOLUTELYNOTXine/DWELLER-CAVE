@@ -16,7 +16,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.entity.PartEntity;
@@ -41,7 +40,7 @@ public final class MultipartProbeGameTests {
         }
 
         private SurvivalTestPlayer(ServerLevel level,GameProfile profile){
-            super(level.getServer(),level,profile,CommonListenerCookie.createInitial(profile,false).clientInformation());
+            super(level.getServer(),level,profile);
         }
 
         @Override public boolean isSpectator(){return false;}
