@@ -17,17 +17,26 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.ForgeEventFactory;
 
 public final class Hunter extends Monster {
     public enum Phase { STALK, ROAR, HUNT, BANK, FLEE, STANDOFF, RETREAT }
-    enum HitRegion { HEAD, NECK, TORSO }
+    enum HitRegion {
+        HEAD, NECK, TORSO, MUZZLE, BRIDGE, WAIST,
+        LEFT_UPPER_ARM, LEFT_FOREARM, LEFT_PALM,
+        RIGHT_UPPER_ARM, RIGHT_FOREARM, RIGHT_PALM,
+        LEFT_THIGH, LEFT_SHIN, LEFT_FOOT,
+        RIGHT_THIGH, RIGHT_SHIN, RIGHT_FOOT
+    }
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
     public static final int COIL=8,LEAP=9,LAND=10,BITE=11,SNAP=12,FEED=13;
@@ -366,16 +375,22 @@ public final class Hunter extends Monster {
     private BlockPos lastWanderGoal;
     private Vec3 previousPosePosition;
     private int bodyPoseUpdateTick=Integer.MIN_VALUE;
-    private final HunterPart headPart,neckPart,torsoPart;
+    private final HunterPart[] anatomyParts;
     private final PartEntity<?>[] multipartParts;
+    private DamageSource lastMultipartDamageSource;
+    private long lastMultipartDamageGameTime=Long.MIN_VALUE;
 
     public Hunter(EntityType<? extends Hunter> type,Level level){
         super(type,level);
         xpReward=35;
-        headPart=new HunterPart(this,HitRegion.HEAD,.78f);
-        neckPart=new HunterPart(this,HitRegion.NECK,.56f);
-        torsoPart=new HunterPart(this,HitRegion.TORSO,.94f);
-        multipartParts=new PartEntity<?>[]{headPart,neckPart,torsoPart};
+        HitRegion[] regions=HitRegion.values();
+        anatomyParts=new HunterPart[regions.length];
+        multipartParts=new PartEntity<?>[regions.length];
+        for(int i=0;i<regions.length;i++){
+            HunterPart part=new HunterPart(this,regions[i]);
+            anatomyParts[i]=part;
+            multipartParts[i]=part;
+        }
         level.increaseMaxEntityRadius(4.0);
         updateMultipartParts();
     }
@@ -398,9 +413,18 @@ public final class Hunter extends Monster {
     private void updateMultipartParts(){
         if(multipartParts==null)return;
         AnatomyPose pose=anatomyPose();
-        torsoPart.moveToCenter(pose.require(AnatomyRegion.TORSO).worldCenter());
-        neckPart.moveToCenter(pose.require(AnatomyRegion.NECK).worldCenter());
-        headPart.moveToCenter(pose.require(AnatomyRegion.SKULL).worldCenter());
+        HitRegion[] regions=HitRegion.values();
+        for(int i=0;i<anatomyParts.length;i++){
+            AnatomyRegion region=anatomyRegion(regions[i]);
+            AnatomyPose.PartPose solved=pose.region(region).orElse(null);
+            if(solved==null){
+                anatomyParts[i].moveToBounds(new AABB(position(),position().add(.002,.002,.002)));
+                anatomyParts[i].setPickable(false);
+            }else{
+                anatomyParts[i].setPickable(true);
+                anatomyParts[i].moveToBounds(solved.worldBounds());
+            }
+        }
     }
 
     HitRegion lastHitRegion(){
@@ -411,13 +435,122 @@ public final class Hunter extends Monster {
 
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
 
-    private boolean hurtFromPart(HitRegion region,DamageSource source,float amount){
+    static AnatomyRegion anatomyRegion(HitRegion region){
+        return switch(region){
+            case HEAD -> AnatomyRegion.SKULL;
+            case NECK -> AnatomyRegion.NECK;
+            case TORSO -> AnatomyRegion.TORSO;
+            case MUZZLE -> AnatomyRegion.MUZZLE;
+            case BRIDGE -> AnatomyRegion.BRIDGE;
+            case WAIST -> AnatomyRegion.WAIST;
+            case LEFT_UPPER_ARM -> AnatomyRegion.LEFT_UPPER_ARM;
+            case LEFT_FOREARM -> AnatomyRegion.LEFT_FOREARM;
+            case LEFT_PALM -> AnatomyRegion.LEFT_PALM;
+            case RIGHT_UPPER_ARM -> AnatomyRegion.RIGHT_UPPER_ARM;
+            case RIGHT_FOREARM -> AnatomyRegion.RIGHT_FOREARM;
+            case RIGHT_PALM -> AnatomyRegion.RIGHT_PALM;
+            case LEFT_THIGH -> AnatomyRegion.LEFT_THIGH;
+            case LEFT_SHIN -> AnatomyRegion.LEFT_SHIN;
+            case LEFT_FOOT -> AnatomyRegion.LEFT_FOOT;
+            case RIGHT_THIGH -> AnatomyRegion.RIGHT_THIGH;
+            case RIGHT_SHIN -> AnatomyRegion.RIGHT_SHIN;
+            case RIGHT_FOOT -> AnatomyRegion.RIGHT_FOOT;
+        };
+    }
+
+    static HitRegion hitRegion(AnatomyRegion region){
+        return switch(region){
+            case SKULL -> HitRegion.HEAD;
+            case NECK -> HitRegion.NECK;
+            case TORSO -> HitRegion.TORSO;
+            case MUZZLE -> HitRegion.MUZZLE;
+            case BRIDGE -> HitRegion.BRIDGE;
+            case WAIST -> HitRegion.WAIST;
+            case LEFT_UPPER_ARM -> HitRegion.LEFT_UPPER_ARM;
+            case LEFT_FOREARM -> HitRegion.LEFT_FOREARM;
+            case LEFT_PALM -> HitRegion.LEFT_PALM;
+            case RIGHT_UPPER_ARM -> HitRegion.RIGHT_UPPER_ARM;
+            case RIGHT_FOREARM -> HitRegion.RIGHT_FOREARM;
+            case RIGHT_PALM -> HitRegion.RIGHT_PALM;
+            case LEFT_THIGH -> HitRegion.LEFT_THIGH;
+            case LEFT_SHIN -> HitRegion.LEFT_SHIN;
+            case LEFT_FOOT -> HitRegion.LEFT_FOOT;
+            case RIGHT_THIGH -> HitRegion.RIGHT_THIGH;
+            case RIGHT_SHIN -> HitRegion.RIGHT_SHIN;
+            case RIGHT_FOOT -> HitRegion.RIGHT_FOOT;
+            case JAW -> null;
+        };
+    }
+
+    boolean resolvesAnatomicalRay(HitRegion region,Vec3 worldStart,Vec3 worldEnd){
+        if(region==null||worldStart==null||worldEnd==null)return false;
+        AnatomyPose.RayHit hit=pickAnatomyRegion(worldStart,worldEnd).orElse(null);
+        return hit!=null&&hit.region()==anatomyRegion(region);
+    }
+
+    private AnatomyPose.RayHit clearAnatomicalProjectileHit(Projectile projectile,
+                                                              Vec3 start,Vec3 end){
+        AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
+        if(hit==null||!Encounter.clear(level(),start,hit.point(),projectile))return null;
+        return hit;
+    }
+
+    private AnatomyPose.RayHit projectileHit(Projectile projectile){
+        Vec3 current=projectile.position();
+        Vec3 next=current.add(projectile.getDeltaMovement());
+        AnatomyPose.RayHit hit=clearAnatomicalProjectileHit(projectile,current,next);
+        if(hit!=null)return hit;
+
+        Vec3 previous=projectile.getPosition(0.0F);
+        if(previous.distanceToSqr(current)>1.0e-10){
+            hit=clearAnatomicalProjectileHit(projectile,previous,current);
+            if(hit!=null)return hit;
+        }
+        return clearAnatomicalProjectileHit(projectile,current,current);
+    }
+
+    private boolean hurtFromPart(HitRegion requestedRegion,DamageSource source,float amount){
+        if(requestedRegion==null||source==null||!Float.isFinite(amount)||amount<=0.0F)return false;
+        HitRegion resolvedRegion=requestedRegion;
+        boolean playerMelee=source.getEntity() instanceof Player&&
+            source.getDirectEntity()==source.getEntity();
+        Entity direct=source.getDirectEntity();
+
+        if(direct instanceof Projectile projectile){
+            AnatomyPose.RayHit hit=projectileHit(projectile);
+            if(hit==null)return false;
+            resolvedRegion=hitRegion(hit.region());
+            if(resolvedRegion==null)return false;
+        }else if(playerMelee){
+            Player attacker=(Player)source.getEntity();
+            Vec3 start=attacker.getEyePosition();
+            double reach=attacker.getAttributeValue(ForgeMod.ENTITY_REACH.get());
+            if(reach<=0.0)return false;
+            if(attacker.getAbilities().instabuild)reach+=3.0;
+            Vec3 end=start.add(attacker.getViewVector(1.0F).scale(reach));
+            AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
+            if(hit==null||!Encounter.clear(level(),start,hit.point(),attacker))return false;
+            resolvedRegion=hitRegion(hit.region());
+            if(resolvedRegion==null)return false;
+        }else{
+            long now=level().getGameTime();
+            if(source==lastMultipartDamageSource&&now==lastMultipartDamageGameTime)return false;
+        }
+
         boolean accepted=hurt(source,amount);
         if(accepted&&!level().isClientSide){
-            entityData.set(HIT_REGION,region.ordinal());
+            entityData.set(HIT_REGION,resolvedRegion.ordinal());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
+            if(!playerMelee&&!(direct instanceof Projectile)){
+                lastMultipartDamageSource=source;
+                lastMultipartDamageGameTime=level().getGameTime();
+            }
         }
         return accepted;
+    }
+
+    static boolean isDamagePart(Entity entity){
+        return entity instanceof HunterPart;
     }
     @Override
     protected void defineSynchedData(){
@@ -2917,25 +3050,35 @@ public final class Hunter extends Monster {
 
     private static final class HunterPart extends PartEntity<Hunter> {
         private final HitRegion region;
-        private final EntityDimensions size;
+        private EntityDimensions size=EntityDimensions.scalable(.002f,.002f);
+        private boolean pickable=true;
 
-        HunterPart(Hunter parent,HitRegion region,float diameter){
+        HunterPart(Hunter parent,HitRegion region){
             super(parent);
             this.region=region;
-            this.size=EntityDimensions.scalable(diameter,diameter);
+            setNoGravity(true);
             refreshDimensions();
         }
 
-        void moveToCenter(Vec3 center){
+        void moveToBounds(AABB exact){
+            Vec3 center=exact.getCenter();
+            float width=(float)Math.max(exact.maxX-exact.minX,exact.maxZ-exact.minZ);
+            float height=(float)(exact.maxY-exact.minY);
+            size=EntityDimensions.scalable(Math.max(.002f,width),Math.max(.002f,height));
             xo=getX();yo=getY();zo=getZ();
             xOld=xo;yOld=yo;zOld=zo;
+            refreshDimensions();
             setPos(center.x,center.y-size.height*.5,center.z);
         }
+
+        void setPickable(boolean value){pickable=value;}
 
         @Override protected void defineSynchedData(){}
         @Override protected void readAdditionalSaveData(CompoundTag tag){}
         @Override protected void addAdditionalSaveData(CompoundTag tag){}
-        @Override public boolean isPickable(){return true;}
+        @Override public boolean isPickable(){return pickable;}
+        @Override public boolean isPushable(){return false;}
+        @Override public boolean isPushedByFluid(){return false;}
 
         @Override
         public boolean hurt(DamageSource source,float amount){
