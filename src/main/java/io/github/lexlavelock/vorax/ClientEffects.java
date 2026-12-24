@@ -4,7 +4,6 @@ import java.lang.reflect.Method;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -15,13 +14,11 @@ import org.joml.Matrix4f;
 
 /** Optional client integrations. Do not link either mod from a common class. */
 final class ClientEffects {
-    private static final DustParticleOptions BUILT_IN_BLOOD_DRIP=
-        new DustParticleOptions(new org.joml.Vector3f(.48f,.012f,.025f),.42f);
     static int drips, suppressed;
     private static Method handle,remove;
     private static final java.util.WeakHashMap<net.minecraft.world.entity.player.Player,Integer> recoveries=new java.util.WeakHashMap<>();
     private static final class Drops {
-        static Method config,enabled,amount,dripping,emit;
+        static Method config,enabled,amount,dripping,threshold,frequency,intensity,emit;
         static SimpleParticleType type;
         static {
             if(ModList.get().isLoaded("simpleblood"))try{
@@ -30,7 +27,10 @@ final class ClientEffects {
                 enabled=config.getReturnType().getMethod("globalEnabled");
                 amount=config.getReturnType().getMethod("masterAmount");
                 dripping=config.getReturnType().getMethod("lowHealthEnabled");
-                emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emitThrown",
+                threshold=config.getReturnType().getMethod("lowHealthThreshold");
+                frequency=config.getReturnType().getMethod("dripFrequencyMultiplier");
+                intensity=config.getReturnType().getMethod("dripIntensityMultiplier");
+                emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emitPlain",
                     ClientLevel.class,SimpleParticleType.class,double.class,double.class,double.class,double.class,double.class,double.class);
                 var key=new ResourceLocation("simpleblood","blood_drip");
                 if(BuiltInRegistries.PARTICLE_TYPE.get(key) instanceof SimpleParticleType blood)type=blood;
@@ -80,36 +80,56 @@ final class ClientEffects {
             }
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){handle=null;warn("Ragdollified",ex);}
     }
-    // The supplied matrix already includes the hinge and all block-clearance
-    // corrections. Tick gating prevents duplicate spawns in extra render passes.
-    static void lip(Hunter h,SkinMotion motion,Matrix4f jaw){
-        if(h.tickCount<motion.nextDrop)return;
-        int seed=h.getId()*373+h.tickCount*73;
-        motion.nextDrop=h.tickCount+(h.action()==Hunter.ROARING?6:14)+Math.floorMod(seed,11);
-        var game=Minecraft.getInstance();
-        if(!h.isAlive()||game.isPaused()||game.level!=h.level()||
-           game.gameRenderer.getMainCamera().getPosition().distanceToSqr(motion.pos)>28*28||
-           game.options.particles().get()==net.minecraft.client.ParticleStatus.MINIMAL)return;
-        var tip=jaw.transformPosition(motion.look.set((seed%2==0?1:-1)*.137f,-.079f,.451f));
-        Vec3 at=motion.pos.add(tip.x,tip.y,tip.z);
-        if(Drops.type==null){
-            game.level.addParticle(BUILT_IN_BLOOD_DRIP,at.x,at.y,at.z,0,-.035,0);
-            drips++;
-            return;
-        }
+    // The supplied matrix already includes the jaw hinge, head pose and
+    // clearance corrections. A call at most once per client tick prevents
+    // duplicate particles from additional render passes.
+    static void lip(Hunter hunter,SkinMotion motion,Matrix4f jaw){
+        if(motion.nextDrop>hunter.tickCount)return;
+        motion.nextDrop=hunter.tickCount+1;
+        SimpleParticleType particle=Drops.type;
+        if(particle==null||!hunter.isAlive())return;
+
+        Minecraft game=Minecraft.getInstance();
+        if(game.level==null||game.level!=hunter.level()||game.isPaused()||
+            game.options.particles().get()==net.minecraft.client.ParticleStatus.MINIMAL||
+            game.gameRenderer.getMainCamera().getPosition().distanceToSqr(motion.pos)>28*28)return;
+
         try{
-            Object cfg=Drops.config.invoke(null);
-            if(cfg==null||!(boolean)Drops.enabled.invoke(cfg)||!(boolean)Drops.dripping.invoke(cfg))return;
-            float amount=(float)Drops.amount.invoke(cfg);
-            if(amount<=0)return;
-            if(amount<1)motion.nextDrop+=Math.round(16*(1/Math.max(.08f,amount)-1));
-            Drops.emit.invoke(null,game.level,Drops.type,at.x,at.y,at.z,0.,-.026,0.);
-            drips++;
+            Object config=Drops.config.invoke(null);
+            if(config==null||!(boolean)Drops.enabled.invoke(config)||
+                !(boolean)Drops.dripping.invoke(config))return;
+            float amount=(float)Drops.amount.invoke(config);
+            float threshold=(float)Drops.threshold.invoke(config);
+            float frequency=(float)Drops.frequency.invoke(config);
+            float intensity=(float)Drops.intensity.invoke(config);
+            float healthPercent=hunter.getHealth()/hunter.getMaxHealth();
+            if(amount<=0||threshold<=0||frequency<=0||intensity<=0||healthPercent>threshold)return;
+
+            int baseChance=healthPercent<threshold*.5f?6:10;
+            int chance=Math.max(1,Math.round(baseChance/frequency));
+            var level=game.level;
+            if(level.getRandom().nextInt(chance)!=0)return;
+
+            float velocityScale=hunter.isUnderWater()||hunter.isInWater()?.4f:1f;
+            int baseDrips=healthPercent<threshold*.5f?3:2;
+            int count=(int)(baseDrips*intensity);
+            if(count<=0)return;
+
+            var tip=jaw.transformPosition(motion.look.set(0,-.079f,.451f));
+            Vec3 at=motion.pos.add(tip.x,tip.y,tip.z);
+            for(int i=0;i<count;i++){
+                double vx=(level.getRandom().nextDouble()-.5)*.1;
+                double vy=(-1.5-level.getRandom().nextDouble()*.5)*velocityScale;
+                double vz=(level.getRandom().nextDouble()-.5)*.1;
+                double offsetX=(level.getRandom().nextDouble()-.5)*.035;
+                double offsetZ=(level.getRandom().nextDouble()-.5)*.035;
+                Drops.emit.invoke(null,level,particle,
+                    at.x+offsetX,at.y,at.z+offsetZ,vx,vy,vz);
+                drips++;
+            }
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
             Drops.type=null;
             warn("Simple Blood",ex);
-            game.level.addParticle(BUILT_IN_BLOOD_DRIP,at.x,at.y,at.z,0,-.035,0);
-            drips++;
         }
     }
 }
