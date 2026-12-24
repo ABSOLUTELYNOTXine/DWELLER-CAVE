@@ -356,7 +356,7 @@ public final class Hunter extends Monster {
     private ObstacleJump obstacleJump;
     private int obstacleJumpAge,nextObstacleJump,blockedRouteTicks;
     private Vec3 obstacleJumpVelocity=Vec3.ZERO;
-    private boolean obstacleJumpLeftGround;
+    private boolean obstacleJumpLeftGround,obstacleLandingConfirmed;
     private boolean headColliderReady;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
     private int hiddenTicks,lastEvidence,quietUntil;
@@ -408,6 +408,7 @@ public final class Hunter extends Monster {
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
     int embeddedArrowCount(){return anatomicalArrows.size();}
     boolean obstacleJumpActive(){return obstacleJump!=null;}
+    boolean obstacleLandingConfirmed(){return obstacleLandingConfirmed;}
     boolean hasRecentBloodDamage(long windowMillis){
         int lastDamage=entityData.get(LAST_BLOOD_DAMAGE_TICK);
         int age=tickCount-lastDamage;
@@ -2638,6 +2639,7 @@ public final class Hunter extends Monster {
         obstacleJump=plan;obstacleJumpAge=0;
         obstacleJumpVelocity=plan.launchVelocity();
         obstacleJumpLeftGround=false;
+        obstacleLandingConfirmed=false;
         nextObstacleJump=tickCount+20;
         blockedRouteTicks=0;unreachable=0;
         clearPath();ambush=null;cling=false;
@@ -2652,10 +2654,11 @@ public final class Hunter extends Monster {
         if(obstacleJump==null)return false;
         if(!hasSupportAtAnchor())obstacleJumpLeftGround=true;
         boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
-            onGround();
+            obstacleLandingConfirmed;
         if(landed){
             obstacleJump=null;obstacleJumpAge=0;
             obstacleJumpVelocity=Vec3.ZERO;obstacleJumpLeftGround=false;
+            obstacleLandingConfirmed=false;
             falling=0;clearPath();blockedRouteTicks=0;
             nextObstacleJump=tickCount+24;
             act(LAND,10);landAt=tickCount+8;
@@ -2793,6 +2796,7 @@ public final class Hunter extends Monster {
             supportPitch=intent.y>.01?1:intent.y<-.01?-1:0;
         entityData.set(AIM,supportPitch);
         fit(intent,surface);
+        boolean obstacleLandingCandidate=false;
         boolean surge=phase()==Phase.HUNT&&action()==IDLE&&visible&&tickCount<untilBound&&
             body()==LOOM&&entry()==0&&!bracing()&&grade()==0&&surface==Direction.DOWN&&
             intent.horizontalDistanceSqr()>.027&&position().distanceToSqr(lastKnown)>4.8*4.8;
@@ -2818,8 +2822,10 @@ public final class Hunter extends Monster {
                 double landingX=origin.x+step.x,landingZ=origin.z+step.z;
                 double landingY=supportingSurfaceY(landingX,landingZ,origin.y);
                 if(Double.isFinite(landingY)&&origin.y>=landingY-.02&&
-                        origin.y+step.y<=landingY)
+                        origin.y+step.y<=landingY){
                     step=step.with(Direction.Axis.Y,landingY-origin.y);
+                    obstacleLandingCandidate=true;
+                }
             }
             updateBodyPose(step);
             AnatomyPose movementEndPose=bodyPose().anatomy();
@@ -2835,6 +2841,11 @@ public final class Hunter extends Monster {
                 lastHeadAllowed=Vec3.ZERO;
                 lastHeadActual=Vec3.ZERO;
                 lastHeadContact=null;
+            }
+            if(obstacleLandingCandidate){
+                double actualSupport=supportingSurfaceY(getX(),getZ(),origin.y);
+                obstacleLandingConfirmed=Double.isFinite(actualSupport)&&
+                    Math.abs(getY()-actualSupport)<=1.0e-4;
             }
             previousPosePosition=position();
             if(origin.distanceToSqr(position())<.00005){
@@ -2854,9 +2865,7 @@ public final class Hunter extends Monster {
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
         refreshHeadCollisionBox();
         if(obstacleJump!=null){
-            boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
-                hasSupportAtAnchor();
-            setOnGround(landed);
+            setOnGround(obstacleLandingConfirmed);
         }else{
             setOnGround(surface==Direction.DOWN&&sturdy(blockPosition().below(),Direction.UP));
         }
