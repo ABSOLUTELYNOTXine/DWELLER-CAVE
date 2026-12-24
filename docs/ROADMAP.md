@@ -42,7 +42,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a dedicated obstacle-jump planner separate from combat pounce.
 - [x] Verify the one-block obstacle arc, landing-side support and every swept collision segment (Forge GameTest #791).
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
-- [ ] Verify the complete Hunter movement controller traverses that route in-world without losing contact, snapping its body frame or wedging its root collider. Surface GameTests cover route topology, not actual locomotion.
+- [x] Verify the complete Hunter movement controller traverses floor → wall → ceiling in the server GameTest, with the root posture collider shrinking to the wall dimensions and the ceiling destination reached (CI #280). The one-block obstacle jump also completes its swept arc, lands beyond the barrier, and reaches its route destination before ambient wandering resumes (CI #280).
 - [ ] Replace the posture-sized axis-aligned root AABB with the agreed head-only world-collision and articulated-body solution; the current root box does not rotate with the wall/ceiling support frame.
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
 - [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
