@@ -499,7 +499,7 @@ public final class Hunter extends Monster {
             " obstacleJumpAge="+obstacleJumpAge;
     }
 
-    protected EntityDimensions getDefaultDimensions(Pose pose){return SIZE[body()];}
+    @Override public EntityDimensions getDimensions(Pose pose){return SIZE[body()];}
     @Override public float getEyeHeight(Pose pose){return switch(body()){case BENT->1.48f;case LOW->.49f;case LOOM->3.42f;default->2.44f;};}
     Vec3 interpolationTarget(){return hasNetworkTarget?new Vec3(networkTargetX,networkTargetY,networkTargetZ):position();}
     public void onSyncedDataUpdated(EntityDataAccessor<?> key){
