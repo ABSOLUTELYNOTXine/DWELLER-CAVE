@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -218,9 +219,28 @@ public final class LocomotionGameTests {
             require(helper.getLevel().getBlockState(obstacle).is(Blocks.STONE),
                 "The collision obstacle must be placed at the absolute swept-head coordinates: "+obstacle);
 
-            require(!AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
+            AABB obstacleBounds=new AABB(obstacle);
+            boolean directHeadHit=anatomy.sweptHeadIntersects(translation,obstacleBounds);
+            AABB sweptBounds=anatomy.sweptHeadBounds(translation).orElseThrow();
+            StringBuilder shapeTrace=new StringBuilder();
+            int[] shapeCount={0},boxCount={0};
+            for(var shape:helper.getLevel().getBlockCollisions(hunter,sweptBounds)){
+                shapeCount[0]++;
+                shape.forAllBoxes((minX,minY,minZ,maxX,maxY,maxZ)->{
+                    boxCount[0]++;
+                    shapeTrace.append(" [").append(minX).append(',').append(minY).append(',')
+                        .append(minZ).append(" -> ").append(maxX).append(',').append(maxY).append(',')
+                        .append(maxZ).append(']');
+                });
+            }
+            boolean worldClear=AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation);
+            require(!worldClear,
                 "The world query must reject a block crossed by the solved head assembly; "+
-                    "obstacle="+obstacle+" skull="+anatomy.require(AnatomyRegion.SKULL).worldCenter());
+                    "obstacle="+obstacle+" obstacleBounds="+obstacleBounds+
+                    " skull="+anatomy.require(AnatomyRegion.SKULL).worldCenter()+
+                    " skullOrientation="+anatomy.require(AnatomyRegion.SKULL).worldOrientation()+
+                    " directHeadHit="+directHeadHit+" sweptBounds="+sweptBounds+
+                    " shapes="+shapeCount[0]+" boxes="+boxCount[0]+" shapeTrace="+shapeTrace);
 
             helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
             require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
