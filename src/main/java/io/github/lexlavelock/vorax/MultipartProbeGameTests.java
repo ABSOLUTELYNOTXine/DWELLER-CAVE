@@ -609,8 +609,16 @@ public final class MultipartProbeGameTests {
                 "An ordinary Hunter must select and commit to the visible cave wildlife target; "+acquisitionState);
             require(hunter.getTarget()==null,
                 "Wildlife pursuit must not be routed through the player-only Mob target field.");
+            net.minecraft.world.entity.Entity gazeEntity=hunter.gazeId()<0?null:
+                helper.getLevel().getEntity(hunter.gazeId());
+            String gazeState="gaze="+hunter.gazeId()+" expected="+prey.getId()+
+                " gazeEntity="+(gazeEntity==null?"null":gazeEntity.getType()+"/"+gazeEntity.getId())+
+                " wildlifeTargetId="+(hunter.wildlifeTarget()==null?-1:hunter.wildlifeTarget().getId())+
+                " wildlifeTargetType="+(hunter.wildlifeTarget()==null?"null":hunter.wildlifeTarget().getType())+
+                " playerTarget="+hunter.getTarget()+" phase="+hunter.phase()+
+                " action="+hunter.action()+" report="+hunter.report();
             require(hunter.gazeId()==prey.getId(),
-                "The synchronized gaze must track the selected wildlife entity.");
+                "The synchronized gaze must track the selected wildlife entity; "+gazeState);
         });
 
         helper.runAtTickTime(245,()->{
