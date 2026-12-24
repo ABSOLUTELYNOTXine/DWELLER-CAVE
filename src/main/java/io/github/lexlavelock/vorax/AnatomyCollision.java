@@ -63,6 +63,61 @@ final class AnatomyCollision {
         return proposed.scale(safeFraction);
     }
 
+    /** Clip translation while the support frame changes between solved head poses. */
+    static Vec3 clipTranslation(Level level,Entity entity,AnatomyPose startPose,
+                                AnatomyPose endPose,Vec3 proposed){
+        if(level==null||entity==null||startPose==null||endPose==null||proposed==null||
+            !Double.isFinite(proposed.x)||!Double.isFinite(proposed.y)||!Double.isFinite(proposed.z))
+            throw new IllegalArgumentException("Rotating head movement clipping requires finite poses and translation");
+        if(proposed.lengthSqr()<1.0e-12)return Vec3.ZERO;
+        Optional<AABB> broad=startPose.sweptHeadBounds(endPose.translated(proposed));
+        if(broad.isEmpty())return proposed;
+        AABB sweptBounds=broad.get();
+        if(!level.getWorldBorder().isWithinBounds(sweptBounds)||!loaded(level,sweptBounds))return Vec3.ZERO;
+
+        List<AABB> obstacles=blockShapes(level,entity,sweptBounds);
+        if(startPose.headPathClear(endPose.translated(proposed),obstacles))return proposed;
+        if(!startPose.headPathClear(endPose,obstacles))return Vec3.ZERO;
+
+        double low=0,high=1;
+        for(int i=0;i<12;i++){
+            double middle=(low+high)*.5;
+            AnatomyPose candidate=endPose.translated(proposed.scale(middle));
+            if(startPose.headPathClear(candidate,obstacles))low=middle;
+            else high=middle;
+        }
+        double length=proposed.length();
+        double safeFraction=Math.max(0,low-Math.min(low,.001/length));
+        return proposed.scale(safeFraction);
+    }
+
+    static Vec3 moveHeadLimited(Level level,Entity entity,AnatomyPose startPose,
+                                AnatomyPose endPose,Vec3 proposed){
+        Vec3 safe=clipTranslation(level,entity,startPose,endPose,proposed);
+        if(safe.lengthSqr()<1.0e-12)return Vec3.ZERO;
+        Vec3 origin=entity.position();
+        boolean previousNoPhysics=entity.noPhysics;
+        entity.noPhysics=true;
+        try{
+            entity.move(net.minecraft.world.entity.MoverType.SELF,safe);
+        }finally{
+            entity.noPhysics=previousNoPhysics;
+        }
+        return entity.position().subtract(origin);
+    }
+
+    private static List<AABB> blockShapes(Level level,Entity entity,AABB bounds){
+        List<AABB> obstacles=new ArrayList<>();
+        for(VoxelShape shape:level.getBlockCollisions(entity,bounds)){
+            if(shape.isEmpty())continue;
+            shape.forAllBoxes((minX,minY,minZ,maxX,maxY,maxZ)->{
+                AABB obstacle=new AABB(minX,minY,minZ,maxX,maxY,maxZ);
+                if(bounds.intersects(obstacle))obstacles.add(obstacle);
+            });
+        }
+        return obstacles;
+    }
+
     private static boolean loaded(Level level,AABB bounds){
         int minChunkX=Mth.floor(bounds.minX)>>4;
         int maxChunkX=Mth.floor(bounds.maxX)>>4;
