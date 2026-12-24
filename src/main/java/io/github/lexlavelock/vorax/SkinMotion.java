@@ -68,5 +68,4 @@ final class SkinMotion {
         int action,nextDrop=4;
         final Clearance contacts=new Clearance();
 
-    }
 }
