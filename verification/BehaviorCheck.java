@@ -824,6 +824,34 @@ public final class BehaviorCheck {
         }
         require(result.torso().localCenter().x>balanced.torso().localCenter().x+.002,
             "server body pose must respond to an asymmetric planted-limb support mask");
+
+        BodySupport.Sample asymmetricContact=new BodySupport.Sample(1<<3,
+            java.util.List.of(new BodySupport.Contact(3,
+                new net.minecraft.world.phys.Vec3(.9,.0,2.2),.3)),
+            net.minecraft.world.phys.Vec3.ZERO);
+        BodySupport.Load supportLoad=BodySupport.load(asymmetricContact);
+        require(supportLoad.rotation().lengthSqr()>0.001&&supportLoad.rotation().length()<.09,
+            "measured planted contacts must produce a bounded angular support load");
+
+        BodyPose.Simulation noAngularLoad=new BodyPose.Simulation();
+        BodyPose.Simulation withAngularLoad=new BodyPose.Simulation();
+        BodyPose unsupported=BodyPose.rest(frame,Hunter.TALL);
+        BodyPose supportedPose=unsupported;
+        for(int tick=0;tick<24;tick++){
+            unsupported=noAngularLoad.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE,
+                BodySupport.Sample.fromMask(0));
+            supportedPose=withAngularLoad.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE,asymmetricContact);
+        }
+        double angularResponse=supportedPose.torso().localRotation()
+            .distanceTo(unsupported.torso().localRotation());
+        require(angularResponse>.002,
+            "measured support imbalance must reach the torso through the articulated angular spring chain");
+        require(supportedPose.head().localRotation().length()<.31&&
+                supportedPose.neck().localRotation().length()<.22&&
+                supportedPose.torso().localRotation().length()<.14,
+            "support-driven angular spring responses must respect each segment's displacement bounds");
     }
 
     private static void checkBlockInteractionGeometry(){
