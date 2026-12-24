@@ -580,13 +580,6 @@ public final class MultipartProbeGameTests {
             hunter.setYHeadRot(0);
         });
         int acquisitionCheckTick=preyType==EntityType.VILLAGER?72:42;
-        // Idle wandering may turn the Hunter toward its current waypoint after the
-        // initial setup. Re-establish the test's intended clear forward view just
-        // before the acquisition window, rather than relying on a 30+ tick-old yaw.
-        helper.runAtTickTime(acquisitionCheckTick-1,()->{
-            hunter.setYRot(0);
-            hunter.setYHeadRot(0);
-        });
         helper.runAtTickTime(acquisitionCheckTick,()->{
             ServerLevel preyLevel=helper.getLevel();
             boolean baby=prey instanceof AgeableMob ageable&&ageable.isBaby();
@@ -602,9 +595,16 @@ public final class MultipartProbeGameTests {
                 " chunkLoaded="+preyLevel.hasChunkAt(prey.blockPosition());
             require(WildlifePrey.eligible(hunter,prey),
                 "The requested adult wildlife type must pass cave-prey eligibility: "+eligibilityState);
+            BodyFrame viewFrame=BodyFrame.of(hunter.position(),hunter.side(),hunter.getYRot(),0);
+            VisionModel.Zone viewZone=VisionModel.zone(hunter.getEyePosition(),viewFrame,
+                hunter.getYHeadRot()-hunter.getYRot(),prey.position());
+            boolean eyeRay=Encounter.clear(helper.getLevel(),hunter.getEyePosition(),prey.getEyePosition(),hunter);
+            boolean lowerRay=Encounter.clear(helper.getLevel(),hunter.getEyePosition(),prey.position().add(0,.28,0),hunter);
             String acquisitionState=hunter.report()+" action="+hunter.action()+
                 " yaw="+hunter.getYRot()+" headYaw="+hunter.getYHeadRot()+
-                " pos="+hunter.position()+" gaze="+hunter.gazeId();
+                " pos="+hunter.position()+" target="+prey.position()+" gaze="+hunter.gazeId()+
+                " viewZone="+viewZone+" eyeRay="+eyeRay+" lowerRay="+lowerRay+
+                " distance="+hunter.distanceToSqr(prey);
             require(hunter.wildlifeTarget()==prey,
                 "An ordinary Hunter must select and commit to the visible cave wildlife target; "+acquisitionState);
             require(hunter.getTarget()==null,
