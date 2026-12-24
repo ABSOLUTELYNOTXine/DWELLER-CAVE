@@ -879,16 +879,38 @@ public final class BehaviorCheck {
 
     private static void checkVisionModel(){
         net.minecraft.world.phys.Vec3 origin=net.minecraft.world.phys.Vec3.ZERO;
-        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(0,0,12))==VisionModel.Zone.PRIMARY,
-            "the centre of the forward view must be in the primary cone");
-        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(10,0,6))==VisionModel.Zone.PRIMARY,
+        net.minecraft.core.Direction down=net.minecraft.core.Direction.DOWN;
+        BodyFrame floor=BodyFrame.of(origin,down,0,0);
+        net.minecraft.world.phys.Vec3 forward=VisionModel.forward(floor,0);
+        require(VisionModel.zone(origin,floor,0,origin.add(forward.scale(12)))==VisionModel.Zone.PRIMARY,
+            "the centre of the floor-facing view must be in the primary cone");
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(10,0,6))==VisionModel.Zone.PRIMARY,
             "a target at the edge of the primary cone must remain visible");
-        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(12,0,0))==VisionModel.Zone.PERIPHERAL,
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(12,0,0))==VisionModel.Zone.PERIPHERAL,
             "a side target must enter the delayed peripheral cone");
-        require(VisionModel.zone(origin,0,new net.minecraft.world.phys.Vec3(0,0,-12))==VisionModel.Zone.OUTSIDE,
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(0,0,-12))==VisionModel.Zone.OUTSIDE,
             "a target directly behind must not be detected by vision");
-        require(VisionModel.zone(origin,90,new net.minecraft.world.phys.Vec3(-12,0,0))==VisionModel.Zone.PRIMARY,
-            "the view cone must follow head yaw rather than fixed world axes");
+        require(VisionModel.zone(origin,VisionModel.forward(floor,90),floor.up(),origin.add(-12,0,0))==VisionModel.Zone.PRIMARY,
+            "the view cone must follow relative head yaw rather than fixed world axes");
+        require(VisionModel.zone(origin,forward,floor.up(),origin.add(0,12,0))==VisionModel.Zone.OUTSIDE&&
+                VisionModel.zone(origin,forward,floor.up(),origin.add(0,-12,0))==VisionModel.Zone.OUTSIDE,
+            "a floor-facing head must not see directly above or below its support plane");
+
+        BodyFrame wall=BodyFrame.of(origin,net.minecraft.core.Direction.EAST,0,1);
+        net.minecraft.world.phys.Vec3 wallForward=VisionModel.forward(wall,0);
+        require(wallForward.dot(new net.minecraft.world.phys.Vec3(0,1,0))>.999,
+            "a wall-climbing head must orient its view along the support-frame forward axis");
+        require(VisionModel.zone(origin,wall,0,origin.add(0,12,0))==VisionModel.Zone.PRIMARY,
+            "a wall-climbing Hunter must recognize a target in front of its support-frame view");
+        require(VisionModel.zone(origin,wall,0,origin.add(0,-12,0))==VisionModel.Zone.OUTSIDE,
+            "a wall-climbing Hunter must not recognize a target behind its support-frame view");
+
+        BodyFrame ceiling=BodyFrame.of(origin,net.minecraft.core.Direction.UP,90,0);
+        net.minecraft.world.phys.Vec3 ceilingForward=VisionModel.forward(ceiling,0);
+        require(VisionModel.zone(origin,ceiling,0,origin.add(ceilingForward.scale(8)))==VisionModel.Zone.PRIMARY,
+            "the same three-dimensional view cone must remain valid while attached to a ceiling");
+        require(VisionModel.zone(origin,ceiling,0,origin.add(0,12,0))==VisionModel.Zone.OUTSIDE,
+            "a ceiling-facing head must reject targets outside its support-plane elevation");
     }
 
     private static void checkNoiseProfile(){
