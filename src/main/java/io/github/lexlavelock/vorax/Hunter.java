@@ -2820,6 +2820,20 @@ public final class Hunter extends Monster {
         AABB b=box.deflate(.001);
         return WorldCollision.noBlockCollision(level(),this,b)&&!level().containsAnyLiquid(b);
     }
+    private Direction upcomingSupportFace(double maximumDistance){
+        if(edge==null||maximumDistance<=0)return null;
+        Direction current=side();
+        for(Surface.Step candidate:path){
+            if(candidate.face()!=current){
+                double distance=Vec3.atBottomCenterOf(candidate.pos()).distanceTo(position());
+                if(distance>maximumDistance)return null;
+                BlockPos support=candidate.pos().relative(candidate.face());
+                return sturdy(support,candidate.face().getOpposite())?candidate.face():null;
+            }
+        }
+        return null;
+    }
+
     private void fit(Vec3 motion,Direction surface){
         // A leap has a tucked collision hull until it lands. Ground locomotion
         // only folds for genuine overhead clearance or a prepared entrance.
@@ -2877,6 +2891,8 @@ public final class Hunter extends Monster {
         // made the model stand on air before it reached the bank.
         if(surface==Direction.DOWN&&edge!=null&&side().getAxis().isHorizontal()&&edge.grade()==0&&
             sturdy(blockPosition().relative(side()),side().getOpposite()))surface=side();
+        Direction upcoming=upcomingSupportFace(3.5);
+        if(upcoming!=null)surface=upcoming;
         if(!isAlive()||isNoAi())intent=Vec3.ZERO;
         if(edge==null&&surface!=Direction.DOWN){
             var contact=blockPosition().relative(surface);
