@@ -742,6 +742,19 @@ public final class Hunter extends Monster {
     }
     public String report(){String target=prey!=null?prey.getScoreboardName():wildlifeTarget!=null?wildlifeTarget.getName().getString():"-";return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+target+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
     boolean hasLocomotionGoal(BlockPos expected){return expected!=null&&expected.equals(goal);}
+    String obstacleJumpDebug(){
+        boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1;
+        boolean stableLaunch=preparedRise
+            ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
+            :stable();
+        ObstacleJump.Result result=goal==null?new ObstacleJump.Result(null,"goal-null"):
+            ObstacleJump.findDetailed(this,goal);
+        return "jumpPhase="+locomotionJumpPhase()+" side="+side()+" onGround="+onGround()+
+            " action="+action()+" stable="+stable()+" upright="+upright()+
+            " stableLaunch="+stableLaunch+" held="+(held!=null)+" biteTarget="+(biteTarget!=null)+
+            " roaming="+(roaming!=null)+" ambush="+(ambush!=null)+" landAt="+landAt+
+            " cooldown="+nextObstacleJump+" planner="+result.rejection();
+    }
     String locomotionDebug(){
         int support=goal==null?-1:new Surface(level()).support(goal);
         return "tick="+tickCount+" body="+body()+" size="+getBbWidth()+"x"+getBbHeight()+
@@ -2857,7 +2870,6 @@ public final class Hunter extends Monster {
     }
     @Override public void travel(Vec3 input){
         if(level().isClientSide){calculateEntityAnimation(true);return;}
-        AnatomyPose movementPose=bodyPose().anatomy();
         Direction surface=edge==null?side():edge.face();
         // Keep the wall through the last unsupported fraction of a
         // crossing. Switching to upright on selection of the floor node
@@ -2878,6 +2890,7 @@ public final class Hunter extends Monster {
                 (rimAge()<=LET_GO+STAGGER&&(!sturdy(rimBlock(rimLead()),rimDirection())||!sturdy(rimBlock(-rimLead()),Direction.UP)||
                 intent.dot(Vec3.atLowerCornerOf(rimDirection().getNormal()))<-.001))))entityData.set(RIM_INFO,-1);
         fit(intent,surface);
+        AnatomyPose movementPose=bodyPose().anatomy();
         boolean surge=phase()==Phase.HUNT&&action()==IDLE&&visible&&tickCount<untilBound&&
             body()==LOOM&&entry()==0&&!bracing()&&grade()==0&&surface==Direction.DOWN&&
             intent.horizontalDistanceSqr()>.027&&position().distanceToSqr(lastKnown)>4.8*4.8;
