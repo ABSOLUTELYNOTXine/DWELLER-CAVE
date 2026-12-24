@@ -3,6 +3,7 @@ package io.github.lexlavelock.vorax;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -77,10 +78,22 @@ final class AnatomyCollision {
     }
 
     static boolean headPathClear(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
-        if(level==null||entity==null||pose==null)
-            throw new IllegalArgumentException("Head collision query requires a level, entity and pose");
+        if(pose==null)throw new IllegalArgumentException("Head collision query requires an anatomy pose");
+        return headPathClear(level,entity,pose.sweptHeadBounds(translation),
+            obstacle->pose.sweptHeadIntersects(translation,obstacle));
+    }
 
-        Optional<AABB> optionalBounds=pose.sweptHeadBounds(translation);
+    static boolean headPathClear(Level level,Entity entity,AnatomyPose startPose,AnatomyPose endPose){
+        if(startPose==null||endPose==null)
+            throw new IllegalArgumentException("Rotational head collision query requires both poses");
+        return headPathClear(level,entity,startPose.sweptHeadBounds(endPose),
+            obstacle->startPose.sweptHeadIntersects(endPose,obstacle));
+    }
+
+    private static boolean headPathClear(Level level,Entity entity,Optional<AABB> optionalBounds,
+                                         Predicate<AABB> intersects){
+        if(level==null||entity==null)
+            throw new IllegalArgumentException("Head collision query requires a level and entity");
         if(optionalBounds.isEmpty())return true;
         AABB sweptBounds=optionalBounds.get();
         if(!level.getWorldBorder().isWithinBounds(sweptBounds))return false;
@@ -103,8 +116,7 @@ final class AnatomyCollision {
             shape.forAllBoxes((minX,minY,minZ,maxX,maxY,maxZ)->{
                 if(blocked[0])return;
                 AABB obstacle=new AABB(minX,minY,minZ,maxX,maxY,maxZ);
-                if(sweptBounds.intersects(obstacle)&&
-                    pose.sweptHeadIntersects(translation,obstacle))blocked[0]=true;
+                if(sweptBounds.intersects(obstacle)&&intersects.test(obstacle))blocked[0]=true;
             });
             if(blocked[0])return false;
         }
