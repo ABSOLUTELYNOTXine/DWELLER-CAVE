@@ -63,7 +63,7 @@ For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creatu
 
 `Stride` owns travelled-distance gait phase, planted foot/hand contacts, movement response, and footsteps. `VoiceCueScheduler` owns sound instance playback, selected-clip amplitude envelopes, jaw aperture, and shout timing. `Skin` and `Tremor` read the same scheduler state rather than storing a second voice clock.
 
-`Skin` renders geometry and applies articulated pose/clearance fitting. `SkinMotion` stores the per-Hunter interpolation state, appendage snapshots, head-search/gaze state, and temporary buffers consumed by that renderer. `Skin` still contains model geometry, pose orchestration, and visual clearance; these remain staged refactoring targets.
+`Skin` renders geometry and applies articulated pose/clearance fitting. `SkinMotion` stores the per-Hunter interpolation state, appendage snapshots, head-search/gaze state, and temporary buffers consumed by that renderer. `SkinMeshes` owns the atlas UV cube definitions and their mapping to the shared `AnatomyGeometry` shape catalog. `Skin` still contains model geometry, pose orchestration, and visual clearance; these remain staged refactoring targets.
 
 ## Anatomical regions and world collision
 

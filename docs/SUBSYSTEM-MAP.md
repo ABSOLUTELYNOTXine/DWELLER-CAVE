@@ -83,6 +83,7 @@ Hunter synchronized entity state
           │
           ▼
 VoraxClient bootstrap → Skin renderer → SkinMotion state
+          ├── SkinMeshes UV geometry
           ├── HeadMotion
           ├── Rig
           ├── Clearance
