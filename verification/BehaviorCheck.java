@@ -368,6 +368,28 @@ public final class BehaviorCheck {
                 net.minecraft.world.phys.Vec3 headPivot=body.headAnchorLocal();
                 net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
 
+                require(AnatomyPose.worldCollisionRegions().equals(
+                        java.util.List.of(AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
+                    "only skull and fixed facial meshes may collide with the world");
+                require(!AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.NECK)&&
+                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.TORSO)&&
+                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.WAIST),
+                    "neck and torso must remain non-colliding articulated links");
+                AnatomyPose.PartPose skullForSweep=anatomy.require(AnatomyRegion.SKULL);
+                net.minecraft.world.phys.Vec3 sweepDelta=frame.forward().scale(.8);
+                net.minecraft.world.phys.Vec3 sweepMid=skullForSweep.worldCenter().add(sweepDelta.scale(.5));
+                net.minecraft.world.phys.AABB thinHeadObstacle=new net.minecraft.world.phys.AABB(
+                    sweepMid.x-.025,sweepMid.y-.025,sweepMid.z-.025,
+                    sweepMid.x+.025,sweepMid.y+.025,sweepMid.z+.025);
+                require(anatomy.sweptHeadIntersects(sweepDelta,thinHeadObstacle),
+                    "the head assembly must continuously detect a thin obstacle across a tick translation");
+                require(anatomy.sweptHeadBounds(sweepDelta).orElseThrow().intersects(thinHeadObstacle),
+                    "the head sweep broad phase must contain every swept head obstruction");
+                require(!anatomy.headPathClear(sweepDelta,java.util.List.of(thinHeadObstacle)),
+                    "a swept head obstruction must reject the proposed translation");
+                require(anatomy.headPathClear(sweepDelta,java.util.List.of()),
+                    "an empty block-shape set must preserve an unobstructed head translation");
+
                 AnatomyPose.PartPose waist=anatomy.require(AnatomyRegion.WAIST);
                 AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
                 AnatomyPose.PartPose neck=anatomy.require(AnatomyRegion.NECK);
