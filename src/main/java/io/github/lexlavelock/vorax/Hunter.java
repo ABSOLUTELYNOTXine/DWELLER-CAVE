@@ -2199,7 +2199,8 @@ public final class Hunter extends Monster {
         }
         if(tickCount>=flankDisengageUntil&&
             BehaviorRules.aggressiveCloseChallenge(temperament(),visible,gap,phaseAge)){challenge();return;}
-        if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
+        if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&
+            !prey.isInWater()&&BehaviorRules.mayAttack(temperament(),provoked)){
             if(!springAtPrey())challenge();
             return;
         }
