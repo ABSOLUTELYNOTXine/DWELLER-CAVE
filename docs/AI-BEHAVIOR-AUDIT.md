@@ -22,7 +22,11 @@ The three profiles share the same model, texture and animation set. The player-f
 
 ### 2. Aggressive stalking
 
-The approved design is to use brief, obscured micro-appearances that make the player feel watched without revealing a stable position. Raymond should use the cave route graph/map to circle behind the player, then either use the existing twitch/freeze pose or immediately attack with a loud cue. The user will provide a separate freeze sound later. The route must stay within connected cave geometry and may not gain wall-penetrating vision.
+The implementation now samples a uniform full circle while the aggressive profile has a visible prey, scores rear-facing positions, and validates only the three highest-scoring candidates with the cave `Surface` route graph. An unreachable or sealed candidate is never committed. A successful route is held for up to 160 ticks, replanned when the visible player moves more than three blocks, and abandoned if sight is lost for more than 24 ticks. The route uses only the last confirmed player position and does not gain wall-penetrating perception.
+
+On reaching the rear 120-degree sector, Raymond searches for an occluded `Corner` and uses the existing `PEEK` pose rather than introducing a second renderer. Aggressive peeks prepare in 6-9 ticks, expose for 22-30 ticks, and react after three consecutive mutual eye-contact ticks by retracting and entering the existing `ROAR → HUNT` path. If the player does not notice the peek, Raymond hides again and waits 28 ticks so the head can retract before retrying. Calm and ordinary retain the original corner-observation timing. `checkBehavior` covers the rear-sector gate, full-circle sampling and timing policies. Forge GameTests verify connected flank routing through a deliberate opening, rejection of a sealed divider, and rejection of corners with a broken return wall or blocked eye pocket.
+
+The separate freeze/twitch decision and its dedicated sound are still open. The noticed-peek response currently reuses the existing roar cue. Live client visibility, actual player attention and the visual timing of the micro-appearance still need in-game verification.
 
 ### 3. Additional prey
 

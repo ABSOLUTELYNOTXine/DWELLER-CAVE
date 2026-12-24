@@ -53,7 +53,10 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] In-game verify that targetless listening/sniffing pauses blend naturally with cave wandering and do not interrupt reacquisition.
 - [ ] Generalize prey selection and combat response to villagers, cows, and sheep while guarding player-only grabs and social memory.
 - [ ] Finalize calm (legacy profile ID 0), ordinary (ID 1), and aggressive (ID 2) behavior with identical appearance and animation.
-- [ ] Implement aggressive micro-appearances, cave-map flank routing, behind-the-player freeze/attack decisions, and the separate freeze sound once supplied.
+- [x] Add aggressive visible-stalk flank selection with uniform full-circle candidates, rear-facing scoring and at most three connected `Surface.find()` checks; discard candidates that are unreachable through cave geometry.
+- [x] Hold the selected aggressive flank route for a bounded 160-tick window, replan when the visible prey moves more than three blocks, and only transition to the existing roar/hunt path after reaching the player's rear 120-degree sector. Lost visibility never refreshes the target position through walls.
+- [x] Reuse the existing occlusion-aware `Corner` / `PEEK` system for aggressive micro-appearances: rear-biased corner selection, 6-9 tick preparation, 22-30 tick exposure, three-tick mutual eye-contact reaction, and a 28-tick retract/retry interval when unnoticed. Deterministic timing checks and Forge GameTests cover the route opening, sealed divider, full corner wall and eye-pocket clearance.
+- [ ] Add a dedicated behind-player freeze/twitch decision and the separate freeze sound; the current noticed-peek response reuses the existing roar cue. Verify the micro-appearance and timing visually in a live client.
 - [ ] Add damage-only anatomical hit volumes and arrow embedding that follows the struck part without changing block collision or movement physics.
 
 ## 3. Refactor without losing the working creature
