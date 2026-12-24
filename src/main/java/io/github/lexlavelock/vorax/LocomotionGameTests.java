@@ -48,7 +48,7 @@ public final class LocomotionGameTests {
 
         // Let the Hunter receive several server AI ticks for its one-time no-target
         // initialization before installing the deterministic route under test.
-        helper.runAtTickTime(5,()->{
+        helper.runAtTickTime(20,()->{
             Surface graph=new Surface(helper.getLevel());
             Surface.Route route=graph.find(start,end,false,512);
             require(route.reached()&&!route.steps().isEmpty(),
@@ -65,15 +65,17 @@ public final class LocomotionGameTests {
             require(floor&&wall&&ceiling,
                 "The chosen route must include floor, east wall and ceiling support.");
             hunter.approach(route);
+            require(hunter.hasLocomotionGoal(end),
+                "Hunter must retain the requested test route after initialization: "+hunter.locomotionDebug());
         });
 
-        for(int tick=20;tick<=250;tick+=5){
+        for(int tick=30;tick<=250;tick+=5){
             final int sampleTick=tick;
             helper.runAtTickTime(sampleTick,()->{
                 Direction support=hunter.side();
                 if(support==Direction.EAST)wallSeen[0]=true;
                 if(support==Direction.UP)ceilingSeen[0]=true;
-                if(sampleTick%20==0)movementTrace.append(" t=").append(sampleTick)
+                if(sampleTick%10==0)movementTrace.append(" t=").append(sampleTick)
                     .append(" pos=").append(hunter.position())
                     .append(" side=").append(support)
                     .append(" action=").append(hunter.action())
@@ -134,7 +136,7 @@ public final class LocomotionGameTests {
 
         // Let the Hunter receive several server AI ticks for its one-time no-target
         // initialization before installing the deterministic route under test.
-        helper.runAtTickTime(5,()->{
+        helper.runAtTickTime(20,()->{
             Surface graph=new Surface(helper.getLevel());
             Surface.Route route=graph.find(start,end,false,1024);
             require(route.reached()&&!route.steps().isEmpty(),
@@ -142,7 +144,7 @@ public final class LocomotionGameTests {
             hunter.approach(route);
         });
 
-        for(int tick=20;tick<=220;tick+=10){
+        for(int tick=30;tick<=240;tick+=10){
             final int sampleTick=tick;
             helper.runAtTickTime(sampleTick,()->{
                 if(hunter.action()==Hunter.OBSTACLE_JUMP)sawJump[0]=true;
@@ -154,7 +156,7 @@ public final class LocomotionGameTests {
             });
         }
 
-        helper.runAtTickTime(240,()->{
+        helper.runAtTickTime(260,()->{
             Vec3 destination=Vec3.atBottomCenterOf(end);
             double remaining=hunter.position().distanceTo(destination);
             String state=hunter.report()+" pos="+hunter.position()+
