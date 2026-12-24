@@ -2821,10 +2821,9 @@ public final class Hunter extends Monster {
         return WorldCollision.noBlockCollision(level(),this,b)&&!level().containsAnyLiquid(b);
     }
     private Direction upcomingSupportFace(double maximumDistance){
-        if(edge==null||maximumDistance<=0)return null;
-        // The entity side may already be pre-rotated for the upcoming
-        // corner. Route topology remains authoritative until the active edge
-        // itself changes support face.
+        if(path.isEmpty()||maximumDistance<=0)return null;
+        // Route topology remains authoritative even while a sensory pause
+        // leaves the first route edge unconsumed.
         Direction current=edge==null?side():edge.face();
         for(Surface.Step candidate:path){
             if(candidate.face()!=current){
@@ -2897,7 +2896,7 @@ public final class Hunter extends Monster {
         Direction upcoming=upcomingSupportFace(3.5);
         if(upcoming!=null)surface=upcoming;
         if(!isAlive()||isNoAi())intent=Vec3.ZERO;
-        if(edge==null&&surface!=Direction.DOWN){
+        if(edge==null&&upcoming==null&&surface!=Direction.DOWN){
             var contact=blockPosition().relative(surface);
             if(!level().getBlockState(contact).isFaceSturdy(level(),contact,surface.getOpposite()))surface=Direction.DOWN;
         }
