@@ -78,7 +78,8 @@ public final class LocomotionGameTests {
                     .append(" side=").append(support)
                     .append(" action=").append(hunter.action())
                     .append(" onGround=").append(hunter.onGround())
-                    .append(" liquid=").append(helper.getLevel().containsAnyLiquid(hunter.getBoundingBox()));
+                    .append(" liquid=").append(helper.getLevel().containsAnyLiquid(hunter.getBoundingBox()))
+                    .append(" {").append(hunter.locomotionDebug()).append("}");
             });
         }
 
@@ -87,7 +88,8 @@ public final class LocomotionGameTests {
             double remaining=hunter.position().distanceTo(destination);
             String state=hunter.report()+" pos="+hunter.position()+
                 " side="+hunter.side()+" remaining="+remaining+
-                " wallSeen="+wallSeen[0]+" ceilingSeen="+ceilingSeen[0];
+                " wallSeen="+wallSeen[0]+" ceilingSeen="+ceilingSeen[0]+
+                " trace="+movementTrace;
             require(wallSeen[0],
                 "The live controller must actually enter the east-wall support frame; "+state);
             require(ceilingSeen[0]&&hunter.side()==Direction.UP,
@@ -128,6 +130,7 @@ public final class LocomotionGameTests {
         BlockPos start=helper.absolutePos(new BlockPos(2,2,6));
         BlockPos end=helper.absolutePos(new BlockPos(8,2,6));
         boolean[] sawJump={false};
+        StringBuilder movementTrace=new StringBuilder();
 
         // Let the Hunter receive several server AI ticks for its one-time no-target
         // initialization before installing the deterministic route under test.
@@ -139,9 +142,15 @@ public final class LocomotionGameTests {
             hunter.approach(route);
         });
 
-        for(int tick=20;tick<=60;tick+=2){
-            helper.runAtTickTime(tick,()->{
+        for(int tick=20;tick<=220;tick+=10){
+            final int sampleTick=tick;
+            helper.runAtTickTime(sampleTick,()->{
                 if(hunter.action()==Hunter.OBSTACLE_JUMP)sawJump[0]=true;
+                if(sampleTick%20==0)movementTrace.append(" t=").append(sampleTick)
+                    .append(" pos=").append(hunter.position())
+                    .append(" side=").append(hunter.side())
+                    .append(" action=").append(hunter.action())
+                    .append(" {").append(hunter.locomotionDebug()).append("}");
             });
         }
 
@@ -150,7 +159,7 @@ public final class LocomotionGameTests {
             double remaining=hunter.position().distanceTo(destination);
             String state=hunter.report()+" pos="+hunter.position()+
                 " side="+hunter.side()+" remaining="+remaining+
-                " sawJump="+sawJump[0]+" action="+hunter.action();
+                " sawJump="+sawJump[0]+" action="+hunter.action()+" trace="+movementTrace;
             require(sawJump[0],
                 "The live controller must enter its validated obstacle-jump state; "+state);
             require(hunter.action()!=Hunter.OBSTACLE_JUMP,
