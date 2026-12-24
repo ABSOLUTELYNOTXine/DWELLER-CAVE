@@ -65,7 +65,7 @@ final class AnatomyPose {
     }
 
     private static final java.util.List<AnatomyRegion> WORLD_COLLISION_HEAD=java.util.List.of(
-        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE,AnatomyRegion.JAW);
+        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE);
 
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
@@ -103,8 +103,9 @@ final class AnatomyPose {
             skullCenter,headPivot,skullLocal);
 
         // Fixed facial meshes use the renderer's authored offsets relative to
-        // the skull transform. The animated lower jaw remains part of SKULL
-        // until its hinge angle is moved into the shared server-authoritative pose.
+        // the skull transform. The lower jaw is a separate damage mesh, but is
+        // not a hard world blocker because its open hinge volume overlaps the
+        // soft torso envelope during normal articulation.
         Vec3 muzzleOffset=new Vec3(0,-2/12.0,7/12.0);
         addPoint(regions,frame,supportRotation,AnatomyRegion.MUZZLE,headPivot,
             headPivot.add(rotate(skullLocal,muzzleOffset)),skullLocal);

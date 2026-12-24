@@ -205,8 +205,9 @@ public final class BehaviorCheck {
 
                 require(AnatomyPose.worldCollisionRegions().equals(
                         java.util.List.of(AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                            AnatomyRegion.BRIDGE,AnatomyRegion.JAW)),
-                    "only the complete articulated head assembly may collide with the world");
+                            AnatomyRegion.BRIDGE))&&
+                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.JAW),
+                    "the skull, muzzle and bridge are hard blockers; the moving jaw remains damage-only");
                 require(!AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.NECK)&&
                         !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.TORSO)&&
                         !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.WAIST),

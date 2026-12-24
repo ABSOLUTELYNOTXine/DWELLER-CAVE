@@ -716,36 +716,9 @@ public final class MultipartProbeGameTests {
             require(AnatomyGeometry.sweptIntersectsAabb(torso.geometry(),torso.worldCenter(),
                     torso.worldCenter().add(torsoTranslation),torso.worldOrientation(),torsoObstacle),
                 "The articulated torso may geometrically cross the test obstacle.");
-            boolean skullSweepsTorso=AnatomyGeometry.sweptIntersectsAabb(
-                anatomy.require(AnatomyRegion.SKULL).geometry(),
-                anatomy.require(AnatomyRegion.SKULL).worldCenter(),
-                anatomy.require(AnatomyRegion.SKULL).worldCenter().add(torsoTranslation),
-                anatomy.require(AnatomyRegion.SKULL).worldOrientation(),torsoObstacle);
-            boolean muzzleSweepsTorso=AnatomyGeometry.sweptIntersectsAabb(
-                anatomy.require(AnatomyRegion.MUZZLE).geometry(),
-                anatomy.require(AnatomyRegion.MUZZLE).worldCenter(),
-                anatomy.require(AnatomyRegion.MUZZLE).worldCenter().add(torsoTranslation),
-                anatomy.require(AnatomyRegion.MUZZLE).worldOrientation(),torsoObstacle);
-            boolean bridgeSweepsTorso=AnatomyGeometry.sweptIntersectsAabb(
-                anatomy.require(AnatomyRegion.BRIDGE).geometry(),
-                anatomy.require(AnatomyRegion.BRIDGE).worldCenter(),
-                anatomy.require(AnatomyRegion.BRIDGE).worldCenter().add(torsoTranslation),
-                anatomy.require(AnatomyRegion.BRIDGE).worldOrientation(),torsoObstacle);
-            boolean jawSweepsTorso=AnatomyGeometry.sweptIntersectsAabb(
-                anatomy.require(AnatomyRegion.JAW).geometry(),
-                anatomy.require(AnatomyRegion.JAW).worldCenter(),
-                anatomy.require(AnatomyRegion.JAW).worldCenter().add(torsoTranslation),
-                anatomy.require(AnatomyRegion.JAW).worldOrientation(),torsoObstacle);
-            LOGGER.info("VORAX_TORSO_SWEEP_DIAGNOSTIC: skull="+skullSweepsTorso+
-                " muzzle="+muzzleSweepsTorso+" bridge="+bridgeSweepsTorso+" jaw="+jawSweepsTorso+
-                " headClear="+anatomy.headPathClear(torsoTranslation,java.util.List.of(torsoObstacle))+
-                " jawBounds="+anatomy.worldBounds(AnatomyRegion.JAW).orElseThrow()+
-                " torsoObstacle="+torsoObstacle);
             require(!anatomy.sweptHeadIntersects(torsoTranslation,torsoObstacle)&&
                     anatomy.headPathClear(torsoTranslation,java.util.List.of(torsoObstacle)),
-                "The torso must not be included in the hard head collider. JAW="+jawSweepsTorso+
-                    " skull="+skullSweepsTorso+" muzzle="+muzzleSweepsTorso+
-                    " bridge="+bridgeSweepsTorso);
+                "The torso and the jaw's overlapping soft volume must not be included in the hard head collider.");
             require(AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,torsoTranslation)
                     .distanceTo(torsoTranslation)<1.0e-8,
                 "Torso-only geometry must not shorten root movement.");
@@ -834,9 +807,9 @@ public final class MultipartProbeGameTests {
                 "Mirrored hands and feet must remain on opposite body-local sides.");
 
             require(AnatomyPose.worldCollisionRegions().equals(java.util.List.of(
-                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW)),
-                "Only the complete articulated head assembly may block world movement.");
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE))&&
+                    !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.JAW),
+                "The skull, muzzle and bridge block movement; the overlapping articulated jaw stays damage-only.");
             require(anatomy.region(AnatomyRegion.JAW).isPresent(),
                 "The animated jaw must publish its server-shared hinge transform.");
 
@@ -859,14 +832,9 @@ public final class MultipartProbeGameTests {
         Vec3 start = hunter.position();
 
         helper.runAtTickTime(220, () -> {
-            String state="start="+start+" position="+hunter.position()+
-                " displacementSq="+hunter.position().distanceToSqr(start)+
-                " jaw="+hunter.bodyPose().jawHinge()+" "+hunter.locomotionDebug()+
-                " report="+hunter.report();
-            LOGGER.info("VORAX_WANDER_DIAGNOSTIC: "+state);
-            require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering: "+state);
+            require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
             require(hunter.position().distanceToSqr(start) > 1.0,
-                "A targetless Hunter must choose and walk a cave route instead of freezing: "+state);
+                "A targetless Hunter must choose and walk a cave route instead of freezing.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWandersWithoutPrey");
             helper.succeed();
         });
