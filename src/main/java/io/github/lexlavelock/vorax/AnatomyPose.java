@@ -343,6 +343,45 @@ final class AnatomyPose {
         return Optional.ofNullable(result);
     }
 
+    Optional<AABB> sweptHeadBounds(AnatomyPose endPose){
+        if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
+        AABB result=null;
+        for(AnatomyRegion region:List.of(
+                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+            PartPose start=regions.get(region),end=endPose.regions.get(region);
+            if(start==null||end==null)continue;
+            AABB swept=start.sweptBounds(end);
+            result=result==null?swept:result.minmax(swept);
+        }
+        return Optional.ofNullable(result);
+    }
+
+    boolean sweptHeadIntersects(AnatomyPose endPose,AABB obstacle){
+        if(endPose==null||obstacle==null)return false;
+        for(AnatomyRegion region:List.of(
+                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+            PartPose start=regions.get(region),end=endPose.regions.get(region);
+            if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
+        }
+        return false;
+    }
+
+    boolean headPathClear(AnatomyPose endPose,Iterable<AABB> obstacles){
+        Optional<AABB> broad=sweptHeadBounds(endPose);
+        if(broad.isEmpty())return true;
+        for(AABB obstacle:obstacles){
+            if(obstacle!=null&&broad.get().intersects(obstacle)&&
+                sweptHeadIntersects(endPose,obstacle))return false;
+        }
+        return true;
+    }
+
+    boolean headPathClear(Vec3 translation,Iterable<AABB> obstacles){
+        return headPathClear(translated(translation),obstacles);
+    }
+
     boolean sweptHeadIntersects(Vec3 translation,AABB obstacle){
         if(obstacle==null)return false;
         for(AnatomyRegion region:List.of(

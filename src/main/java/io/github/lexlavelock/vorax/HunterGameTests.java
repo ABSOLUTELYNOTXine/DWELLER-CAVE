@@ -592,54 +592,61 @@ public final class HunterGameTests {
         hunter.setNoAi(true);
         helper.runAtTickTime(2,()->{
             AnatomyPose pose=hunter.anatomyPose();
-            AnatomyPose.PartPose collider=pose.require(AnatomyRegion.SKULL);
-            AABB exact=collider.worldBounds();
+            AnatomyPose.PartPose skull=pose.require(AnatomyRegion.SKULL);
             require(!hunter.isMultipartEntity(),"Raymond must remain one entity without body child entities.");
             require(hunter.getBoundingBox().equals(pose.worldBounds()),
-                "The root broad-phase AABB must envelope every independent anatomical OBB.");
-            require(hunter.isPickable(),"The single root must remain pickable.");
+                "The root broad-phase AABB must envelope all nineteen independent anatomical OBBs.");
+            require(hunter.isPickable(),"The root must remain pickable.");
 
             Vec3 forward=pose.frame().forward().normalize();
-            Vec3 rayStart=collider.worldCenter().subtract(forward.scale(2));
-            Vec3 rayEnd=collider.worldCenter().add(forward.scale(2));
+            Vec3 rayStart=skull.worldCenter().subtract(forward.scale(2));
+            Vec3 rayEnd=skull.worldCenter().add(forward.scale(2));
             AnatomyPose.RayHit hit=pose.rayPick(rayStart,rayEnd).orElse(null);
-            require(hit!=null&&hit.region()==AnatomyRegion.SKULL,
-                "The composite head OBB must accept a ray through its center.");
+            require(hit!=null&&java.util.List.of(
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW).contains(hit.region()),
+                "A ray through the head assembly must resolve one of its separate head-part OBBs.");
 
             Vec3 translation=forward.scale(2);
-            BlockPos obstacle=BlockPos.containing(collider.worldCenter().add(translation.scale(.5)));
+            BlockPos obstacle=BlockPos.containing(skull.worldCenter().add(translation.scale(.5)));
             helper.getLevel().setBlock(obstacle,Blocks.STONE.defaultBlockState(),3);
             AABB blockBounds=new AABB(obstacle);
-            require(collider.sweptIntersects(collider.translated(translation),blockBounds),
-                "The one head OBB must intersect the block crossing its path.");
-            require(!AnatomyCollision.anatomyPathClear(helper.getLevel(),hunter,pose,translation),
-                "World collision must reject a block crossed by the head OBB.");
+            boolean headSweepHit=false;
+            for(AnatomyRegion region:java.util.List.of(
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+                AnatomyPose.PartPose part=pose.require(region);
+                headSweepHit|=part.sweptIntersects(part.translated(translation),blockBounds);
+            }
+            require(headSweepHit,"At least one independent head OBB must intersect the obstacle sweep.");
+            require(!AnatomyCollision.headPathClear(helper.getLevel(),hunter,pose,translation),
+                "World collision must reject a block crossed by any solid head-part OBB.");
             Vec3 allowed=AnatomyCollision.clipTranslation(helper.getLevel(),hunter,pose,translation);
             require(allowed.lengthSqr()<translation.lengthSqr()&&allowed.dot(translation)>0,
-                "The solver must retain only the safe prefix of blocked head movement.");
-            Vec3 moved=AnatomyCollision.moveAnatomyLimited(helper.getLevel(),hunter,pose,translation);
+                "The movement solver must retain only the safe prefix of blocked head movement.");
+            Vec3 moved=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,pose,translation);
             require(moved.lengthSqr()<translation.lengthSqr()&&moved.dot(translation)>0,
-                "The root must stop at exact head OBB contact.");
-            require(hunter.noPhysics,"The single OBB remains the authoritative physics shape after the movement query.");
+                "The root must stop at exact contact with the independent head-part OBBs.");
+            require(hunter.noPhysics,
+                "Custom head-part OBBs must remain authoritative after the movement query.");
 
             helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
             hunter.setPos(pose.frame().origin().x,pose.frame().origin().y,pose.frame().origin().z);
             AnatomyPose clearPose=hunter.anatomyPose();
-            require(AnatomyCollision.anatomyPathClear(helper.getLevel(),hunter,clearPose,translation),
-                "Removing the block must clear the same head sweep.");
-            Vec3 full=AnatomyCollision.moveAnatomyLimited(helper.getLevel(),hunter,clearPose,translation);
+            require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,clearPose,translation),
+                "Removing the block must clear the same head-part sweep.");
+            Vec3 full=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,clearPose,translation);
             require(full.distanceTo(translation)<1.0e-7,
-                "An unobstructed head OBB must allow full movement.");
+                "An unobstructed set of head OBBs must allow full movement.");
             require(hunter.getBoundingBox().equals(hunter.anatomyPose().worldBounds()),
-                "The root broad-phase box must follow every solved anatomical part after movement.");
+                "The broad-phase root box must continue to track the complete anatomy rig.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy");
             helper.succeed();
         });
     }
-
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
-    public static void hunterWorldColliderTracksBodyParts(GameTestHelper helper) {
+    public static void hunterWorldColliderIgnoresSoftTorso(GameTestHelper helper) {
         for(int x=0;x<=8;x++)for(int z=0;z<=8;z++)
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
@@ -648,6 +655,7 @@ public final class HunterGameTests {
             AnatomyPose pose=hunter.anatomyPose();
             Vec3 translation=pose.frame().forward().scale(.12);
             BlockPos[] bodyBlock={null};
+            AnatomyRegion[] contactingRegion={null};
 
             for(AnatomyRegion region:AnatomyRegion.all()){
                 if(region==AnatomyRegion.SKULL||region==AnatomyRegion.MUZZLE||
@@ -681,25 +689,34 @@ public final class HunterGameTests {
                                     break;
                                 }
                             }
-                            if(!headSweepHit)bodyBlock[0]=candidate;
+                            if(!headSweepHit){
+                                bodyBlock[0]=candidate;
+                                contactingRegion[0]=region;
+                            }
                         }
                 if(bodyBlock[0]!=null)break;
             }
 
-            require(bodyBlock[0]!=null,
-                "A body-part swept OBB must reach a block that the separate head OBBs do not touch.");
+            require(bodyBlock[0]!=null&&contactingRegion[0]!=null,
+                "A non-head anatomy region must have a swept block contact independent of the hard head volume.");
+            AABB obstacle=new AABB(bodyBlock[0]);
+            AnatomyPose.PartPose contacted=pose.require(contactingRegion[0]);
+            require(contacted.sweptIntersects(contacted.translated(translation),obstacle),
+                "The selected body region must intersect the obstacle with its own OBB.");
+            require(pose.collisionPartCount()==AnatomyRegion.all().size(),
+                "All nineteen independently tracked region hitboxes must remain registered.");
             helper.getLevel().setBlock(bodyBlock[0],Blocks.STONE.defaultBlockState(),3);
-            require(!AnatomyCollision.anatomyPathClearForMovement(
+            require(AnatomyCollision.headPathClearForMovement(
                 helper.getLevel(),hunter,pose,translation),
-                "A tracked torso or limb OBB must block movement when the head clears the block.");
-            Vec3 actual=AnatomyCollision.moveAnatomyLimited(
+                "A block touching only soft torso or limb geometry must not obstruct the hard head collision path.");
+            Vec3 actual=AnatomyCollision.moveHeadLimited(
                 helper.getLevel(),hunter,pose,translation);
-            require(actual.lengthSqr()<translation.lengthSqr()&&actual.dot(translation)>0,
-                "The root must stop at the contacting body-part OBB.");
+            require(actual.distanceTo(translation)<.002,
+                "The root must move when only non-head anatomy volumes overlap a block.");
             require(!hunter.isMultipartEntity()&&hunter.getBoundingBox().equals(
                 hunter.anatomyPose().worldBounds()),
-                "All tracked parts must remain within the root entity's broad-phase envelope.");
-            LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderTracksBodyParts");
+                "All tracked parts must remain inside the root entity's broad-phase envelope.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");
             helper.succeed();
         });
     }

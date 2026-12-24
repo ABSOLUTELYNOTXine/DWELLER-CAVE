@@ -1698,7 +1698,7 @@ public final class Hunter extends Monster {
         if(distance>=BUFFER-.002)return false;
         Vec3 back=distance>.01?delta.scale(1/distance):getViewVector(1).multiply(-1,0,-1).normalize();
         Vec3 retreat=back.scale(Math.min(.18,BUFFER-distance));
-        if(!AnatomyCollision.anatomyPathClearForMovement(
+        if(!AnatomyCollision.headPathClearForMovement(
             level(),this,bodyPose().anatomy(),retreat))return false;
         intent=retreat;
         return true;
@@ -2569,7 +2569,7 @@ public final class Hunter extends Monster {
             if(next.face()==Direction.DOWN&&next.grade()==0&&line.y==0&&
                     line.dot(delta)>=(hauling?distance*.998:-.001)&&roof(next.pos())==height){
                 Vec3 extra=delta.add(line.scale(speed-distance));
-                if(AnatomyCollision.anatomyPathClearForMovement(
+                if(AnatomyCollision.headPathClearForMovement(
                     level(),this,bodyPose().anatomy(),extra)){
                     intent=extra;edge=path.removeFirst();
                 }
@@ -2821,8 +2821,8 @@ public final class Hunter extends Monster {
                 step=Vec3.ZERO;
                 if(edge!=null&&jump==null&&intent.x!=0&&intent.z!=0){
                     Vec3 x=new Vec3(intent.x,0,0),z=new Vec3(0,0,intent.z);
-                    if(AnatomyCollision.anatomyPathClearForMovement(level(),this,movementStartPose,x))step=x;
-                    else if(AnatomyCollision.anatomyPathClearForMovement(level(),this,movementStartPose,z))step=z;
+                    if(AnatomyCollision.headPathClearForMovement(level(),this,movementStartPose,x))step=x;
+                    else if(AnatomyCollision.headPathClearForMovement(level(),this,movementStartPose,z))step=z;
                 }
             }
             if(obstacleJump!=null&&obstacleJumpLeftGround&&
@@ -2838,7 +2838,7 @@ public final class Hunter extends Monster {
             updateBodyPose(step);
             AnatomyPose movementEndPose=bodyPose().anatomy();
             if(step.lengthSqr()>0&&level().hasChunkAt(BlockPos.containing(origin.add(step)))){
-                AnatomyCollision.Movement movement=AnatomyCollision.moveAnatomyLimitedDetailed(
+                AnatomyCollision.Movement movement=AnatomyCollision.moveHeadLimitedDetailed(
                     level(),this,movementStartPose,movementEndPose,step);
                 lastHeadRequested=movement.requested();
                 lastHeadAllowed=movement.allowed();

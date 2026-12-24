@@ -312,9 +312,11 @@ public final class BehaviorCheck {
                 require(anatomy.sweptHeadBounds(sweepDelta).orElseThrow().intersects(thinHeadObstacle),
                     "the head sweep broad phase must contain every swept head obstruction");
                 require(!anatomy.anatomyPathClear(sweepDelta,java.util.List.of(thinHeadObstacle)),
-                    "a swept obstruction on any tracked part must reject the proposed translation");
-                require(anatomy.anatomyPathClear(sweepDelta,java.util.List.of()),
-                    "an empty block-shape set must preserve an unobstructed full-anatomy translation");
+                    "the full nineteen-region diagnostic sweep must detect an obstruction on the moving anatomy");
+                require(!anatomy.headPathClear(sweepDelta,java.util.List.of(thinHeadObstacle)),
+                    "the independently solved head-part OBBs must reject an obstruction through the head");
+                require(anatomy.headPathClear(sweepDelta,java.util.List.of()),
+                    "an empty block-shape set must preserve an unobstructed head translation");
 
                 AnatomyPose.PartPose waist=anatomy.require(AnatomyRegion.WAIST);
                 AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
