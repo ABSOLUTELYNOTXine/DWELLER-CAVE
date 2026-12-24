@@ -40,25 +40,25 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a dedicated obstacle-jump planner separate from combat pounce.
 - [x] Verify the one-block obstacle arc, landing-side support and every swept collision segment (Forge GameTest #791).
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
-- [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #415).
+- [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #426).
 - [x] Use the solved SKULL / MUZZLE / BRIDGE OBB sweep as the server-authoritative block-clearance test during `Hunter.travel`; preserve the safe movement prefix and restore the root's prior physics state (Forge GameTest #415).
 - [ ] Finish separating the remaining posture-sized vanilla root AABB from every non-travel collision/query path; validate entity tracking, fluid behavior, pushes and multiplayer before claiming a globally head-only root.
 - [x] Add low-priority autonomous cave wandering when no prey exists; choose only reachable support-surface destinations, without fabricating a target or entering combat (Forge GameTest #615).
 - [x] Abandon an exhausted unreachable idle-wander route and choose a fresh waypoint instead of retrying the same dead end forever (BehaviorCheck; CI #102).
 - [x] Keep a valid prey committed during retreat, stare-down, and cover/listen states; allow reacquisition when that prey becomes invalid (BehaviorCheck; CI #102).
 - [x] Lock a selected prey until it becomes invalid; open stalking no longer changes to a different visible/audible player during a routine scan.
-- [ ] Decide how close-range spring-pounce overrides the watch timer for ordinary individuals and whether aggressive escalation should retain its 25-block / 10-tick trigger.
+- [x] Define profile-specific close-range spring behavior: calm cannot initiate the close spring before provocation; ordinary keeps the inherited close-range spring after its existing 12-tick / prior-stare gate; aggressive retains the visible-target 25-block / 10-tick escalation and 28-block early-hunt gate. `BehaviorRules.mayAttack` gates the shared spring path; `checkBehavior` covers calm's attack policy and aggressive thresholds.
 - [x] Add a 130-degree primary and delayed 220-degree peripheral vision cone with mandatory block line-of-sight; separate the optional HnS suspicion meter from local fallback perception.
 - [x] Add connected-cave acoustic routing for noise events, with separate movement / sprint / placement / digging ranges and no direct sound transmission through sealed solid walls. Forge GameTest #104 covers connected-corner versus sealed-divider propagation.
 - [x] Add sparse targetless waypoint pauses with listening head/ear turns and occasional sniff cues; verify the deterministic pause policy in BehaviorCheck.
 - [ ] In-game verify that targetless listening/sniffing pauses blend naturally with cave wandering and do not interrupt reacquisition.
 - [x] Add a separate cave-wildlife prey path for adult villagers, cows, and sheep with support-frame vision, blocked-line rejection, reachable surface routing, committed selection, curious observation, and ordinary / aggressive LivingEntity bites. Keep player grabs and social memory separate; BehaviorCheck and three species-specific Forge GameTests cover the policy and damage path.
-- [ ] Finalize calm (legacy profile ID 0), ordinary (ID 1), and aggressive (ID 2) behavior with identical appearance and animation.
+- [x] Keep calm (legacy profile ID 0), ordinary (ID 1), and aggressive (ID 2) on the same model / texture / animation renderer; differences are server-side behavior policy. Calm is provocation-gated, ordinary remains the compatibility baseline, and aggressive uses earlier escalation and rear-flank stalking. Live visual comparison of all three profiles remains open in the in-game verification list.
 - [x] Add aggressive visible-stalk flank selection with uniform full-circle candidates, rear-facing scoring and at most three connected `Surface.find()` checks; discard candidates that are unreachable through cave geometry.
 - [x] Hold the selected aggressive flank route for a bounded 160-tick window, replan when the visible prey moves more than three blocks, and only transition to the existing roar/hunt path after reaching the player's rear 120-degree sector. Lost visibility never refreshes the target position through walls.
 - [x] Reuse the existing occlusion-aware `Corner` / `PEEK` system for aggressive micro-appearances: rear-biased corner selection, 6-9 tick preparation, 22-30 tick exposure, three-tick mutual eye-contact reaction, and a 28-tick retract/retry interval when unnoticed. Deterministic timing checks and Forge GameTests cover the route opening, sealed divider, full corner wall and eye-pocket clearance.
 - [ ] Add a dedicated behind-player freeze/twitch decision and the separate freeze sound; the current noticed-peek response reuses the existing roar cue. Verify the micro-appearance and timing visually in a live client.
-- [x] Add server-authored oriented damage volumes for all 19 independently selectable anatomical regions; keep damage-region geometry separate from the hard block collider (CI #415).
+- [x] Add server-authored oriented damage volumes for all 19 independently selectable anatomical regions; keep damage-region geometry separate from the hard block collider (CI #426).
 - [ ] Add arrow embedding that follows the struck anatomical part without changing block collision or movement physics.
 
 ## 3. Refactor without losing the working creature
@@ -119,7 +119,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Route the nearest anatomical OBB result through the server melee resolver and parent damage record while keeping the separate JAW region damage-only rather than part of the hard world collider.
 - [ ] Validate the complete real client ray-selection and connected `Player.attack` path on a dedicated server/client; local GameTests do not emulate a live Netty connection.
 - [ ] Verify child parts do not affect block collision, entity pushing, navigation, or independent world saving.
-- [x] Validate server player melee rays against reach, creative bonus, nearest oriented region and block line-of-sight through the production resolver used by `hurtFromPart` (Forge GameTest #412 / #415).
+- [x] Validate server player melee rays against reach, creative bonus, nearest oriented region and block line-of-sight through the production resolver used by `hurtFromPart` (Forge GameTest #412 / #426).
 - [ ] Validate client ray selection and the full networked `Player.attack` path on a real remote client.
 - [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
 - [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.
