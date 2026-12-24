@@ -170,6 +170,34 @@ final class AnatomyPose {
 
     BodyFrame frame(){return frame;}
 
+    AnatomyPose translated(Vec3 displacement){
+        if(displacement==null||!Double.isFinite(displacement.x)||
+            !Double.isFinite(displacement.y)||!Double.isFinite(displacement.z))
+            throw new IllegalArgumentException("Non-finite anatomy translation");
+        EnumMap<AnatomyRegion,PartPose> translated=new EnumMap<>(AnatomyRegion.class);
+        for(PartPose part:regions.values()){
+            translated.put(part.region(),new PartPose(part.region(),part.anchorLocalCenter(),
+                part.resolvedLocalCenter(),part.worldCenter().add(displacement),
+                part.localOrientation(),part.worldOrientation(),part.geometry()));
+        }
+        return new AnatomyPose(frame.translated(displacement),translated);
+    }
+
+    AnatomyPose rebasedTo(BodyFrame nextFrame){
+        if(nextFrame==null)throw new IllegalArgumentException("Missing anatomy support frame");
+        Quaternionf delta=new Quaternionf(nextFrame.rotation())
+            .mul(new Quaternionf(frame.rotation()).invert()).normalize();
+        EnumMap<AnatomyRegion,PartPose> rebased=new EnumMap<>(AnatomyRegion.class);
+        for(PartPose part:regions.values()){
+            Vec3 localWorldOffset=part.worldCenter().subtract(frame.origin());
+            Vec3 center=nextFrame.origin().add(rotate(delta,localWorldOffset));
+            Quaternionf orientation=new Quaternionf(delta).mul(part.worldOrientation()).normalize();
+            rebased.put(part.region(),new PartPose(part.region(),part.anchorLocalCenter(),
+                part.resolvedLocalCenter(),center,part.localOrientation(),orientation,part.geometry()));
+        }
+        return new AnatomyPose(nextFrame,rebased);
+    }
+
     Optional<PartPose> region(AnatomyRegion region){
         return Optional.ofNullable(regions.get(region));
     }
