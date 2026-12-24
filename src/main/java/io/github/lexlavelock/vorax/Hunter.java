@@ -500,6 +500,7 @@ public final class Hunter extends Monster {
     }
 
     private AnatomyPose.RayHit projectileHit(Projectile projectile){
+        if(projectile==null)return null;
         Vec3 current=projectile.position();
         Vec3 next=current.add(projectile.getDeltaMovement());
         AnatomyPose.RayHit hit=clearAnatomicalProjectileHit(projectile,current,next);
@@ -511,6 +512,11 @@ public final class Hunter extends Monster {
             if(hit!=null)return hit;
         }
         return clearAnatomicalProjectileHit(projectile,current,current);
+    }
+
+    HitRegion resolveProjectileRegion(Projectile projectile){
+        AnatomyPose.RayHit hit=projectileHit(projectile);
+        return hit==null?null:hitRegion(hit.region());
     }
 
     HitRegion resolvePlayerMeleeRegion(Player attacker){
@@ -541,9 +547,7 @@ public final class Hunter extends Monster {
         Entity direct=source.getDirectEntity();
 
         if(direct instanceof Projectile projectile){
-            AnatomyPose.RayHit hit=projectileHit(projectile);
-            if(hit==null)return false;
-            resolvedRegion=hitRegion(hit.region());
+            resolvedRegion=resolveProjectileRegion(projectile);
             if(resolvedRegion==null)return false;
         }else if(playerMelee){
             resolvedRegion=resolvePlayerMeleeRegion((Player)source.getEntity());

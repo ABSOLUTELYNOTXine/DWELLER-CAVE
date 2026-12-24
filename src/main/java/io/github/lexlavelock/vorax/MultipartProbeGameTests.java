@@ -526,6 +526,31 @@ public final class MultipartProbeGameTests {
             }
             require(hunter.hitSequence()==3&&hunter.lastHitRegion()==Hunter.HitRegion.TORSO,
                 "Read-only ray validation must not damage the parent or mutate its damage record.");
+
+            Vec3 projectileStart=rayStart;
+            Vec3 projectileMotion=direction.scale(5.0);
+            var expectedProjectileRegion=pose.rayPick(projectileStart,
+                projectileStart.add(projectileMotion)).orElseThrow(
+                    ()->new AssertionError("The projectile test ray must hit a solved anatomy OBB."));
+            var projectile=new net.minecraft.world.entity.projectile.Arrow(
+                net.minecraft.world.entity.EntityType.ARROW,helper.getLevel());
+            projectile.setNoGravity(true);
+            projectile.setPos(projectileStart.x,projectileStart.y,projectileStart.z);
+            projectile.setDeltaMovement(projectileMotion);
+            require(hunter.resolveProjectileRegion(projectile)==
+                    Hunter.hitRegion(expectedProjectileRegion.region()),
+                "The production projectile resolver must preserve the nearest swept OBB region.");
+
+            Vec3 projectileBlockPoint=projectileStart.lerp(expectedProjectileRegion.point(),.5);
+            BlockPos projectileBlock=BlockPos.containing(projectileBlockPoint);
+            helper.getLevel().setBlock(projectileBlock,Blocks.STONE.defaultBlockState(),3);
+            require(hunter.resolveProjectileRegion(projectile)==null,
+                "The projectile resolver must reject an anatomical hit hidden behind a block.");
+            helper.getLevel().setBlock(projectileBlock,Blocks.AIR.defaultBlockState(),3);
+
+            projectile.setDeltaMovement(direction.scale(-5.0));
+            require(hunter.resolveProjectileRegion(projectile)==null,
+                "A projectile moving away from the Hunter must not select a damage region.");
         });
 
         helper.runAtTickTime(64,()->{
