@@ -189,6 +189,10 @@ final class Clearance {
     Vec3 prepare(Hunter h,Vec3 pos,Quaternionf rotation){
         return prepare(h,pos,rotation,true);
     }
+    /** Prepare the same local obstacle frame without moving the authoritative entity root. */
+    void prepareFixedRoot(Hunter h,Vec3 pos,Quaternionf rotation){
+        prepare(h,pos,rotation,false);
+    }
     private Vec3 prepare(Hunter h,Vec3 pos,Quaternionf rotation,boolean correct){
         turn=rotation;feet=pos;
         temp.set(0,1,0).rotate(turn);
