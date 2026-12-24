@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.entity.PartEntity;
@@ -21,10 +22,8 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Server-side integration coverage for Forge multipart registration, packet target
- * resolution, AABB queries, and exactly-once damage delegation.
- *
- * This intentionally tests the isolated probe. It does not claim that Hunter itself
- * has production multipart hit regions or that a live client connection is covered.
+ * resolution, Hunter's articulated OBB damage regions, and exactly-once delegation.
+ * Live client rendering and a real connected player session remain separate checks.
  */
 @GameTestHolder(Vorax.ID)
 public final class MultipartProbeGameTests {
@@ -489,6 +488,36 @@ public final class MultipartProbeGameTests {
                 "Hunter TORSO must delegate damage to its parent.");
             require(hunter.lastHitRegion() == Hunter.HitRegion.TORSO && hunter.hitSequence() == 3,
                 "Hunter must record the TORSO region exactly once.");
+        });
+
+        helper.runAtTickTime(60,()->{
+            ServerPlayer attacker=helper.makeMockServerPlayerInLevel();
+            Vec3 head=hunter.anatomyPose().require(AnatomyRegion.SKULL).worldCenter();
+            attacker.moveTo(head.x,head.y-attacker.getEyeHeight(),head.z-3.0,0,0);
+            attacker.setYRot(0);
+            attacker.setXRot(0);
+
+            Vec3 rayStart=attacker.getEyePosition();
+            Vec3 rayEnd=rayStart.add(attacker.getViewVector(1.0F).scale(5.0));
+            AnatomyPose.RayHit expected=hunter.pickAnatomyRegion(rayStart,rayEnd).orElse(null);
+            require(expected!=null,
+                "The mock player's forward attack ray must intersect a solved anatomical OBB.");
+            Hunter.HitRegion expectedRegion=Hunter.hitRegion(expected.region());
+            require(expectedRegion!=null,
+                "Every player-ray hit must resolve to a registered damage region.");
+
+            int before=hunter.hitSequence();
+            require(parts[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
+                "A valid player melee ray must pass the exact server-side anatomy narrow phase.");
+            require(hunter.hitSequence()==before+1&&hunter.lastHitRegion()==expectedRegion,
+                "Player damage must be attributed to the nearest OBB region, not the broad child AABB.");
+
+            attacker.setYRot(180);
+            int afterValidHit=hunter.hitSequence();
+            require(!parts[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
+                "A broad-phase part must reject a player attack ray that misses every anatomical OBB.");
+            require(hunter.hitSequence()==afterValidHit,
+                "A rejected broad-phase false positive must not damage the Hunter or advance its hit record.");
         });
 
         helper.runAtTickTime(70, () -> {
