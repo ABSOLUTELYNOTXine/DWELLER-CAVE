@@ -378,6 +378,7 @@ public final class Hunter extends Monster {
     private Vec3 wildlifeLastKnown,wildlifeCommitment;
     private int nextWildlifeScan,wildlifeLost,wildlifeHitAt,wildlifeNextAttack,wildlifeObserveUntil;
     private Vec3 previousPosePosition;
+    private Vec3 lastHeadRequested=Vec3.ZERO,lastHeadAllowed=Vec3.ZERO,lastHeadActual=Vec3.ZERO;
     private final HunterPart[] anatomyParts;
     private final PartEntity<?>[] multipartParts;
     private DamageSource lastMultipartDamageSource;
@@ -788,7 +789,9 @@ public final class Hunter extends Monster {
             " goal="+goal+" targetSupport="+support+" targetFloor="+(goal!=null&&new Surface(level()).floor(goal))+
             " planned="+planned+" edge="+edge+" next="+path.peekFirst()+
             " remainingSteps="+path.size()+" connected="+connected+" visible="+visible+
-            " blockPos="+blockPosition()+" intent="+intent+" stalls="+stalls+
+            " blockPos="+blockPosition()+" intent="+intent+
+            " headRequested="+lastHeadRequested+" headAllowed="+lastHeadAllowed+
+            " headActual="+lastHeadActual+" stalls="+stalls+
             " blocked="+blockedRouteTicks+" noPrey="+noPrey+" obstacleJumpAge="+obstacleJumpAge;
     }
     @Override public EntityDimensions getDimensions(Pose pose){return SIZE[body()];}
@@ -2968,7 +2971,15 @@ public final class Hunter extends Monster {
                 }
             }
             if(step.lengthSqr()>0&&level().hasChunkAt(BlockPos.containing(origin.add(step)))){
-                AnatomyCollision.moveHeadLimited(level(),this,movementStartPose,movementEndPose,step);
+                AnatomyCollision.Movement movement=AnatomyCollision.moveHeadLimitedDetailed(
+                    level(),this,movementStartPose,movementEndPose,step);
+                lastHeadRequested=movement.requested();
+                lastHeadAllowed=movement.allowed();
+                lastHeadActual=movement.actual();
+            }else{
+                lastHeadRequested=step;
+                lastHeadAllowed=Vec3.ZERO;
+                lastHeadActual=Vec3.ZERO;
             }
             if(origin.distanceToSqr(position())<.00005){
                 nextPullMark=0;
