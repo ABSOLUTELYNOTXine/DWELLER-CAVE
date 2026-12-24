@@ -5,6 +5,8 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.util.RandomSource;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /** Deterministic checks for the three profiles and their persistent social records. */
 public final class BehaviorCheck {
