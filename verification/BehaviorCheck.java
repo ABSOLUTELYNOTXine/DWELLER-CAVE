@@ -337,6 +337,16 @@ public final class BehaviorCheck {
                         require(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM||
                                 region==AnatomyRegion.LEFT_FOOT||region==AnatomyRegion.RIGHT_FOOT,
                             "only palms and feet may use point-centred appendage transforms");
+                        if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM){
+                            org.joml.Quaternionf wristFrame=sourcePose.localOrientation()
+                                .rotateX((float)(Math.PI*.5));
+                            require(Math.abs(Math.abs(part.localOrientation().dot(wristFrame))-1)<1.0e-5,
+                                "palm anatomy orientation must include the renderer's wrist-frame quarter turn");
+                        }else{
+                            require(Math.abs(Math.abs(part.localOrientation()
+                                .dot(sourcePose.localOrientation()))-1)<1.0e-5,
+                                "foot anatomy orientation must match its rendered point transform");
+                        }
                     }
                 }
 
