@@ -66,18 +66,25 @@ final class AnatomyCollision {
     /** Clip translation while the support frame changes between solved head poses. */
     static Vec3 clipTranslation(Level level,Entity entity,AnatomyPose startPose,
                                 AnatomyPose endPose,Vec3 proposed){
+        return clipTranslationDetailed(level,entity,startPose,endPose,proposed).allowed();
+    }
+
+    private static ClipResult clipTranslationDetailed(Level level,Entity entity,
+                                                        AnatomyPose startPose,AnatomyPose endPose,
+                                                        Vec3 proposed){
         if(level==null||entity==null||startPose==null||endPose==null||proposed==null||
             !Double.isFinite(proposed.x)||!Double.isFinite(proposed.y)||!Double.isFinite(proposed.z))
             throw new IllegalArgumentException("Rotating head movement clipping requires finite poses and translation");
-        if(proposed.lengthSqr()<1.0e-12)return Vec3.ZERO;
+        if(proposed.lengthSqr()<1.0e-12)return new ClipResult(Vec3.ZERO,null);
         Optional<AABB> broad=startPose.sweptHeadBounds(endPose.translated(proposed));
-        if(broad.isEmpty())return proposed;
+        if(broad.isEmpty())return new ClipResult(proposed,null);
         AABB sweptBounds=broad.get();
-        if(!level.getWorldBorder().isWithinBounds(sweptBounds)||!loaded(level,sweptBounds))return Vec3.ZERO;
+        if(!level.getWorldBorder().isWithinBounds(sweptBounds)||!loaded(level,sweptBounds))return new ClipResult(Vec3.ZERO,null);
 
         List<AABB> obstacles=blockShapes(level,entity,sweptBounds);
-        if(startPose.headPathClear(endPose.translated(proposed),obstacles))return proposed;
-        if(!startPose.headPathClear(endPose,obstacles))return Vec3.ZERO;
+        if(startPose.headPathClear(endPose.translated(proposed),obstacles))return new ClipResult(proposed,null);
+        if(!startPose.headPathClear(endPose,obstacles))
+            return new ClipResult(Vec3.ZERO,firstContact(startPose,endPose,obstacles));
 
         double low=0,high=1;
         for(int i=0;i<12;i++){
@@ -88,10 +95,29 @@ final class AnatomyCollision {
         }
         double length=proposed.length();
         double safeFraction=Math.max(0,low-Math.min(low,.001/length));
-        return proposed.scale(safeFraction);
+        Vec3 allowed=proposed.scale(safeFraction);
+        AnatomyPose blockedEnd=endPose.translated(proposed);
+        return new ClipResult(allowed,firstContact(startPose,blockedEnd,obstacles));
     }
 
-    record Movement(Vec3 requested,Vec3 allowed,Vec3 actual){}
+    private static Contact firstContact(AnatomyPose startPose,AnatomyPose endPose,
+                                        List<AABB> obstacles){
+        for(AnatomyRegion region:AnatomyPose.worldCollisionRegions()){
+            AnatomyPose.PartPose start=startPose.require(region);
+            AnatomyPose.PartPose end=endPose.require(region);
+            for(AABB obstacle:obstacles){
+                if(AnatomyGeometry.sweptIntersectsAabb(start.geometry(),
+                    start.worldCenter(),end.worldCenter(),start.worldOrientation(),
+                    end.worldOrientation(),obstacle))return new Contact(region,obstacle);
+            }
+        }
+        return null;
+    }
+
+    record Contact(AnatomyRegion region,AABB obstacle){}
+    record Movement(Vec3 requested,Vec3 allowed,Vec3 actual,Contact contact){}
+
+    private record ClipResult(Vec3 allowed,Contact contact){}
 
     static Vec3 moveHeadLimited(Level level,Entity entity,AnatomyPose startPose,
                                 AnatomyPose endPose,Vec3 proposed){
@@ -100,8 +126,10 @@ final class AnatomyCollision {
 
     static Movement moveHeadLimitedDetailed(Level level,Entity entity,AnatomyPose startPose,
                                              AnatomyPose endPose,Vec3 proposed){
-        Vec3 safe=clipTranslation(level,entity,startPose,endPose,proposed);
-        if(safe.lengthSqr()<1.0e-12)return new Movement(proposed,safe,Vec3.ZERO);
+        ClipResult result=clipTranslationDetailed(level,entity,startPose,endPose,proposed);
+        Vec3 safe=result.allowed();
+        if(safe.lengthSqr()<1.0e-12)
+            return new Movement(proposed,safe,Vec3.ZERO,result.contact());
         Vec3 origin=entity.position();
         boolean previousNoPhysics=entity.noPhysics;
         entity.noPhysics=true;
@@ -110,7 +138,7 @@ final class AnatomyCollision {
         }finally{
             entity.noPhysics=previousNoPhysics;
         }
-        return new Movement(proposed,safe,entity.position().subtract(origin));
+        return new Movement(proposed,safe,entity.position().subtract(origin),result.contact());
     }
 
     private static List<AABB> blockShapes(Level level,Entity entity,AABB bounds){
