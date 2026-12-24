@@ -408,6 +408,12 @@ public final class MultipartProbeGameTests {
             Set<Integer> ids = new HashSet<>();
             for (PartEntity<?> part : parts) {
                 require(part.isPickable(), "Every Hunter region must be pickable.");
+                require(!part.isPushable(),
+                    "Anatomical damage regions must not push players or other entities.");
+                require(!part.isPushedByFluid(),
+                    "Anatomical damage regions must not receive independent fluid pushes.");
+                require(!part.shouldBeSaved(),
+                    "Anatomical damage regions must not be saved independently of their Hunter.");
                 require(ids.add(part.getId()), "Hunter child IDs must be unique.");
                 require(part.getId() != hunter.getId(), "A child ID must not collide with the parent.");
                 require(helper.getLevel().getPartEntities().contains(part),
