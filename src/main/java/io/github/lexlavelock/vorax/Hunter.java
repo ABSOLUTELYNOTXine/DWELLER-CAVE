@@ -17,7 +17,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.*;
@@ -1662,7 +1661,7 @@ public final class Hunter extends Monster {
             openingTicks=0;return false;
         }
         double away=prey.getLookAngle().dot(watchEyes().subtract(prey.getEyePosition()).normalize());
-        boolean crouching=prey instanceof Player player&&player.isCrouching();
+        boolean crouching=prey.isCrouching();
         boolean exposed=gap<=18&&away<-.20&&!crouching;
         openingTicks=exposed?Math.min(30,openingTicks+1):0;
         if(observing<20*Vorax.WATCH.get())return false;
