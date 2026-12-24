@@ -70,6 +70,7 @@ The optional `Awareness` bridge is intentionally read-only with respect to the o
 | `VoiceCueScheduler` | Per-Hunter sound cue playback, selected-clip envelope, jaw aperture, and pursuit shout timing. | Advanced by `Stride`; consumed by `Skin` for mouth motion and by `Tremor` for voice-linked camera response.
 | `Tremor` | Client-side camera impulses, visual debris, and presentation response for voice/impact events. | Called by `VoraxClient`, `Stride`, and the entity debris callback. |
 | `VoiceLevels` | Maps audio clip identifiers to precomputed per-tick amplitude envelopes. | Used by `VoiceCueScheduler` to synchronize jaw opening to the selected sound clip; generated/updated by `jaw.py`. |
+| `SkinAttention` | Per-frame player gaze, remembered search direction, head aim and neck response. | Called by `Skin`; mutates the existing `SkinMotion` state. |
 | `ClientEffects` | Registers client-only effects and particle/event plumbing. | Initialized by `VoraxClient`. |
 
 ### Rendering and animation interaction

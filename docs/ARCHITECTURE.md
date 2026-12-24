@@ -107,6 +107,10 @@ Owns the immutable client UV mesh definitions and maps each shared `AnatomyGeome
 
 Submits the current solved `Skin` mesh transforms, adds measured mesh bounds to the shared clearance object, and emits eye quads. It owns no pose state and does not perform IK or collision decisions.
 
+**`SkinAttention.java`**
+
+Advances per-frame sensory attention, selected-player gaze, remembered search direction, head aim and neck response. It mutates the existing per-Hunter `SkinMotion` state but does not own model geometry, IK or clearance.
+
 **`SkinFaceRenderer.java`**
 
 Builds the skull, muzzle, bridge, jaw, teeth, fringe and tuft from the face pose already solved by `Skin`. It does not calculate gaze, choose a jaw angle, or own clearance; all part submission still flows through `SkinMeshRenderer`.
