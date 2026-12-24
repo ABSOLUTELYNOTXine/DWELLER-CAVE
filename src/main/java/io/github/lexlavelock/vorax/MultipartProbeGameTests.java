@@ -401,8 +401,9 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(1, () -> {
             PartEntity<?>[] parts = hunter.getParts();
-            require(hunter.isMultipartEntity() && parts.length == 3,
-                "Hunter must expose exactly HEAD, NECK and TORSO parts.");
+            require(hunter.isMultipartEntity()&&parts.length==18&&
+                    parts.length==Hunter.HitRegion.values().length,
+                "Hunter must expose one independently registered broad-phase part for every solved anatomy region.");
             require(!hunter.isPickable(),
                 "The broad parent AABB must not compete with anatomical hit regions.");
             Set<Integer> ids = new HashSet<>();
@@ -416,28 +417,46 @@ public final class MultipartProbeGameTests {
                     "The server must resolve every Hunter child ID to the exact part.");
             }
 
-            AnatomyPose pose = hunter.anatomyPose();
+            AnatomyPose pose=hunter.anatomyPose();
+            for(int i=0;i<parts.length;i++){
+                Hunter.HitRegion hitRegion=Hunter.HitRegion.values()[i];
+                AnatomyRegion region=Hunter.anatomyRegion(hitRegion);
+                AnatomyPose.PartPose solved=pose.require(region);
+                require(parts[i].getBoundingBox().contains(solved.worldCenter()),
+                    "Each broad-phase part must contain its current solved anatomy center: "+region.key());
+                require(pose.contains(region,solved.worldCenter()),
+                    "Every independently selected region must pass its oriented narrow phase: "+region.key());
+            }
+
             Vec3 head=pose.require(AnatomyRegion.SKULL).worldCenter();
             Vec3 neck=pose.require(AnatomyRegion.NECK).worldCenter();
             Vec3 torso=pose.require(AnatomyRegion.TORSO).worldCenter();
             require(parts[0].getBoundingBox().contains(head),
-                "HEAD hit volume must follow the shared AnatomyPose skull anchor.");
+                "HEAD must remain the first stable child ID for existing packet integrations.");
             require(parts[1].getBoundingBox().contains(neck),
-                "NECK hit volume must follow the shared AnatomyPose neck anchor.");
+                "NECK must remain the second stable child ID for existing packet integrations.");
             require(parts[2].getBoundingBox().contains(torso),
-                "TORSO hit volume must follow the shared AnatomyPose torso anchor.");
-            require(pose.contains(AnatomyRegion.SKULL,head)&&
-                    pose.contains(AnatomyRegion.NECK,neck)&&
-                    pose.contains(AnatomyRegion.TORSO,torso),
-                "all three currently solved regions must pass their oriented narrow-phase center query.");
+                "TORSO must remain the third stable child ID for existing packet integrations.");
+
             Vec3 rayStart=head.add(0,0,-2),rayEnd=head.add(0,0,2);
             var expected=pose.rayPick(rayStart,rayEnd);
             var selected=hunter.pickAnatomyRegion(rayStart,rayEnd);
             require(selected.isPresent()&&selected.equals(expected),
                 "production Hunter ray selection must delegate to the same nearest-region AnatomyPose result.");
-            AABB culling = hunter.getBoundingBoxForCulling();
-            require(culling.contains(head) && culling.contains(neck) && culling.contains(torso),
-                "Renderer culling bounds must include all articulated regions.");
+            Hunter.HitRegion selectedRegion=Hunter.hitRegion(selected.orElseThrow().region());
+            require(selectedRegion!=null&&hunter.resolvesAnatomicalRay(selectedRegion,rayStart,rayEnd),
+                "the server narrow phase must accept the actual nearest OBB region on a valid ray.");
+            Hunter.HitRegion wrongRegion=selectedRegion==Hunter.HitRegion.HEAD?
+                Hunter.HitRegion.NECK:Hunter.HitRegion.HEAD;
+            require(!hunter.resolvesAnatomicalRay(wrongRegion,rayStart,rayEnd),
+                "a broad-phase child that is not the nearest OBB region must fail the server narrow phase.");
+
+            AABB culling=hunter.getBoundingBoxForCulling();
+            for(int i=0;i<parts.length;i++){
+                AnatomyRegion region=Hunter.anatomyRegion(Hunter.HitRegion.values()[i]);
+                require(culling.contains(pose.require(region).worldCenter()),
+                    "Renderer culling bounds must include every anatomical region: "+region.key());
+            }
 
             ServerLevel level = helper.getLevel();
             assertPacketTarget(level, parts[0], "HUNTER HEAD");
