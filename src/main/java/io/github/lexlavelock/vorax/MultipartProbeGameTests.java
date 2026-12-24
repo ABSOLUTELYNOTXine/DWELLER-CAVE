@@ -503,6 +503,7 @@ public final class MultipartProbeGameTests {
         int[] sampleTicks={0};
         boolean[] active={false};
         boolean[] wallSeen={false};
+        boolean[] wallPitchSeen={false};
         boolean[] compactRootOnWall={false};
         boolean[] ceilingSeen={false};
         boolean[] reachedCeiling={false};
@@ -516,6 +517,7 @@ public final class MultipartProbeGameTests {
             observedFaces.add(currentSide);
             if(currentSide==Direction.EAST){
                 wallSeen[0]=true;
+                if(hunter.aim()==1)wallPitchSeen[0]=true;
                 if(hunter.body()==Hunter.LOW&&hunter.getBbHeight()<=.9f)
                     compactRootOnWall[0]=true;
             }
@@ -558,8 +560,9 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(130,()->{
             String state="planned="+plannedFaces+" observed="+observedFaces+
-                " wallSeen="+wallSeen[0]+" compactRootOnWall="+compactRootOnWall[0]+
-                " ceilingSeen="+ceilingSeen[0]+" reachedCeiling="+reachedCeiling[0]+
+                " wallSeen="+wallSeen[0]+" wallPitchSeen="+wallPitchSeen[0]+
+                " compactRootOnWall="+compactRootOnWall[0]+" ceilingSeen="+ceilingSeen[0]+
+                " reachedCeiling="+reachedCeiling[0]+
                 " position="+hunter.position()+" side="+hunter.side()+
                 " distanceSquared="+maxDisplacement[0]+" samples="+sampleTicks[0]+
                 " report="+hunter.report()+" trace="+trace+" route="+routeSummary[0];
@@ -569,6 +572,8 @@ public final class MultipartProbeGameTests {
                 "The live Hunter controller did not make sustained progress: "+state);
             require(observedFaces.contains(Direction.DOWN)&&wallSeen[0]&&ceilingSeen[0],
                 "The live Hunter did not traverse floor, wall and ceiling support: "+state);
+            require(wallPitchSeen[0],
+                "The wall support frame must align its forward axis with the upcoming vertical route: "+state);
             require(compactRootOnWall[0],
                 "The Hunter's posture changed without a compact server collision box: "+state);
             require(reachedCeiling[0],
