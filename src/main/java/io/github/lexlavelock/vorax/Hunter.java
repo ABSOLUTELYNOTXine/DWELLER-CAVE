@@ -2855,6 +2855,7 @@ public final class Hunter extends Monster {
         Direction current=edge==null?side():edge.face();
         for(Surface.Step candidate:path){
             if(candidate.face()!=current){
+                if(candidate.face()==side())return candidate.face();
                 double distance=Vec3.atBottomCenterOf(candidate.pos()).distanceTo(position());
                 if(distance>maximumDistance)return null;
                 BlockPos support=candidate.pos().relative(candidate.face());
@@ -2921,7 +2922,8 @@ public final class Hunter extends Monster {
         // made the model stand on air before it reached the bank.
         if(surface==Direction.DOWN&&edge!=null&&side().getAxis().isHorizontal()&&edge.grade()==0&&
             sturdy(blockPosition().relative(side()),side().getOpposite()))surface=side();
-        Direction upcoming=upcomingSupportFace(2.6);
+        Direction routeFace=edge==null?side():edge.face();
+        Direction upcoming=upcomingSupportFace(routeFace.getAxis().isHorizontal()?1.35:2.6);
         if(upcoming!=null)surface=upcoming;
         if(!isAlive()||isNoAi())intent=Vec3.ZERO;
         if(edge==null&&upcoming==null&&surface!=Direction.DOWN){
