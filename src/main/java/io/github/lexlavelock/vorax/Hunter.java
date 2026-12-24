@@ -417,13 +417,6 @@ public final class Hunter extends Monster {
         double supportY=supportingSurfaceY(getX(),getZ(),getY());
         return Double.isFinite(supportY)&&Math.abs(getY()-supportY)<=.075;
     }
-    private boolean atPlannedObstacleLanding(double x,double z,double supportY){
-        if(obstacleJump==null||!Double.isFinite(supportY))return false;
-        Vec3 landing=obstacleJump.end();
-        double dx=x-landing.x,dz=z-landing.z;
-        return dx*dx+dz*dz<=.75*.75&&Math.abs(supportY-landing.y)<=.075;
-    }
-
     private AnatomyPose.RayHit clearHeadHit(Entity actor,Vec3 start,Vec3 end){
         AnatomyPose.RayHit hit=pickHeadCollider(start,end).orElse(null);
         if(hit==null||!Encounter.clear(level(),start,hit.point(),actor))return null;
@@ -2658,9 +2651,8 @@ public final class Hunter extends Monster {
     private boolean advanceObstacleJump(){
         if(obstacleJump==null)return false;
         if(!hasSupportAtAnchor())obstacleJumpLeftGround=true;
-        double supportY=supportingSurfaceY(getX(),getZ(),getY());
         boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
-            hasSupportAtAnchor()&&atPlannedObstacleLanding(getX(),getZ(),supportY);
+            hasSupportAtAnchor();
         if(landed){
             obstacleJump=null;obstacleJumpAge=0;
             obstacleJumpVelocity=Vec3.ZERO;obstacleJumpLeftGround=false;
@@ -2825,8 +2817,8 @@ public final class Hunter extends Monster {
                     obstacleJumpVelocity.y<=0&&step.y<0){
                 double landingX=origin.x+step.x,landingZ=origin.z+step.z;
                 double landingY=supportingSurfaceY(landingX,landingZ,origin.y);
-                if(atPlannedObstacleLanding(landingX,landingZ,landingY)&&
-                        origin.y>=landingY-.02&&origin.y+step.y<=landingY)
+                if(Double.isFinite(landingY)&&origin.y>=landingY-.02&&
+                        origin.y+step.y<=landingY)
                     step=step.with(Direction.Axis.Y,landingY-origin.y);
             }
             updateBodyPose(step);
@@ -2862,9 +2854,8 @@ public final class Hunter extends Monster {
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
         refreshHeadCollisionBox();
         if(obstacleJump!=null){
-            double supportY=supportingSurfaceY(getX(),getZ(),getY());
             boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
-                hasSupportAtAnchor()&&atPlannedObstacleLanding(getX(),getZ(),supportY);
+                hasSupportAtAnchor();
             setOnGround(landed);
         }else{
             setOnGround(surface==Direction.DOWN&&sturdy(blockPosition().below(),Direction.UP));
