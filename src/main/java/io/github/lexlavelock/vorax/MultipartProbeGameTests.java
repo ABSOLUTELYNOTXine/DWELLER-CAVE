@@ -699,6 +699,16 @@ public final class MultipartProbeGameTests {
                     require(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM||
                             region==AnatomyRegion.LEFT_FOOT||region==AnatomyRegion.RIGHT_FOOT,
                         "Only palm and foot meshes may use point-centred transforms: "+region.key());
+                    if(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM){
+                        org.joml.Quaternionf wristFrame=mesh.localOrientation()
+                            .rotateX((float)(Math.PI*.5));
+                        require(Math.abs(Math.abs(part.localOrientation().dot(wristFrame))-1)<1.0e-5,
+                            "The palm OBB must use the same wrist-frame quarter turn as the renderer.");
+                    }else{
+                        require(Math.abs(Math.abs(part.localOrientation()
+                            .dot(mesh.localOrientation()))-1)<1.0e-5,
+                            "The foot OBB must retain the renderer's authored point orientation.");
+                    }
                 }else{
                     double expectedLength=region.geometry().height()-.065;
                     double actualLength=mesh.proximalLocal().distanceTo(mesh.distalLocal());
