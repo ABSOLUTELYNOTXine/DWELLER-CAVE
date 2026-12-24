@@ -93,7 +93,11 @@ Owns client initialization, renderer registration, camera event wiring, and clie
 
 **`Skin.java`**
 
-Owns the procedural Hunter renderer, pose interpolation, geometry construction, articulated model fitting, and visual clearance. It remains a large class and is the next client-side extraction target; keep pose and clearance changes characterized before splitting it further.
+Owns the procedural Hunter renderer, pose interpolation, geometry construction, articulated model fitting, and visual clearance. It reads and advances a separate `SkinMotion` instance for each Hunter. Model geometry and visual clearance remain the next extraction targets.
+
+**`SkinMotion.java`**
+
+Owns the per-Hunter client presentation state: synchronized pose offsets, appendage snapshots, gaze/head-search state, gait reference, and temporary render geometry buffers. It contains no renderer calls.
 
 **`HeadMotion.java`**
 
@@ -160,7 +164,7 @@ A real connected remote client must still verify client tracking, render-time ra
 
 ### 5. Oversized central classes remain a refactoring target
 
-`Hunter.java` still combines AI orchestration, perception, routing, movement, combat and world interaction. `Skin.java` still combines procedural model construction, pose interpolation, articulated geometry and visual clearance. The bootstrap and cue scheduler have been separated; the remaining large classes require staged extraction with characterization tests rather than mechanical rewriting.
+`Hunter.java` still combines AI orchestration, perception, routing, movement, combat and world interaction. `Skin.java` still combines procedural model construction, interpolation, articulated geometry and visual clearance, but per-entity presentation state is isolated in `SkinMotion.java`. The bootstrap, voice scheduler and render-state container have been separated; remaining large classes require staged extraction with characterization tests rather than mechanical rewriting.
 
 ### 6. Audio presentation and redistribution are not release-ready
 

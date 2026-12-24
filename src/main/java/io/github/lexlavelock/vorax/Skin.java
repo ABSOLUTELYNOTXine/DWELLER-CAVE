@@ -24,66 +24,8 @@ import org.joml.Quaternionf;
 final class Skin extends EntityRenderer<Hunter> {
     static final ResourceLocation HIDE=new ResourceLocation(Vorax.ID,"textures/entity/hide.png");
     static final int[] SIDES={-1,1};
-    static final class Motion {
-        Quaternionf rotation;
-        Vec3 pos;
-        Vec3 poseTorsoOffset=Vec3.ZERO,poseNeckOffset=Vec3.ZERO,poseHeadOffset=Vec3.ZERO;
-        Quaternionf poseTorsoOrientation=new Quaternionf(),poseNeckOrientation=new Quaternionf(),poseHeadOrientation=new Quaternionf();
-        boolean poseOffsetsReady,poseOrientationsReady;
-        float previousPoseJawHinge=.065f,currentPoseJawHinge=.065f,poseJawHinge=.065f;
-        int poseJawHingeTick=Integer.MIN_VALUE;
-        boolean poseJawHingeReady;
-        final org.joml.Matrix4f inverse=new org.joml.Matrix4f();
-        final org.joml.Vector3f look=new org.joml.Vector3f();
-        float feeding,swallow,chewing,mealHeight,stareTime,landedAt=-100;
-        Vec3 supper=v(0,0,1.32);
-        float follow,force,retract;
-        float gazeX,gazeY,aimError,bite,openBite,chomp,hoist,voice,jaw,headTilt,headYaw;
-        float rim=-1,drag,stepIn,firstStep,press,emerge;
-        float twitchAt=-100,nextTwitch=12,jerk,kick,aftershock;
-        int hookSide;
-        Vec3 wallGrip;
-        Direction gripFront;
-        boolean wrap;
-        final Matrix4f[] pad={new Matrix4f(),new Matrix4f()},fore={new Matrix4f(),new Matrix4f()};
-        final BodyPoseSnapshots appendageSnapshots=new BodyPoseSnapshots();
-        final EnumMap<AnatomyRegion,BodyPose.MeshPose> renderedAppendages=new EnumMap<>(AnatomyRegion.class);
-        final Vec3[] loose=new Vec3[2];
-        final boolean[] fitted=new boolean[2];
-        final Rig rig=new Rig(fore,pad);
-        float sprint,walking,armPace,shiver,echo;
-        final HeadMotion head=new HeadMotion();
-        final HeadSearch headSearch=new HeadSearch();
-        double rawLevel,renderLevel;
-        float stepWeight;
-        float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,hammer,biteEye=1.62f;
-        final java.util.SplittableRandom rhythm;
-        final float tempo,offset,restSide;
-        Motion(Hunter hunter){
-            rhythm=new java.util.SplittableRandom(hunter.getUUID().getLeastSignificantBits());
-            tempo=.81f+.38f*rhythm.nextFloat();
-            offset=6.28f*rhythm.nextFloat();
-            restSide=rhythm.nextBoolean()?1:-1;
-        }
-        Vec3 sight,release=Vec3.ZERO;
-        final Vec3[] heldPalm=new Vec3[2];
-        float bound,leaping,jawDrive,fangClose;
-        float tuck,duck,stand,squeeze,slot,recover,slope;
-        float lower=-1,settling,kneel,dropSide;
-        float work,slam,draw,passage,brace,heft,haul,driveOut,dropLoad,rising;
-        double terrain;
-        Vec3 workAt=Vec3.ZERO;
-        float balance,bank,surge,fall,counter;
-        float load,carry,strike,clock,bent,low,loom,move,phase,actionStart;
-        float turn,heading,pan,nod,neckYaw,neckPitch,scan,scanPitch,twist,searchAt;
-        float coil,air,impact,smell,hear,shout,grade,dt,drawLoad;
-        final Vec3[] palms=new Vec3[2],elbows=new Vec3[2];
-        final float[] wristPitch=new float[2];
-        Stride gait;
-        int action,nextDrop=4;
-        final Clearance contacts=new Clearance();
-    }
-    final WeakHashMap<Hunter,Motion> states=new WeakHashMap<>();
+
+    final WeakHashMap<Hunter,SkinMotion> states=new WeakHashMap<>();
     final Quaternionf rot=new Quaternionf();
     final PoseStack matrix=new PoseStack();
     PoseStack outer;VertexConsumer buffer;int light,overlay;
@@ -167,7 +109,7 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     // Solve the entire hand, including the claws, *before* aiming the
     // forearm. Submit that same transform during the cutout pass.
-    private Vec3 seatPalm(Motion m,int i,Vec3 pos,int sign,float wall,float curl){
+    private Vec3 seatPalm(SkinMotion m,int i,Vec3 pos,int sign,float wall,float curl){
         matrix.pushPose();
         matrix.translate(pos.x,pos.y,pos.z);
         var base=matrix.last().pose();
@@ -201,7 +143,7 @@ final class Skin extends EntityRenderer<Hunter> {
         matrix.popPose();
         return local(m,base.m30(),base.m31(),base.m32());
     }
-    private static Vec3 local(Motion m,double x,double y,double z){
+    private static Vec3 local(SkinMotion m,double x,double y,double z){
         m.look.set((float)x,(float)y-.5f,(float)z);
         m.rotation.transformInverse(m.look);
         return v(m.look.x,m.look.y+.5,m.look.z);
@@ -287,11 +229,11 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     public void render(Hunter h,float yaw,float partial,PoseStack stack,MultiBufferSource source,int packed){
         if(h.isInvisible())return;
-        Motion m=states.computeIfAbsent(h,Motion::new);
+        SkinMotion m=states.computeIfAbsent(h,SkinMotion::new);
         float t=h.tickCount+partial,dt=Mth.clamp(t-m.clock,0,3);
         Vec3 pos=h.getPosition(partial);
         if(m.pos!=null&&m.pos.distanceToSqr(pos)>36){
-            m=new Motion(h);states.put(h,m);
+            m=new SkinMotion(h);states.put(h,m);
         }
         float smooth=m.pos==null?1:damp(dt,.265f);
         Stride gait=m.gait=Stride.of(h);
@@ -344,7 +286,7 @@ final class Skin extends EntityRenderer<Hunter> {
         matrix.popPose();buffer=null;outer=null;clearance=null;
         super.render(h,yaw,partial,stack,source,packed);
     }
-    private void updateBodyPoseOffsets(Hunter hunter,Motion motion,Vec3 position,float partial,float dt){
+    private void updateBodyPoseOffsets(Hunter hunter,SkinMotion motion,Vec3 position,float partial,float dt){
         float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
         BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
         AnatomyPose rest=BodyPose.rest(frame,hunter.body()).anatomy();
@@ -397,14 +339,14 @@ final class Skin extends EntityRenderer<Hunter> {
         }
         motion.poseOffsetsReady=true;
     }
-    private void updateAppendageSnapshots(Motion motion,
+    private void updateAppendageSnapshots(SkinMotion motion,
             Map<AnatomyRegion,BodyPose.MeshPose> incoming,int tick,float partial){
         motion.appendageSnapshots.update(incoming,tick);
         motion.renderedAppendages.clear();
         motion.renderedAppendages.putAll(motion.appendageSnapshots.interpolate(partial));
     }
 
-    private static boolean hasCompleteAppendagePose(Motion motion){
+    private static boolean hasCompleteAppendagePose(SkinMotion motion){
         return motion.renderedAppendages.size()==12&&
             motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_UPPER_ARM)&&
             motion.renderedAppendages.containsKey(AnatomyRegion.LEFT_FOREARM)&&
@@ -421,7 +363,7 @@ final class Skin extends EntityRenderer<Hunter> {
     }
 
     private static void setAuthoritativePart(Rig.Box box,BodyPose.MeshPose pose,
-                                             Motion motion,boolean wristPad){
+                                             SkinMotion motion,boolean wristPad){
         Vec3 pivot=new Vec3(0,.5,0);
         Vec3 center=BodyPose.rotateAround(pivot,pose.resolvedLocalCenter(),motion.rotation);
         Quaternionf local=pose.localOrientation();
@@ -432,7 +374,7 @@ final class Skin extends EntityRenderer<Hunter> {
         box.set(transform);
     }
 
-    private static void applyAuthoritativeAppendages(Motion motion,Rig rig){
+    private static void applyAuthoritativeAppendages(SkinMotion motion,Rig rig){
         BodyPose.MeshPose leftThigh=motion.renderedAppendages.get(AnatomyRegion.LEFT_THIGH);
         BodyPose.MeshPose rightThigh=motion.renderedAppendages.get(AnatomyRegion.RIGHT_THIGH);
         BodyPose.MeshPose leftShin=motion.renderedAppendages.get(AnatomyRegion.LEFT_SHIN);
@@ -468,7 +410,7 @@ final class Skin extends EntityRenderer<Hunter> {
     static float damp(float dt,float speed){return 1-(float)Math.exp(-speed*dt);}
     // Blend a sequence of load-bearing poses. Fold before reaching a lintel,
     // then let the pelvis clear the exit before bringing the shoulders up.
-    private void posture(Hunter h,Motion m,float partial,float t,boolean first){
+    private void posture(Hunter h,SkinMotion m,float partial,float t,boolean first){
         boolean airborne=m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP||m.action==Hunter.COIL||m.action==Hunter.LAND;
         boolean floor=clearance.horizontal()&&!airborne;
         float dt=first?20:m.dt;
@@ -572,7 +514,7 @@ final class Skin extends EntityRenderer<Hunter> {
         m.draw=pound?Stride.ease(beat/8.2f)*Stride.ease((12-beat)/3.35f):0;
     }
 
-    private static void attention(Hunter h,Motion m,float partial,float dt,float t){
+    private static void attention(Hunter h,SkinMotion m,float partial,float dt,float t){
         float elapsed=t-m.actionStart;
         m.coil=Mth.lerp(damp(dt,.47f),m.coil,m.action==Hunter.COIL?.17f+.83f*Stride.ease(elapsed/6.8f):0);
         m.air=Mth.lerp(damp(dt,.59f),m.air,m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP?1:0);
@@ -680,7 +622,7 @@ final class Skin extends EntityRenderer<Hunter> {
     // A correction for the jaw or lintel can move the socket midpoint.
     // Re-aim from there using the SAME angular lag. Never integrate twice
     // just because a frame needed more contact iterations.
-    private static void face(Motion m,Matrix4f head,float yaw,float down,boolean advance){
+    private static void face(SkinMotion m,Matrix4f head,float yaw,float down,boolean advance){
         float x=head.m30(),y=head.m31(),z=head.m32();
         boolean tracking=m.sight!=null;
         if(tracking){
@@ -707,7 +649,7 @@ final class Skin extends EntityRenderer<Hunter> {
         if(advance)head.translate(0,SOCKET_Y,0).rotateZ(m.headTilt).translate(0,-SOCKET_Y,0);
         else head.rotateZ(m.headTilt);
     }
-    private void pose(Hunter h,Motion m,float t,float partial,float dt,MultiBufferSource source){
+    private void pose(Hunter h,SkinMotion m,float t,float partial,float dt,MultiBufferSource source){
         float c=m.low,b=m.bent,u=Math.max(0,1-b-c),s=m.phase*6.2831853f,run=m.move;
         float out=(int)h.level().getGameTime()-h.strikeTick()+partial;
         boolean special=Hunter.isStrike(m.action)&&m.action!=Hunter.SWIPE;
@@ -1374,7 +1316,7 @@ final class Skin extends EntityRenderer<Hunter> {
             rig.verify(drawn);
         }
     }
-    private void attachPad(Motion m,Rig.Box limb,Rig.Box pad,int index){
+    private void attachPad(SkinMotion m,Rig.Box limb,Rig.Box pad,int index){
         // The pad and straight nails form a single assembly. If a
         // cramped elbow has changed its end point, re-seat all of them.
         Matrix4f shaft=limb.pose,at=pad.pose;
@@ -1446,7 +1388,7 @@ final class Skin extends EntityRenderer<Hunter> {
             matrix.popPose();
         }
     }
-    private void head(float gape,float fall,MultiBufferSource source,Hunter h,Motion motion){
+    private void head(float gape,float fall,MultiBufferSource source,Hunter h,SkinMotion motion){
         boolean measure=source==null;
         fixed(HEAD,measure);
         matrix.pushPose();matrix.translate(0,-2/12.,7/12.);
@@ -1541,7 +1483,7 @@ final class Skin extends EntityRenderer<Hunter> {
         double dz=Math.max(0,Math.abs(x*bone.m20()+y*bone.m21()+z*bone.m22())-FOREARM.d*.5);
         return Math.sqrt(dx*dx+dy*dy+dz*dz);
     }
-    private Vec3 forearm(Motion m,int i,Vec3 wrist,Vec3 elbow){
+    private Vec3 forearm(SkinMotion m,int i,Vec3 wrist,Vec3 elbow){
         matrix.pushPose();
         Matrix4f bone=matrix.last().pose(),pad=m.pad[i],best=m.fore[i];
         Vec3 axis=elbow.subtract(wrist).normalize();
@@ -1637,7 +1579,7 @@ final class Skin extends EntityRenderer<Hunter> {
         float a=path[(k+n-1)%n][col],b=path[k%n][col],c=path[(k+1)%n][col],d=path[(k+2)%n][col];
         return b+.5f*x*(c-a+x*(2*a-5*b+4*c-d+x*(3*(b-c)+d-a)));
     }
-    private void arm(Hunter h,Vec3 root,int sign,double swing,Motion m,float t,float wind,float arc){
+    private void arm(Hunter h,Vec3 root,int sign,double swing,SkinMotion m,float t,float wind,float arc){
         double b=m.bent,c=m.low,u=Math.max(0,1-b-c);
         int i=sign<0?0:1;
         float p=Stride.handCycle(m.phase,i,h.pullMark()!=0);

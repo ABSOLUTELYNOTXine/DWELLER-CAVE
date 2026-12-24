@@ -66,6 +66,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Extract behavior-phase orchestration from `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
+- [x] Extract per-Hunter client pose/interpolation state and temporary render buffers into `SkinMotion`, separate from model drawing.
 - [ ] Split pose solving, model geometry, and visual clearance inside `Skin` into independently characterized modules.
 - [x] Extract sound playback, selected-clip envelope, jaw aperture, and shout timing into `VoiceCueScheduler`; keep gait phase and contact sampling in `Stride`.
 - [ ] Add characterization tests before changing algorithms.

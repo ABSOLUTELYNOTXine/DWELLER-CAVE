@@ -62,6 +62,7 @@ The optional `Awareness` bridge is intentionally read-only with respect to the o
 | Class | Current responsibility | Main relationships |
 | --- | --- | --- |
 | `GripView` | Local-player camera turn during a committed grab, plus FOV compensation while the stun effect suppresses movement speed. | Reads synchronized capture/action state from `Hunter`; subscribed to camera/FOV events in `VoraxClient`. |
+| `SkinMotion` | Per-Hunter client presentation state, including interpolated body anchors, appendage snapshot cache, head-search state, gait reference, and transient render buffers. | Owned by `Skin` in a weak per-entity cache; does not perform drawing or model construction. |
 | `TunnelPull` | Encodes a compact floor-relative pull phase so server movement and the rendered hand plant share a reference point across starts, turns, and stops. | Server drive is consumed by `Hunter`; client gait reads the same synchronized pull marker through `Stride`. |
 | `Presence` | Optional client bridge to Presence Footsteps, resolving the contacting block material for feet/hands on floors, walls, and ceilings. | Called by `Stride`; reflection-based optional integration. |
 | `Stride` | Distance-based gait phase, planted foot/hand contacts, locomotion response, and footsteps. | Advanced by the client tick from `VoraxClient`; reads synchronized Hunter posture/action and updates `Presence`. |
@@ -81,7 +82,7 @@ Hunter synchronized entity state
     └── tunnel-pull marker
           │
           ▼
-VoraxClient bootstrap → Skin renderer → Motion state
+VoraxClient bootstrap → Skin renderer → SkinMotion state
           ├── HeadMotion
           ├── Rig
           ├── Clearance
