@@ -509,10 +509,10 @@ public final class MultipartProbeGameTests {
 
             Vec3 blockedPoint=rayStart.lerp(expected.point(),.5);
             BlockPos blocker=BlockPos.containing(blockedPoint);
-            helper.setBlock(blocker,Blocks.STONE);
+            helper.setBlock(blocker,Blocks.STONE.defaultBlockState());
             require(hunter.resolveMeleeRegion(rayStart,direction,5,false,hunter)==null,
                 "A block between the attacker eye and the selected OBB must reject the melee region.");
-            helper.setBlock(blocker,Blocks.AIR);
+            helper.setBlock(blocker,Blocks.AIR.defaultBlockState());
 
             Vec3 missStart=skull.add(5,0,-2);
             Vec3 missEnd=skull.add(5,0,2);
