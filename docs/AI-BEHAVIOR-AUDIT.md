@@ -38,11 +38,11 @@ The first targetless sensory loop is now implemented: route legs are separated b
 
 The branch retains the earlier eighteen-child `PartEntity` implementation and server-side OBB checks. The relevant Forge GameTests pass, but they validate that legacy implementation only. They do not establish the approved model-derived, non-colliding anatomy geometry. The old child-entity path is not the accepted design and must not be treated as release-complete.
 
-Live client presentation, physical wall / ceiling traversal, and the final separation between model geometry and world collision remain open. The dynamic body pose and its renderer synchronization can continue to be improved independently of the legacy multipart prototype.
+Server-side physical wall / ceiling traversal is now verified by the end-to-end locomotion GameTest in CI #280. That test also confirms the root dimensions shrink to the low posture on the wall. Live client presentation and the final separation between model geometry and world collision remain open. The dynamic body pose and its renderer synchronization can continue to be improved independently of the legacy multipart prototype.
 
 ### 6. Wall and ceiling movement
 
-Surface proves route topology, not full locomotion. The root still uses a posture-sized axis-aligned AABB while the visible rig follows the support frame. Live wall/ceiling travel and the final head-led world collider remain unfinished.
+The live server controller now traverses floor → wall → ceiling and reaches the ceiling waypoint in CI #280; the compact posture-sized root box no longer blocks that route. The root still uses a posture-sized axis-aligned AABB rather than a head-only oriented collider, while the visible rig follows the support frame. Live client rendering, multiplayer synchronization, and the final head-led world collider remain unfinished.
 
 ## Verification boundaries
 
