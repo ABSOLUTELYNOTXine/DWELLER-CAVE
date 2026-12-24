@@ -44,10 +44,11 @@ public final class LocomotionGameTests {
         BlockPos end=helper.absolutePos(new BlockPos(3,5,5));
         boolean[] wallSeen={false};
         boolean[] ceilingSeen={false};
+        StringBuilder movementTrace=new StringBuilder();
 
-        // Let the Hunter's first server AI tick complete its normal no-target
+        // Let the Hunter receive several server AI ticks for its one-time no-target
         // initialization before installing the deterministic route under test.
-        helper.runAtTickTime(2,()->{
+        helper.runAtTickTime(5,()->{
             Surface graph=new Surface(helper.getLevel());
             Surface.Route route=graph.find(start,end,false,512);
             require(route.reached()&&!route.steps().isEmpty(),
@@ -67,10 +68,17 @@ public final class LocomotionGameTests {
         });
 
         for(int tick=20;tick<=250;tick+=5){
-            helper.runAtTickTime(tick,()->{
+            final int sampleTick=tick;
+            helper.runAtTickTime(sampleTick,()->{
                 Direction support=hunter.side();
                 if(support==Direction.EAST)wallSeen[0]=true;
                 if(support==Direction.UP)ceilingSeen[0]=true;
+                if(sampleTick%20==0)movementTrace.append(" t=").append(sampleTick)
+                    .append(" pos=").append(hunter.position())
+                    .append(" side=").append(support)
+                    .append(" action=").append(hunter.action())
+                    .append(" onGround=").append(hunter.onGround())
+                    .append(" liquid=").append(helper.getLevel().containsAnyLiquid(hunter.getBoundingBox()));
             });
         }
 
@@ -121,9 +129,9 @@ public final class LocomotionGameTests {
         BlockPos end=helper.absolutePos(new BlockPos(8,2,6));
         boolean[] sawJump={false};
 
-        // Let the Hunter's first server AI tick complete its normal no-target
+        // Let the Hunter receive several server AI ticks for its one-time no-target
         // initialization before installing the deterministic route under test.
-        helper.runAtTickTime(2,()->{
+        helper.runAtTickTime(5,()->{
             Surface graph=new Surface(helper.getLevel());
             Surface.Route route=graph.find(start,end,false,1024);
             require(route.reached()&&!route.steps().isEmpty(),
