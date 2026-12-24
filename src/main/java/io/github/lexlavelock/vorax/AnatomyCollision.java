@@ -77,6 +77,25 @@ final class AnatomyCollision {
         return true;
     }
 
+    /**
+     * Move the entity's logical anchor by the longest safe head-only translation.
+     * The entity's ordinary block collider is disabled only for Entity.move;
+     * the solved head assembly has already performed the authoritative block test.
+     */
+    static Vec3 moveHeadLimited(Level level,Entity entity,AnatomyPose pose,Vec3 proposed){
+        Vec3 safe=clipTranslation(level,entity,pose,proposed);
+        if(safe.lengthSqr()<1.0e-12)return Vec3.ZERO;
+        Vec3 origin=entity.position();
+        boolean previousNoPhysics=entity.noPhysics;
+        entity.noPhysics=true;
+        try{
+            entity.move(net.minecraft.world.entity.MoverType.SELF,safe);
+        }finally{
+            entity.noPhysics=previousNoPhysics;
+        }
+        return entity.position().subtract(origin);
+    }
+
     static boolean headPathClear(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
         if(pose==null)throw new IllegalArgumentException("Head collision query requires an anatomy pose");
         return headPathClear(level,entity,pose.sweptHeadBounds(translation),
