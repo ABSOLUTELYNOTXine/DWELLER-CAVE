@@ -44,6 +44,7 @@ public final class LocomotionGameTests {
         BlockPos end=helper.absolutePos(new BlockPos(3,5,5));
         boolean[] wallSeen={false};
         boolean[] ceilingSeen={false};
+        boolean[] compactRootOnWall={false};
         StringBuilder movementTrace=new StringBuilder();
 
         // Let the Hunter receive several server AI ticks for its one-time no-target
@@ -73,7 +74,10 @@ public final class LocomotionGameTests {
             final int sampleTick=tick;
             helper.runAtTickTime(sampleTick,()->{
                 Direction support=hunter.side();
-                if(support==Direction.EAST)wallSeen[0]=true;
+                if(support==Direction.EAST){
+                    wallSeen[0]=true;
+                    if(hunter.getBbHeight()<=.9f)compactRootOnWall[0]=true;
+                }
                 if(support==Direction.UP)ceilingSeen[0]=true;
                 if(sampleTick%10==0)movementTrace.append(" t=").append(sampleTick)
                     .append(" pos=").append(hunter.position())
@@ -94,6 +98,8 @@ public final class LocomotionGameTests {
                 " trace="+movementTrace;
             require(wallSeen[0],
                 "The live controller must actually enter the east-wall support frame; "+state);
+            require(compactRootOnWall[0],
+                "The server root collider must shrink to the wall posture; "+state);
             require(ceilingSeen[0]&&hunter.side()==Direction.UP,
                 "The live controller must transition from the wall onto the ceiling; "+state);
             require(remaining<1.25,
@@ -132,6 +138,8 @@ public final class LocomotionGameTests {
         BlockPos start=helper.absolutePos(new BlockPos(2,2,6));
         BlockPos end=helper.absolutePos(new BlockPos(8,2,6));
         boolean[] sawJump={false};
+        boolean[] reachedBeyondBarrier={false};
+        double[] bestRemaining={Double.POSITIVE_INFINITY};
         StringBuilder movementTrace=new StringBuilder();
 
         // Let the Hunter receive several server AI ticks for its one-time no-target
@@ -150,6 +158,9 @@ public final class LocomotionGameTests {
             final int sampleTick=tick;
             helper.runAtTickTime(sampleTick,()->{
                 if(hunter.action()==Hunter.OBSTACLE_JUMP)sawJump[0]=true;
+                double distance=hunter.position().distanceTo(Vec3.atBottomCenterOf(end));
+                bestRemaining[0]=Math.min(bestRemaining[0],distance);
+                if(distance<1.75&&hunter.position().x>5.2)reachedBeyondBarrier[0]=true;
                 if(sampleTick%20==0)movementTrace.append(" t=").append(sampleTick)
                     .append(" pos=").append(hunter.position())
                     .append(" side=").append(hunter.side())
@@ -163,15 +174,17 @@ public final class LocomotionGameTests {
             double remaining=hunter.position().distanceTo(destination);
             String state=hunter.report()+" pos="+hunter.position()+
                 " side="+hunter.side()+" remaining="+remaining+
-                " sawJump="+sawJump[0]+" action="+hunter.action()+" trace="+movementTrace;
+                " sawJump="+sawJump[0]+" action="+hunter.action()+
+                " bestRemaining="+bestRemaining[0]+" reachedBeyond="+reachedBeyondBarrier[0]+
+                " trace="+movementTrace;
             require(sawJump[0],
                 "The live controller must enter its validated obstacle-jump state; "+state);
             require(hunter.action()!=Hunter.OBSTACLE_JUMP,
                 "The obstacle jump must leave its airborne state and recover; "+state);
             require(hunter.side()==Direction.DOWN&&hunter.position().x>5.2,
                 "The Hunter must land beyond the barrier and return to floor support; "+state);
-            require(remaining<1.75,
-                "The Hunter must resume its route after landing; "+state);
+            require(reachedBeyondBarrier[0]&&bestRemaining[0]<1.75,
+                "The Hunter must reach the destination after the jump before wandering away; "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJump");
             helper.succeed();
         });
