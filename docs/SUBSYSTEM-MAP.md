@@ -14,9 +14,11 @@ The event flow is:
 
 This division is useful: server lifecycle data is not owned by the renderer, and client presentation hooks are not registered as the source of authoritative gameplay.
 
-## Forge multipart API status
+## Anatomy, collision and embedded arrows
 
-The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). `HunterPart` is a separate non-physical Forge `PartEntity` type; production `Hunter` owns 19 cached children whose bounds follow the server-authored 19-region `AnatomyPose`. `HunterPart` never saves independently and delegates damage to its parent. A separate `MultipartProbe` remains as an isolated Forge API regression test. Server tests cover child IDs, broad-phase lookup, representative packet target resolution, oriented ray selection and region-relative Arrow attachment. Live remote-client tracking, render-time ray selection and complete multiplayer `Player.attack` routing remain open.
+`Hunter` remains one root entity. `AnatomyPose` resolves 19 logical mesh regions for procedural rendering and body constraints, but none is a Forge child entity. World collision and direct melee/projectile validation use one composite oriented head OBB enclosing the solved skull, muzzle, bridge and jaw; the root AABB is only its broad-phase envelope. Neck, torso, waist and appendages do not create independent hitboxes or hard world blockers.
+
+`AnatomicalArrowAttachments` stores an accepted vanilla Arrow by UUID and the hit region's local offset and direction, saves that state with the Hunter, synchronizes the current entity-ID snapshot to clients, and releases the arrow when the Hunter is removed. Forge GameTests cover attachment restoration, pose-following, direction and release. A connected remote-client playtest is still required for ordinary target selection, arrow visuals, fluid behavior and multiplayer tracking.
 
 ## Personality and environmental systems
 

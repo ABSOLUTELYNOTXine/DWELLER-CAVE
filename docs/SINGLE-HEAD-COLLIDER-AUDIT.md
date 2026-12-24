@@ -23,7 +23,7 @@ The runtime controller integrates horizontal velocity and gravity. It does not u
 
 ## Optional Simple Blood integration
 
-`ClientEffects.lip` runs at the rendered lower-jaw matrix. It checks whether `simpleblood` is loaded, resolves the registered `simpleblood:blood_drip` particle, and calls Simple Blood's own `ClientBloodParticleSpawner.emitThrown` entry point. It produces no particle if Simple Blood is absent or its drip type is unavailable. DWELLER-CAVE registers no substitute particle and copies no Simple Blood source or assets.
+`ClientEffects.lip` runs at the rendered lower-jaw matrix. When Simple Blood is installed and enabled, the client resolves its registered `simpleblood:blood_drip` particle through the optional reflective API. When the mod is absent or that API fails, DWELLER-CAVE emits a sparse built-in dark-red `DustParticleOptions` particle from the transformed lower jaw. The fallback uses the same tick, distance and particle-setting gates. No Simple Blood source or assets are copied or bundled.
 
 ## Automated checks required for this change
 
