@@ -2812,7 +2812,14 @@ public final class Hunter extends Monster {
             if(posture==BENT&&!space(SIZE[BENT].makeBoundingBox(position()).expandTowards(motion))&&
                 space(SIZE[LOW].makeBoundingBox(position()).expandTowards(motion)))posture=LOW;
         }
-        entityData.set(BODY,posture);entityData.set(SIDE,surface.ordinal());
+        if(body()!=posture){
+            entityData.set(BODY,posture);
+            // Synched-data callbacks refresh dimensions on tracking clients.
+            // The server must refresh its own collision box at the same posture
+            // transition or wall / ceiling movement keeps the old upright hull.
+            refreshDimensions();
+        }
+        entityData.set(SIDE,surface.ordinal());
         int walls=0;
         if(posture==BENT||posture==LOW){
             Direction across=getDirection().getClockWise();
