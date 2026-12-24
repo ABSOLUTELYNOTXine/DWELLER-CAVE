@@ -262,7 +262,8 @@ public final class LocomotionGameTests {
             require(AnatomyGeometry.sweptIntersectsAabb(torso.geometry(),torso.worldCenter(),
                     torso.worldCenter().add(torsoTranslation),torso.worldOrientation(),torsoObstacle),
                 "the articulated torso may geometrically cross the block");
-            require(!anatomy.sweptHeadIntersects(torsoTranslation,torsoObstacle),
+            require(!anatomy.sweptHeadIntersects(torsoTranslation,torsoObstacle)&&
+                    anatomy.headPathClear(torsoTranslation,java.util.List.of(torsoObstacle)),
                 "the torso must not be included in the hard head collider");
             require(AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,torsoTranslation)
                     .distanceTo(torsoTranslation)<1.0e-8,
