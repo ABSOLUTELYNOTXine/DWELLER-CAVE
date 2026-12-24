@@ -233,6 +233,7 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<BlockPos> GRIP_BLOCK=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BLOCK_POS);
     private Corner corner;
     private BlockPos lastCorner;
+    private boolean microPeek;
     private int nextCover,exposeAt,coverUntil,withdrawUntil,uprightAfter;
     public static final int BITE_CONTACT=12, SNAP_TIME=25;
     public int peekSide(){return Integer.signum(entityData.get(PEEK));}
@@ -1450,6 +1451,7 @@ public final class Hunter extends Monster {
             double bearing=Math.atan2(getZ()-prey.getZ(),getX()-prey.getX());
             if(BehaviorRules.isBehindPlayer(bearing,lookAngle)){
                 clearFlank();clearPath();goal=null;
+                if(seekCover(true))return true;
                 challenge();
                 return true;
             }
@@ -1481,19 +1483,23 @@ public final class Hunter extends Monster {
     private void tuckAway(){
         if(corner!=null)lastCorner=corner.feet();
         if(peekSide()!=0)withdrawUntil=tickCount+24;
-        corner=null;exposeAt=0;entityData.set(PEEK,0);
+        corner=null;exposeAt=0;microPeek=false;entityData.set(PEEK,0);
     }
-    private boolean seekCover(){
+    private boolean seekCover(boolean aggressiveMicroPeek){
         nextCover=tickCount+54+random.nextInt(22);
         Surface s=new Surface(level());
-        Corner choice=Corner.find(this,s,lastKnown,lastCorner,orbit,!hasSeen);
+        boolean flankBias=aggressiveMicroPeek&&aggressive()&&visible&&prey!=null;
+        Vec3 look=flankBias?prey.getLookAngle():Vec3.ZERO;
+        double lookAngle=flankBias?
+            BehaviorRules.horizontalLookAngle(look.x,look.z,prey.getYRot()):0;
+        Corner choice=Corner.find(this,s,lastKnown,lastCorner,orbit,!hasSeen,flankBias,lookAngle);
         if(choice==null)return false;
         var route=s.find(blockPosition(),choice.feet(),false,Math.min(128,Vorax.BUDGET.get()));
         searches++;visited+=route.expanded();
         if(!route.reached()||route.steps().size()>16)return false;
         double floor=Math.min(11.7,position().distanceTo(lastKnown)-.25);
         for(var step:route.steps())if(step.face()!=Direction.DOWN||Vec3.atBottomCenterOf(step.pos()).distanceTo(lastKnown)<floor)return false;
-        clearPath();corner=choice;cling=false;unreachable=0;connected=true;
+        clearPath();corner=choice;microPeek=flankBias;cling=false;unreachable=0;connected=true;
         goal=planned=choice.feet();path=route.steps();nextPlan=tickCount+30;
         coverUntil=tickCount+162;eyeTicks=0;creepUntil=0;
         return true;
@@ -1512,14 +1518,21 @@ public final class Hunter extends Monster {
         clearPath();faceCover();
         if(!stable()||body()!=LOOM&&body()!=TALL)return true;
         if(exposeAt==0){
-            exposeAt=tickCount+17+random.nextInt(10);
-            coverUntil=exposeAt+72+random.nextInt(45);
+            exposeAt=tickCount+BehaviorRules.cornerPeekDelay(temperament(),random.nextInt(10));
+            coverUntil=exposeAt+BehaviorRules.cornerPeekDuration(temperament(),random.nextInt(45));
         }
-        if(tickCount>=exposeAt-10&&peekSide()==0)plantAtCorner();
+        int plantLead=BehaviorRules.cornerPeekPlantLead(temperament());
+        if(tickCount>=exposeAt-plantLead&&peekSide()==0)plantAtCorner();
         if(tickCount>=exposeAt+13&&eyeContact(gap))eyeTicks++;
         else eyeTicks=0;
-        if(eyeTicks>=12&&tickCount>=nextStare&&stares<2)beginStare(gap);
-        else if(tickCount==exposeAt+36&&tickCount>=noiseAt)murmur(INHALE,33);
+        if(microPeek&&eyeTicks>=BehaviorRules.cornerPeekNoticeTicks(temperament())){
+            tuckAway();
+            challenge();
+            return true;
+        }
+        if(!microPeek&&eyeTicks>=BehaviorRules.cornerPeekNoticeTicks(temperament())&&
+            tickCount>=nextStare&&stares<2)beginStare(gap);
+        else if(!microPeek&&tickCount==exposeAt+36&&tickCount>=noiseAt)murmur(INHALE,33);
         return true;
     }
     private void beginStare(double gap){
@@ -1638,6 +1651,7 @@ public final class Hunter extends Monster {
     }
     private void stalk(ServerLevel level,double gap){
         if(glassPlan!=null){glassBreach(level);return;}
+        if(microPeek&&watchCorner(gap))return;
         if(continueAggressiveFlank())return;
         if(startAggressiveFlank(gap))return;
         if(curious()&&!provoked&&prey!=null){
@@ -1727,7 +1741,7 @@ public final class Hunter extends Monster {
         }
         if(watchFor-phaseAge<=42&&visible&&gap<=18&&stable()){faceCover();return;}
         boolean creeping=tickCount<creepUntil;
-        if(action()==IDLE&&gap<25&&tickCount>=nextCover&&tickCount>=nextChoice&&stable()&&seekCover())return;
+        if(action()==IDLE&&gap<25&&tickCount>=nextCover&&tickCount>=nextChoice&&stable()&&seekCover(false))return;
         if(visible&&gap<11.6){
             if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
             if(tickCount>=nextChoice||goal==null||Vec3.atBottomCenterOf(goal).distanceTo(lastKnown)<12){

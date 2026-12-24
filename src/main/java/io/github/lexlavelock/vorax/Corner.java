@@ -24,7 +24,8 @@ record Corner(BlockPos feet, Direction forward, int side) {
 
     // Called only on a change of stalking destination. The 13 x 13 neighborhood
     // uses cached block masks. Ray-check at most ten plausible edges.
-    static Corner find(Hunter h,Surface s,Vec3 anchor,BlockPos previous,int orbit,boolean uncertain){
+    static Corner find(Hunter h,Surface s,Vec3 anchor,BlockPos previous,int orbit,
+                       boolean uncertain,boolean aggressiveFlank,double playerLookAngle){
         BlockPos origin=h.blockPosition();
         Corner pick=null;
         double best=-Double.MAX_VALUE;
@@ -62,6 +63,10 @@ record Corner(BlockPos feet, Direction forward, int side) {
                 }
                 double score=-r*.66-1.15*h.level().getBrightness(LightLayer.BLOCK,q)
                     -.32*Math.abs(distance-15)+(sign==orbit?.36:0);
+                if(aggressiveFlank){
+                    double bearing=Math.atan2(center.z-focus.z,center.x-focus.x);
+                    score+=BehaviorRules.aggressiveFlankBonus(bearing,playerLookAngle)*.72;
+                }
                 if(score>best){best=score;pick=candidate;}
             }
         }

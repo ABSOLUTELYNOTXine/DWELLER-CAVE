@@ -50,6 +50,24 @@ final class BehaviorRules {
             Math.cos(hunterBearing-playerLookAngle)<=-.5+1.0e-12;
     }
 
+    static int cornerPeekDelay(BehaviorProfile profile,int roll){
+        int offset=Math.floorMod(roll,10);
+        return profile==BehaviorProfile.AGGRESSIVE?6+offset%4:17+offset;
+    }
+
+    static int cornerPeekDuration(BehaviorProfile profile,int roll){
+        int offset=Math.floorMod(roll,45);
+        return profile==BehaviorProfile.AGGRESSIVE?22+offset%9:72+offset;
+    }
+
+    static int cornerPeekPlantLead(BehaviorProfile profile){
+        return profile==BehaviorProfile.AGGRESSIVE?2:10;
+    }
+
+    static int cornerPeekNoticeTicks(BehaviorProfile profile){
+        return profile==BehaviorProfile.AGGRESSIVE?3:12;
+    }
+
     static double watchMultiplier(BehaviorProfile profile){
         return switch(profile){
             case CURIOUS -> 1.6;

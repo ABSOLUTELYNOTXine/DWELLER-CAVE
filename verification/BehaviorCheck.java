@@ -35,6 +35,7 @@ public final class BehaviorCheck {
         checkShelterDoorMemory();
         checkProfiles();
         checkProfilePolicies();
+        checkCornerPeekPolicies();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
         System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
@@ -947,6 +948,37 @@ public final class BehaviorCheck {
                 BehaviorRules.grabCooldown(ordinary)==190&&
                 BehaviorRules.grabCooldown(aggressive)==125,
             "profile grab cooldowns remain distinct");
+    }
+
+    private static void checkCornerPeekPolicies(){
+        BehaviorProfile calm=BehaviorProfile.CURIOUS;
+        BehaviorProfile ordinary=BehaviorProfile.ORDINARY;
+        BehaviorProfile aggressive=BehaviorProfile.AGGRESSIVE;
+        for(int roll=-90;roll<=90;roll++){
+            int calmDelay=BehaviorRules.cornerPeekDelay(calm,roll);
+            int ordinaryDelay=BehaviorRules.cornerPeekDelay(ordinary,roll);
+            int aggressiveDelay=BehaviorRules.cornerPeekDelay(aggressive,roll);
+            require(calmDelay>=17&&calmDelay<=26&&ordinaryDelay==calmDelay,
+                "calm and ordinary corner peeks must retain the original 17-26 tick delay");
+            require(aggressiveDelay>=6&&aggressiveDelay<=9&&aggressiveDelay<calmDelay,
+                "aggressive micro peeks must start sooner without changing other profiles");
+
+            int calmDuration=BehaviorRules.cornerPeekDuration(calm,roll);
+            int ordinaryDuration=BehaviorRules.cornerPeekDuration(ordinary,roll);
+            int aggressiveDuration=BehaviorRules.cornerPeekDuration(aggressive,roll);
+            require(calmDuration>=72&&calmDuration<=116&&ordinaryDuration==calmDuration,
+                "calm and ordinary corner exposure must retain the original 72-116 tick duration");
+            require(aggressiveDuration>=22&&aggressiveDuration<=30&&aggressiveDuration<calmDuration,
+                "aggressive micro appearances must use a bounded 22-30 tick exposure");
+        }
+        require(BehaviorRules.cornerPeekPlantLead(calm)==10&&
+                BehaviorRules.cornerPeekPlantLead(ordinary)==10&&
+                BehaviorRules.cornerPeekPlantLead(aggressive)==2,
+            "aggressive peek preparation must be short while full observation retains the old lead");
+        require(BehaviorRules.cornerPeekNoticeTicks(calm)==12&&
+                BehaviorRules.cornerPeekNoticeTicks(ordinary)==12&&
+                BehaviorRules.cornerPeekNoticeTicks(aggressive)==3,
+            "aggressive micro appearances must react quickly to mutual eye contact");
     }
 
     private static void checkMemoryThresholdsAndRoundTrip(){
