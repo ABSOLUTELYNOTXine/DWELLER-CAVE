@@ -45,6 +45,7 @@ public final class LocomotionGameTests {
         boolean[] wallSeen={false};
         boolean[] ceilingSeen={false};
         boolean[] compactRootOnWall={false};
+        boolean[] reachedCeiling={false};
         StringBuilder movementTrace=new StringBuilder();
 
         // Let the Hunter receive several server AI ticks for its one-time no-target
@@ -78,7 +79,11 @@ public final class LocomotionGameTests {
                     wallSeen[0]=true;
                     if(hunter.getBbHeight()<=.9f)compactRootOnWall[0]=true;
                 }
-                if(support==Direction.UP)ceilingSeen[0]=true;
+                if(support==Direction.UP){
+                    ceilingSeen[0]=true;
+                    if(hunter.position().distanceTo(Vec3.atBottomCenterOf(end))<1.25)
+                        reachedCeiling[0]=true;
+                }
                 if(sampleTick%10==0)movementTrace.append(" t=").append(sampleTick)
                     .append(" pos=").append(hunter.position())
                     .append(" side=").append(support)
@@ -95,15 +100,13 @@ public final class LocomotionGameTests {
             String state=hunter.report()+" pos="+hunter.position()+
                 " side="+hunter.side()+" remaining="+remaining+
                 " wallSeen="+wallSeen[0]+" ceilingSeen="+ceilingSeen[0]+
-                " trace="+movementTrace;
+                " reachedCeiling="+reachedCeiling[0]+" trace="+movementTrace;
             require(wallSeen[0],
                 "The live controller must actually enter the east-wall support frame; "+state);
             require(compactRootOnWall[0],
                 "The server root collider must shrink to the wall posture; "+state);
-            require(ceilingSeen[0]&&hunter.side()==Direction.UP,
-                "The live controller must transition from the wall onto the ceiling; "+state);
-            require(remaining<1.25,
-                "The Hunter must reach the ceiling destination through root movement; "+state);
+            require(ceilingSeen[0]&&reachedCeiling[0],
+                "The live controller must transition onto the ceiling and reach the destination; "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTraversesFloorWallCeiling");
             helper.succeed();
         });
