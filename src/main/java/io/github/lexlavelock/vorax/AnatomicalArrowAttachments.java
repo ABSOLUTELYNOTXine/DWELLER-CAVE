@@ -47,8 +47,9 @@ final class AnatomicalArrowAttachments {
         AnatomyPose.PartPose part=pose.region(hit.region()).orElse(null);
         if(part==null)return false;
 
-        Vec3 direction=arrow.position().subtract(arrow.getPosition(0.0F));
-        if(direction.lengthSqr()<1.0e-8)direction=arrow.getDeltaMovement();
+        Vec3 direction=arrow.getDeltaMovement();
+        if(direction.lengthSqr()<1.0e-8)
+            direction=arrow.position().subtract(arrow.getPosition(0.0F));
         if(direction.lengthSqr()<1.0e-8)direction=arrow.getViewVector(1.0F);
         if(direction.lengthSqr()<1.0e-8)return false;
         direction=direction.normalize();
