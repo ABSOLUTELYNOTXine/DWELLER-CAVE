@@ -511,13 +511,21 @@ public final class Hunter extends Monster {
 
     HitRegion resolvePlayerMeleeRegion(Player attacker){
         if(attacker==null)return null;
-        Vec3 start=attacker.getEyePosition();
-        double reach=attacker.getAttributeValue(ForgeMod.ENTITY_REACH.get());
-        if(!Double.isFinite(reach)||reach<=0.0)return null;
-        if(attacker.getAbilities().instabuild)reach+=3.0;
-        Vec3 end=start.add(attacker.getViewVector(1.0F).scale(reach));
+        return resolveMeleeRegion(attacker.getEyePosition(),attacker.getViewVector(1.0F),
+            attacker.getAttributeValue(ForgeMod.ENTITY_REACH.get()),
+            attacker.getAbilities().instabuild,attacker);
+    }
+
+    HitRegion resolveMeleeRegion(Vec3 start,Vec3 direction,double reach,
+                                 boolean instabuild,Entity actor){
+        if(start==null||direction==null||actor==null||
+            !Double.isFinite(start.x)||!Double.isFinite(start.y)||!Double.isFinite(start.z)||
+            !Double.isFinite(direction.x)||!Double.isFinite(direction.y)||!Double.isFinite(direction.z)||
+            !Double.isFinite(reach)||reach<=0.0||direction.lengthSqr()<1.0e-12)return null;
+        if(instabuild)reach+=3.0;
+        Vec3 end=start.add(direction.normalize().scale(reach));
         AnatomyPose.RayHit hit=pickAnatomyRegion(start,end).orElse(null);
-        if(hit==null||!Encounter.clear(level(),start,hit.point(),attacker))return null;
+        if(hit==null||!Encounter.clear(level(),start,hit.point(),actor))return null;
         return hitRegion(hit.region());
     }
 
