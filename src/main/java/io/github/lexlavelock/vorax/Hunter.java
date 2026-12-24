@@ -2608,7 +2608,7 @@ public final class Hunter extends Monster {
         entityData.set(SIDE,Direction.DOWN.ordinal());
         entityData.set(GRADE,0);entityData.set(AIM,0);
         entityData.set(FANG_TIME,0);
-        intent=obstacleJumpVelocity;
+        intent=obstacleJumpVelocity.add(0,-ObstacleJump.GRAVITY*.5,0);
         act(OBSTACLE_JUMP,0);
         return true;
     }
@@ -2624,7 +2624,7 @@ public final class Hunter extends Monster {
             return true;
         }
         obstacleJumpAge++;
-        intent=obstacleJumpVelocity;
+        intent=obstacleJumpVelocity.add(0,-ObstacleJump.GRAVITY*.5,0);
         obstacleJumpVelocity=obstacleJumpVelocity.add(0,-ObstacleJump.GRAVITY,0);
         return true;
     }

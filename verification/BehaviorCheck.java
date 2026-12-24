@@ -292,15 +292,16 @@ public final class BehaviorCheck {
                 net.minecraft.world.phys.Vec3 headPivot=body.headAnchorLocal();
                 net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
 
-                require(AnatomyPose.worldCollisionRegions().equals(
-                        java.util.List.of(AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                            AnatomyRegion.BRIDGE))&&
-                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.JAW),
-                    "the skull, muzzle and bridge are hard blockers; the moving jaw remains damage-only");
-                require(!AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.NECK)&&
-                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.TORSO)&&
-                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.WAIST),
-                    "neck and torso must remain non-colliding articulated links");
+                AnatomyPose.HeadCollider headCollider=anatomy.headCollider();
+                require(headCollider!=null&&headCollider.geometry().width()>0&&
+                        headCollider.geometry().height()>0&&headCollider.geometry().depth()>0,
+                    "the physical model must expose exactly one valid composite head OBB");
+                for(AnatomyRegion headRegion:java.util.List.of(
+                        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                        AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
+                    require(headCollider.worldBounds().contains(anatomy.require(headRegion).worldCenter()),
+                        "the single head OBB must cover the solved head assembly: "+headRegion.key());
+                }
                 AnatomyPose.PartPose skullForSweep=anatomy.require(AnatomyRegion.SKULL);
                 net.minecraft.world.phys.Vec3 sweepDelta=frame.forward().scale(.8);
                 net.minecraft.world.phys.Vec3 sweepMid=skullForSweep.worldCenter().add(sweepDelta.scale(.5));
