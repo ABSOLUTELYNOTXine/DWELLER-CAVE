@@ -507,14 +507,14 @@ public final class MultipartProbeGameTests {
                 "Every player-ray hit must resolve to a registered damage region.");
 
             int before=hunter.hitSequence();
-            require(parts[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
+            require(hunter.getParts()[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
                 "A valid player melee ray must pass the exact server-side anatomy narrow phase.");
             require(hunter.hitSequence()==before+1&&hunter.lastHitRegion()==expectedRegion,
                 "Player damage must be attributed to the nearest OBB region, not the broad child AABB.");
 
             attacker.setYRot(180);
             int afterValidHit=hunter.hitSequence();
-            require(!parts[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
+            require(!hunter.getParts()[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
                 "A broad-phase part must reject a player attack ray that misses every anatomical OBB.");
             require(hunter.hitSequence()==afterValidHit,
                 "A rejected broad-phase false positive must not damage the Hunter or advance its hit record.");
