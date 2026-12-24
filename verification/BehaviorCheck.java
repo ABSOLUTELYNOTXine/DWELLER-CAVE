@@ -130,6 +130,20 @@ public final class BehaviorCheck {
         require(!AnatomyGeometry.sweptIntersectsAabb(AnatomyGeometry.FRINGE,
                 sweepStart,sweepEnd,new org.joml.Quaternionf(),thinBarrier),
             "zero-depth decorative planes must not participate in swept world collision");
+
+        org.joml.Quaternionf quarterTurn=
+            new org.joml.Quaternionf().rotationY((float)(Math.PI*.5));
+        net.minecraft.world.phys.AABB rotationalBarrier=
+            new net.minecraft.world.phys.AABB(.28,-.04,.28,.32,.04,.32);
+        require(!AnatomyGeometry.intersectsAabb(AnatomyGeometry.JAW,
+                net.minecraft.world.phys.Vec3.ZERO,new org.joml.Quaternionf(),rotationalBarrier)&&
+                !AnatomyGeometry.intersectsAabb(AnatomyGeometry.JAW,
+                    net.minecraft.world.phys.Vec3.ZERO,quarterTurn,rotationalBarrier),
+            "the rotational barrier must be clear at both endpoint orientations");
+        require(AnatomyGeometry.sweptIntersectsAabb(AnatomyGeometry.JAW,
+                net.minecraft.world.phys.Vec3.ZERO,net.minecraft.world.phys.Vec3.ZERO,
+                new org.joml.Quaternionf(),quarterTurn,rotationalBarrier),
+            "the conservative rotational sweep must detect the intermediate head orientation");
         Rig.Box palmBox=new Rig.Box(AnatomyGeometry.PALM,new org.joml.Matrix4f(),
             AnatomyGeometry.PALM.width(),AnatomyGeometry.PALM.depth(),AnatomyGeometry.PALM.height());
         require(Math.abs(palmBox.width()-AnatomyGeometry.PALM.width())<1.0e-6&&
