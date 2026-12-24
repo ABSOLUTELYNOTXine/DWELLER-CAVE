@@ -18,6 +18,7 @@ public final class BehaviorCheck {
         checkAnatomyRegions();
         checkAnatomyShapeQueries();
         checkAnatomyPoseSnapshot();
+        checkHeadPoseRotationalSweep();
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
@@ -629,6 +630,42 @@ public final class BehaviorCheck {
         require(snapshot.require(AnatomyRegion.SKULL).resolvedLocalCenter()
                 .distanceTo(dynamic.headAnchorLocal())<1.0e-8,
             "dynamic server pose must publish its post-spring head anchor through AnatomyPose");
+    }
+
+    private static void checkHeadPoseRotationalSweep(){
+        BodyFrame frame=BodyFrame.of(net.minecraft.world.phys.Vec3.ZERO,
+            net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose startBody=BodyPose.rest(frame,Hunter.TALL);
+        net.minecraft.world.phys.Vec3 torso=startBody.torso().localCenter();
+        net.minecraft.world.phys.Vec3 neck=startBody.neckAnchorLocal();
+        net.minecraft.world.phys.Vec3 head=startBody.headAnchorLocal();
+        BodyPose endBody=BodyPose.fromLocal(frame,torso,neck,head,
+            net.minecraft.world.phys.Vec3.ZERO,net.minecraft.world.phys.Vec3.ZERO,
+            new net.minecraft.world.phys.Vec3(0,1.57079632679,0));
+        BodyPose midBody=BodyPose.fromLocal(frame,torso,neck,head,
+            net.minecraft.world.phys.Vec3.ZERO,net.minecraft.world.phys.Vec3.ZERO,
+            new net.minecraft.world.phys.Vec3(0,.78539816339,0));
+        AnatomyPose start=startBody.anatomy(),end=endBody.anatomy(),middle=midBody.anatomy();
+        AnatomyPose.PartPose middleBridge=middle.require(AnatomyRegion.BRIDGE);
+        net.minecraft.world.phys.Vec3 center=middleBridge.worldCenter();
+        net.minecraft.world.phys.AABB obstacle=new net.minecraft.world.phys.AABB(
+            center.x-.008,center.y-.008,center.z-.008,
+            center.x+.008,center.y+.008,center.z+.008);
+        AnatomyPose.PartPose startBridge=start.require(AnatomyRegion.BRIDGE);
+        AnatomyPose.PartPose endBridge=end.require(AnatomyRegion.BRIDGE);
+        require(!AnatomyGeometry.intersectsAabb(startBridge.geometry(),startBridge.worldCenter(),
+                startBridge.worldOrientation(),obstacle)&&
+                !AnatomyGeometry.intersectsAabb(endBridge.geometry(),endBridge.worldCenter(),
+                    endBridge.worldOrientation(),obstacle),
+            "the rotational obstacle must clear both endpoint head poses");
+        require(start.sweptHeadIntersects(end,obstacle),
+            "the rotational head sweep must detect a block between clear endpoint orientations");
+        require(start.sweptHeadBounds(end).orElseThrow().intersects(obstacle),
+            "the rotational head broad phase must include the intermediate swept volume");
+        require(!start.headPathClear(end,java.util.List.of(obstacle)),
+            "the anatomy-pose path query must reject intermediate rotational head collision");
+        require(start.headPathClear(end,java.util.List.of()),
+            "the rotational head path must remain clear without block obstacles");
     }
 
     private static void checkBodyFrames(){
