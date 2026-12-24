@@ -78,6 +78,16 @@ final class AnatomyPose {
     static AnatomyPose fromBodyPose(BodyPose pose){
         BodyFrame frame=pose.frame();
         Quaternionf supportRotation=frame.rotation();
+
+        // BodyPose's torso anchor is the pelvis joint, not the centre of the
+        // rendered BODY mesh. Skin.pose places WAIST from hip -> spine and
+        // BODY from spine -> neck, then builds the neck from that pivot to
+        // the corrected skull centre. Keep those same segment endpoints.
+        Vec3 hip=pose.torso().localCenter();
+        Vec3 neckPivot=pose.neckAnchorLocal();
+        Vec3 headPivot=pose.headAnchorLocal();
+        Vec3 spine=hip.lerp(neckPivot,.36);
+
         Quaternionf torsoLocal=pose.torso().localOrientation();
         Quaternionf neckJointLocal=new Quaternionf(torsoLocal)
             .mul(pose.neck().localOrientation()).normalize();
@@ -85,18 +95,16 @@ final class AnatomyPose {
             .mul(pose.head().localOrientation()).normalize();
 
         EnumMap<AnatomyRegion,PartPose> regions=new EnumMap<>(AnatomyRegion.class);
-        addPoint(regions,frame,supportRotation,AnatomyRegion.TORSO,
-            pose.torso().localCenter(),pose.torso().localCenter(),torsoLocal);
-
-        Vec3 neckPivot=pose.neckAnchorLocal();
-        addPoint(regions,frame,supportRotation,AnatomyRegion.NECK,
-            pose.neck().localCenter(),neckPivot,neckJointLocal);
-
+        addLink(regions,frame,supportRotation,AnatomyRegion.WAIST,hip,hip,spine,torsoLocal);
+        addLink(regions,frame,supportRotation,AnatomyRegion.TORSO,spine,spine,neckPivot,torsoLocal);
+        addLink(regions,frame,supportRotation,AnatomyRegion.NECK,neckPivot,neckPivot,headPivot,neckJointLocal);
         Vec3 skullCenter=pose.head().localCenter();
-        Vec3 headPivot=pose.headAnchorLocal();
         addPoint(regions,frame,supportRotation,AnatomyRegion.SKULL,
             skullCenter,headPivot,skullLocal);
 
+        // Fixed facial meshes use the renderer's authored offsets relative to
+        // the skull transform. The animated lower jaw remains part of SKULL
+        // until its hinge angle is moved into the shared server-authoritative pose.
         Vec3 muzzleOffset=new Vec3(0,-2/12.0,7/12.0);
         addPoint(regions,frame,supportRotation,AnatomyRegion.MUZZLE,headPivot,
             headPivot.add(rotate(skullLocal,muzzleOffset)),skullLocal);
@@ -108,7 +116,27 @@ final class AnatomyPose {
         addPoint(regions,frame,supportRotation,AnatomyRegion.BRIDGE,headPivot,
             headPivot.add(rotate(skullLocal,bridgeOffset)),bridgeLocal);
 
+        // Appendage transforms are authored by the same server-side
+        // two-bone kinematics that the procedural renderer uses.
+        for(Map.Entry<AnatomyRegion,BodyPose.MeshPose> entry:pose.appendages().entrySet()){
+            AnatomyRegion region=entry.getKey();
+            BodyPose.MeshPose mesh=entry.getValue();
+            addPoint(regions,frame,supportRotation,region,
+                mesh.anchorLocalCenter(),mesh.resolvedLocalCenter(),mesh.localOrientation());
+        }
         return new AnatomyPose(frame,regions);
+    }
+
+    private static void addLink(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
+                                Quaternionf supportRotation,AnatomyRegion region,
+                                Vec3 anchorLocal,Vec3 startLocal,Vec3 endLocal,
+                                Quaternionf fallbackOrientation){
+        Vec3 delta=endLocal.subtract(startLocal);
+        Quaternionf local=directionOrientation(startLocal,endLocal,fallbackOrientation);
+        Vec3 center=startLocal.add(endLocal).scale(.5);
+        Quaternionf world=BodyPose.combineOrientation(supportRotation,local);
+        regions.put(region,new PartPose(region,anchorLocal,center,
+            frame.toWorld(center),local,world,region.geometry()));
     }
 
     private static void addPoint(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
@@ -124,6 +152,10 @@ final class AnatomyPose {
         org.joml.Vector3f transformed=rotation.transform(new org.joml.Vector3f(
             (float)value.x,(float)value.y,(float)value.z));
         return new Vec3(transformed.x,transformed.y,transformed.z);
+    }
+
+    private static Quaternionf directionOrientation(Vec3 start,Vec3 end,Quaternionf fallback){
+        return AnatomyKinematics.orientationAlongY(start,end,fallback);
     }
 
     private static Quaternionf copyNormalized(Quaternionf value){
@@ -166,6 +198,37 @@ final class AnatomyPose {
         return new AnatomyPose(nextFrame,rebased);
     }
 
+    Optional<PartPose> region(AnatomyRegion region){
+        return Optional.ofNullable(regions.get(region));
+    }
+
+    PartPose require(AnatomyRegion region){
+        PartPose pose=regions.get(region);
+        if(pose==null)throw new IllegalStateException(
+            "No authoritative transform is available for anatomy region "+
+                (region==null?"<null>":region.key()));
+        return pose;
+    }
+
+    boolean contains(AnatomyRegion region,Vec3 point){
+        PartPose pose=regions.get(region);
+        return pose!=null&&pose.contains(point);
+    }
+
+    boolean intersectsSegment(AnatomyRegion region,Vec3 start,Vec3 end){
+        PartPose pose=regions.get(region);
+        return pose!=null&&pose.intersectsSegment(start,end);
+    }
+
+    Optional<AABB> worldBounds(AnatomyRegion region){
+        PartPose pose=regions.get(region);
+        return pose==null?Optional.empty():Optional.of(pose.worldBounds());
+    }
+
+    /**
+     * The hard world collider is the head assembly only. NECK, TORSO, WAIST
+     * and appendages remain articulated visual / inertial geometry.
+     */
     static java.util.List<AnatomyRegion> worldCollisionRegions(){
         return WORLD_COLLISION_HEAD;
     }
@@ -255,33 +318,6 @@ final class AnatomyPose {
                 sweptHeadIntersects(translation,obstacle))return false;
         }
         return true;
-    }
-
-    Optional<PartPose> region(AnatomyRegion region){
-        return Optional.ofNullable(regions.get(region));
-    }
-
-    PartPose require(AnatomyRegion region){
-        PartPose pose=regions.get(region);
-        if(pose==null)throw new IllegalStateException(
-            "No authoritative transform is available for anatomy region "+
-                (region==null?"<null>":region.key()));
-        return pose;
-    }
-
-    boolean contains(AnatomyRegion region,Vec3 point){
-        PartPose pose=regions.get(region);
-        return pose!=null&&pose.contains(point);
-    }
-
-    boolean intersectsSegment(AnatomyRegion region,Vec3 start,Vec3 end){
-        PartPose pose=regions.get(region);
-        return pose!=null&&pose.intersectsSegment(start,end);
-    }
-
-    Optional<AABB> worldBounds(AnatomyRegion region){
-        PartPose pose=regions.get(region);
-        return pose==null?Optional.empty():Optional.of(pose.worldBounds());
     }
 
     /** Return the nearest currently solved region along a finite world-space segment. */
