@@ -1,5 +1,7 @@
 package io.github.lexlavelock.vorax;
 
+import net.minecraft.nbt.CompoundTag;
+
 import io.netty.buffer.Unpooled;
 import java.util.HashSet;
 import java.util.Set;

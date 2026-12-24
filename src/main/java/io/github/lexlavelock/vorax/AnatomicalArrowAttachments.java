@@ -190,7 +190,8 @@ final class AnatomicalArrowAttachments {
         arrow.setNoGravity(true);
         arrow.setDeltaMovement(Vec3.ZERO);
         arrow.setPos(worldPosition.x,worldPosition.y,worldPosition.z);
-        arrow.setRot(yaw,pitch);
+        arrow.setYRot(yaw);
+        arrow.setXRot(pitch);
     }
 
     private static void release(Level level,UUID arrowId){
