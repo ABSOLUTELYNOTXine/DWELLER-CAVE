@@ -174,7 +174,8 @@ public final class LocomotionGameTests {
                     .append(" pos=").append(hunter.position())
                     .append(" side=").append(hunter.side())
                     .append(" action=").append(hunter.action())
-                    .append(" {").append(hunter.locomotionDebug()).append("}");
+                    .append(" {").append(hunter.locomotionDebug()).append("}")
+                    .append(" jump={").append(hunter.obstacleJumpDebug()).append("}");
             });
         }
 
