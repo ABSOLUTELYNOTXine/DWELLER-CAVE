@@ -64,8 +64,10 @@ The optional `Awareness` bridge is intentionally read-only with respect to the o
 | `GripView` | Local-player camera turn during a committed grab, plus FOV compensation while the stun effect suppresses movement speed. | Reads synchronized capture/action state from `Hunter`; subscribed to camera/FOV events in `VoraxClient`. |
 | `TunnelPull` | Encodes a compact floor-relative pull phase so server movement and the rendered hand plant share a reference point across starts, turns, and stops. | Server drive is consumed by `Hunter`; client gait reads the same synchronized pull marker through `Stride`. |
 | `Presence` | Optional client bridge to Presence Footsteps, resolving the contacting block material for feet/hands on floors, walls, and ceilings. | Called by `Stride`; reflection-based optional integration. |
+| `Stride` | Distance-based gait phase, planted foot/hand contacts, locomotion response, and footsteps. | Advanced by the client tick from `VoraxClient`; reads synchronized Hunter posture/action and updates `Presence`. |
+| `VoiceCueScheduler` | Per-Hunter sound cue playback, selected-clip envelope, jaw aperture, and pursuit shout timing. | Advanced by `Stride`; consumed by `Skin` for mouth motion and by `Tremor` for voice-linked camera response.
 | `Tremor` | Client-side camera impulses, visual debris, and presentation response for voice/impact events. | Called by `VoraxClient`, `Stride`, and the entity debris callback. |
-| `VoiceLevels` | Maps audio clip identifiers to precomputed per-tick amplitude envelopes. | Used by `Stride` to synchronize jaw opening to the selected sound clip; generated/updated by `jaw.py`. |
+| `VoiceLevels` | Maps audio clip identifiers to precomputed per-tick amplitude envelopes. | Used by `VoiceCueScheduler` to synchronize jaw opening to the selected sound clip; generated/updated by `jaw.py`. |
 | `ClientEffects` | Registers client-only effects and particle/event plumbing. | Initialized by `VoraxClient`. |
 
 ### Rendering and animation interaction
@@ -79,16 +81,18 @@ Hunter synchronized entity state
     └── tunnel-pull marker
           │
           ▼
-VoraxClient → Skin renderer → Motion state
+VoraxClient bootstrap → Skin renderer → Motion state
           ├── HeadMotion
           ├── Rig
           ├── Clearance
-          └── Stride
-                ├── gait phase and contacts
-                ├── TunnelPull phase
-                ├── Presence footstep bridge
+          ├── Stride
+          │     ├── gait phase and contacts
+          │     ├── TunnelPull phase
+          │     └── Presence footstep bridge
+          └── VoiceCueScheduler
                 ├── VoiceLevels jaw envelope
-                └── Tremor presentation events
+                ├── sound cue playback
+                └── Tremor voice-linked presentation
 ```
 
 This is a presentation pipeline, not an authoritative simulation pipeline. The renderer samples synchronized entity state and adds client-side interpolation, geometry fitting, gait and effects. The new Raymond body simulation must introduce an authoritative server-owned transform/state that the renderer can consume, rather than trying to infer the gameplay pose from client render state.
@@ -98,6 +102,6 @@ This is a presentation pipeline, not an authoritative simulation pipeline. The r
 1. Do not merge `Encounter` into `Hunter`. It owns per-level/per-player evidence and spawning state, whereas `Hunter` owns an individual predator.
 2. Do not merge `Impact` into the new body physics. Player capture/throw compatibility and creature anatomy have different ownership and failure modes.
 3. Keep `TunnelPull` as a movement/animation contract until a replacement preserves synchronized contact timing.
-4. Audio currently crosses `Vorax`, `Stride`, `VoiceLevels`, `Tremor`, and `jaw.py`. Extract an audio director only after each cue's emitter and state are mapped.
+4. Audio crosses `Vorax`, `VoiceCueScheduler`, `VoiceLevels`, `Tremor`, and `jaw.py`. Keep cue playback and envelope state out of gait/contact code; change the cue map only with matching sound and jaw-timing tests.
 5. Optional integrations use reflection. Test both with and without the optional mod installed; a missing compatibility API must not break base initialization.
 6. Any state used by both sides must be synchronized intentionally. A renderer-only field is not automatically safe to use for damage, navigation, or collision.

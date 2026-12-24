@@ -13,7 +13,7 @@ import net.minecraftforge.client.event.ViewportEvent;
 /** Client-only effects. No entity queries, extra sound sources or changes to player aim. */
 final class Tremor {
     private static WeakReference<Hunter> speaker;
-    private static Stride voice;
+    private static VoiceCueScheduler voice;
     private static int sequence,started;
     private static WeakReference<Hunter> striker;
     private static int impact;
@@ -64,7 +64,7 @@ final class Tremor {
             mc.particleEngine.add(chip);
         }
     }
-    static void shout(Hunter h,Stride source){
+    static void shout(Hunter h,VoiceCueScheduler source){
         var p=Minecraft.getInstance().player;
         if(p==null||h.distanceToSqr(p)>24*24)return;
         Hunter current=speaker==null?null:speaker.get();

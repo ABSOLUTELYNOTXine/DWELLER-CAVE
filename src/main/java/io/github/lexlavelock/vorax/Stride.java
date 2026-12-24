@@ -1,13 +1,10 @@
 package io.github.lexlavelock.vorax;
 
-import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.client.resources.sounds.*;
 import net.minecraft.core.*;
-import net.minecraft.sounds.*;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
@@ -21,20 +18,10 @@ import org.joml.Vector3f;
 final class Stride {
     private static final WeakHashMap<Hunter,Stride> states=new WeakHashMap<>();
     static Stride of(Hunter h){return states.computeIfAbsent(h,k->new Stride());}
-    static int feet,hands,vanilla,presence,cries,airSounds;
+    static int feet,hands,vanilla,presence,airSounds;
     private Vec3 last;
-    private int sequence,prior,landingAt=-20;
-    int screamingAt=-200,previousRim=-1,previousDrop=-1;
-    private int onset=-200;
-    private String envelope="";
-    private float aperture,voicePitch=1;
-    float mouth(float tick){
-        float age=(tick-onset)*voicePitch;
-        if(age<0)return 0;
-        float level=envelope.isEmpty()?ease((12-age)/6):VoiceLevels.at(envelope,age);
-        return aperture*level;
-    }
-    private WeakReference<SoundInstance> voice;
+    private int prior,landingAt=-20;
+    int previousRim=-1,previousDrop=-1;
     float phase,old,speed,weight,sprint,oldSprint,bound,oldBound;
     private int pullMark;
     static float handCycle(float phase,int i,boolean pull){
@@ -101,60 +88,6 @@ final class Stride {
         }
         for(Player player:game.level.players())ClientEffects.recover(player);
     }
-    private void speak(Hunter h){
-        if(sequence==h.sequence&&h.isAlive())return;
-        var manager=Minecraft.getInstance().getSoundManager();
-        if(voice!=null&&voice.get()!=null)manager.stop(voice.get());
-        voice=null;sequence=h.sequence;aperture=0;
-        if(!h.isAlive()||h.isSilent())return;
-        SoundEvent cue=switch(h.cue){
-            case Hunter.SNATCH->Vorax.SNAP.get();
-            case Hunter.THROW->Vorax.CAST.get();
-            case Hunter.INHALE->Vorax.BREATH.get();
-            case Hunter.SNIFF_CUE->Vorax.SNIFF.get();
-            case Hunter.ROAR_CUE->Vorax.CRY.get();
-            case Hunter.ANGER->Vorax.RAGE.get();
-            case Hunter.MOAN->Vorax.ECHO.get();
-            case Hunter.SHRIEK->Vorax.POUNCE.get();
-            case Hunter.CHASE->Vorax.HUNT.get();
-            case Hunter.SCREAM,Hunter.BREACH_CUE->Vorax.SCREAM.get();
-            case Hunter.NEARBY->Vorax.NEARBY.get();
-            case Hunter.GROWLING->Vorax.GROWLING.get();
-            case Hunter.MUTTER->Vorax.MUTTER.get();
-            case Hunter.SNARL->Vorax.SNARL.get();
-            default->Vorax.GRIP.get();
-        };
-        if(h.cue==Hunter.SHRIEK)cries++;
-        screamingAt=h.cue==Hunter.CHASE?h.tickCount:-200;
-        float vol=switch(h.cue){case Hunter.CHASE->3.25f;case Hunter.SHRIEK,Hunter.ROAR_CUE,Hunter.SCREAM,Hunter.BREACH_CUE->3f;
-            case Hunter.ANGER,Hunter.SNARL->2.55f;case Hunter.MOAN,Hunter.GROWLING,Hunter.MUTTER->2.12f;
-            case Hunter.NEARBY->.97f;default->1.62f;};
-        voicePitch=switch(h.cue){
-            // The same isolated 4.55 s take sustains for 6.32 s on a breach.
-            case Hunter.BREACH_CUE->.72f;
-            case Hunter.NEARBY->.62f;
-            case Hunter.MUTTER->.87f;
-            default->1f;
-        };
-        var sound=new EntityBoundSoundInstance(cue,SoundSource.HOSTILE,vol,voicePitch,h,h.getRandom().nextLong());
-        manager.play(sound);voice=new WeakReference<>(sound);
-        // SoundManager has now selected one recording from the weighted event.
-        var clip=sound.getSound();
-        envelope=clip==null?"":VoiceLevels.forClip(clip.getLocation().getPath());
-        onset=h.tickCount;
-        switch(h.cue){
-            case Hunter.SCREAM,Hunter.BREACH_CUE,Hunter.ROAR_CUE,Hunter.ANGER,Hunter.SHRIEK,Hunter.CHASE ->
-                Tremor.shout(h,this);
-        }
-        aperture=switch(h.cue){
-            case Hunter.SNIFF_CUE->.32f;
-            case Hunter.INHALE,Hunter.NEARBY->.43f;
-            case Hunter.GROWLING,Hunter.MUTTER->.63f;
-            case Hunter.SNATCH,Hunter.GROWL->.68f;
-            case Hunter.THROW,Hunter.MOAN->.91f;
-            default->1.22f;
-        };
-    }
     static float pitch(boolean hand,boolean landing){return landing?.54f:hand?.67f:.60f;}
     static float offset(int i){return switch(i){case 1->.51f;case 2->.71f;case 3->.19f;default->0f;};}
     static float cycle(float phase,int i){float p=phase-offset(i);return p-Mth.floor(p);}
@@ -172,7 +105,7 @@ final class Stride {
     static float reach(float p){return p<.53f?1-2*p/.53f:2*swing(p)-1;}
     static float lift(float p){float a=swing(p);return 4*a*(1-a);}
     private void advance(Hunter h){
-        speak(h);
+        VoiceCueScheduler.of(h).advance(h);
         Vec3 pos=h.position();
         double d=last==null?0:pos.distanceTo(last);
         old=phase;

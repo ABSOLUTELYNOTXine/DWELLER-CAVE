@@ -57,6 +57,14 @@ Both commands require a player with permission level 2. The old `/maw` prefix st
 
 For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creature. This skips the warning sequence and the opening roam.
 
+## Client-side architecture
+
+`VoraxClient` is the thin client bootstrap: it registers renderers, installs camera/FOV listeners, initializes visual effects, and wires the client tick. The procedural Hunter renderer lives in `Skin`.
+
+`Stride` owns travelled-distance gait phase, planted foot/hand contacts, movement response, and footsteps. `VoiceCueScheduler` owns sound instance playback, selected-clip amplitude envelopes, jaw aperture, and shout timing. `Skin` and `Tremor` read the same scheduler state rather than storing a second voice clock.
+
+`Skin` still contains pose interpolation, model geometry, articulated rendering, and visual clearance. Those responsibilities remain a staged refactoring target; keep their current behavior characterized before extracting more classes.
+
 ## Anatomical regions and world collision
 
 The production Hunter exposes 19 cached `PartEntity` children. The shared server-authored `AnatomyPose` resolves skull, muzzle, bridge, jaw, neck, torso, waist, both arms and both legs from the same support-frame body pose. Each child AABB is broad-phase only; the server resolves the nearest hit against the oriented region geometry and rejects block-occluded rays.

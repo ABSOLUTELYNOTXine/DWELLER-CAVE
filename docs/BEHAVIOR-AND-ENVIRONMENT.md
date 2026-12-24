@@ -18,7 +18,7 @@ All profiles continue to share the same perception, route graph, locomotion, pro
 
 The first profile is being redefined as calm rather than merely curious. It should be almost friendly by large-animal standards: curious, socially responsive, and reluctant to initiate combat. It is not tame, harmless, or safe to touch. If cornered, startled, or repeatedly threatened, it can still defend itself with severe consequences.
 
-The serialized profile ID remains 0 so old worlds keep their saved personality. The Java enum and configuration key still use the legacy name `CURIOUS` / `curiousWeight` for compatibility; the player-facing behavior name will be migrated separately. The current implementation already provides familiarity, observation, investigation and startle/retreat behavior, but the complete calm profile still needs tuning and testing.
+The serialized profile ID remains 0 so old worlds keep their saved personality. The Java enum and configuration key still use the legacy name `CURIOUS` / `curiousWeight` for compatibility; the player-facing behavior name will be migrated separately. The current implementation provides familiarity, observation, investigation, startle/retreat behavior, and a provocation gate on both normal attacks and the close-range spring path. Natural observation distance, door reactions, grab/release behavior, and profile differences still need in-game tuning.
 
 For a direct in-game comparison, use profile IDs 0 (calm), 1 (ordinary), and 2 (aggressive) with the commands in `DEVELOPMENT.md`.
 
@@ -36,9 +36,9 @@ Avoid changing these defaults while adding behavior to the other profiles. A sha
 
 ## Aggressive profile
 
-An aggressive individual recognizes threats sooner and uses more assertive pursuit tactics. It should still stalk, but its stalking is much harder for the player to notice: brief, obscured micro-appearances should make the player feel watched without giving away a clear position. It should use the cave route graph to circle behind the player, then choose between the existing twitch/freeze pose or an immediate loud attack. It may use dead ends and route pressure to cut off escape paths. The separate sound for a freeze is not specified yet and must remain an open input until its recording is supplied. It must never gain wall-penetrating vision or ignore acoustic/visual evidence rules.
+An aggressive individual recognizes threats sooner and uses more assertive pursuit tactics. Its implemented stalk uses the cave route graph to seek occluded positions in the player's rear sector, then performs brief obscured micro-peeks through the existing procedural pose. It keeps the same directional vision and cave-acoustics rules as the other profiles. If noticed, the current response retracts and enters the established challenge/roar path; a separate behind-player freeze/twitch decision and distinct sound remain open requirements. It may use dead ends and route pressure to cut off escape paths without gaining wall-penetrating vision or bypassing evidence rules.
 
-These stalking, flank, and freeze decisions are approved design requirements, not yet implemented.
+Rear-flank selection and the obscured micro-peek flow are implemented and covered by server GameTests for reachable flank routes, sealed dividers, and broken or blocked corner geometry. The separate behind-player freeze/twitch decision and its distinct sound remain open; live visual timing still needs a client playtest.
 
 ## Vision and cave acoustics
 

@@ -89,7 +89,11 @@ A future obstacle jump must be a separate movement decision: classify the obstru
 
 **`VoraxClient.java`**
 
-Contains the procedural renderer, pose assembly, interpolation, and much of the model construction. It is another large class and should eventually be separated by responsibility, but not rewritten wholesale.
+Owns client initialization, renderer registration, camera event wiring, and client effect setup. It is intentionally a small bootstrap rather than a renderer implementation.
+
+**`Skin.java`**
+
+Owns the procedural Hunter renderer, pose interpolation, geometry construction, articulated model fitting, and visual clearance. It remains a large class and is the next client-side extraction target; keep pose and clearance changes characterized before splitting it further.
 
 **`HeadMotion.java`**
 
@@ -105,7 +109,11 @@ Samples nearby block collision shapes and fits rendered geometry around cave sur
 
 **`Stride.java`**
 
-Maintains distance-based gait phase, planted hand/foot contacts, movement response, and audio cue playback. It also derives body-oriented surge, bank, and fall response from measured displacement. Audio and gait currently share a class, which is a coupling point to untangle during refactoring.
+Maintains distance-based gait phase, planted hand/foot contacts, and movement response. It also derives body-oriented surge, bank, and fall response from measured displacement. It no longer owns sound playback or voice state.
+
+**`VoiceCueScheduler.java`**
+
+Owns each Hunter's current sound instance, cue-to-event mapping, selected recording envelope, jaw aperture, and pursuit shout timestamp. The renderer and `Tremor` consume the same per-entity scheduler state; `Stride` remains responsible for gait and contact timing.
 
 **`GripView.java` and `TunnelPull.java`**
 
@@ -152,11 +160,11 @@ A real connected remote client must still verify client tracking, render-time ra
 
 ### 5. Oversized central classes remain a refactoring target
 
-`Hunter.java` still combines AI orchestration, perception, routing, movement, combat and world interaction. `VoraxClient.java` still combines renderer setup, procedural model construction, pose interpolation and geometry operations. Both require staged extraction with characterization tests; a mechanical rewrite would risk changing behavior.
+`Hunter.java` still combines AI orchestration, perception, routing, movement, combat and world interaction. `Skin.java` still combines procedural model construction, pose interpolation, articulated geometry and visual clearance. The bootstrap and cue scheduler have been separated; the remaining large classes require staged extraction with characterization tests rather than mechanical rewriting.
 
 ### 6. Audio presentation and redistribution are not release-ready
 
-The current sound bank has cue-to-emitter and playback responsibilities split between `Hunter`, `Stride`, `VoiceLevels` and `Tremor`. Runtime direction, overlap, latency and attenuation need client/multiplayer listening tests. Some bundled recordings have unresolved redistribution rights; see `ASSET-LICENSES.md`. A CI artifact is not a distributable release while those rights remain unresolved.
+The current sound bank's playback and per-entity cue state are owned by `VoiceCueScheduler`; `VoiceLevels` supplies the selected-clip envelope, while `Tremor` consumes that envelope for camera response. Runtime direction, overlap, latency and attenuation need client/multiplayer listening tests. Some bundled recordings have unresolved redistribution rights; see `ASSET-LICENSES.md`. A CI artifact is not a distributable release while those rights remain unresolved.
 
 ### 7. Runtime identity migration is unresolved
 
