@@ -57,6 +57,9 @@ jobs:
           $successMarkers = @(
             "VORAX_GAMETEST_PASS: multipartProbeRegistersAndRoutesDamage",
             "VORAX_GAMETEST_PASS: hunterPartsFollowBodyPoseAndRouteDamage",
+            "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveCow",
+            "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveSheep",
+            "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",
             "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
             "VORAX_GAMETEST_PASS: hunterTraversesFloorWallAndCeilingInWorld",
             "VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy",

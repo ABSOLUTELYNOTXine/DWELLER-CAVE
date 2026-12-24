@@ -10,6 +10,10 @@ final class BehaviorRules {
         return !currentPreyValid;
     }
 
+    static boolean mayAcquireWildlife(boolean hasPlayerPrey){
+        return !hasPlayerPrey;
+    }
+
     static boolean idleWanderRouteExhausted(BlockPos goal,BlockPos planned,boolean connected,
                                              boolean hasEdge,boolean hasSteps){
         return goal!=null&&goal.equals(planned)&&!connected&&!hasEdge&&!hasSteps;

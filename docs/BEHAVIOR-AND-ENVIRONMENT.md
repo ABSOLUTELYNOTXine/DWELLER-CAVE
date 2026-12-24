@@ -88,11 +88,15 @@ All destructive behavior must respect `mobGriefing`, Forge destruction hooks, bl
 
 The planner checks the collision-shape height and thickness, requires room for the body before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the tucked body bounds. For diagonal approaches, distances to the near and far faces are projected by dividing the axis displacement by the direction component, with tests for both travel signs. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
 
+## Wildlife prey
+
+When no player target is committed, Raymond can investigate adult villagers, cows, and sheep in dark, covered cave space. The dedicated wildlife path shares the current support-frame sight cone and cave route graph, rejects blocked sight lines, and commits to one eligible animal until it dies, becomes invalid, or remains unseen beyond bounded memory. Curious individuals approach and observe; ordinary and aggressive individuals use a timed bite that applies normal LivingEntity damage. Wildlife does not enter player capture, social-memory, or execution state. The separate zombie-feeding behavior remains unchanged.
+
 ## Additional approved behavior requirements
 
 - The three profiles share the exact same model, texture, and animation set. Only server-side decision-making differs.
 - Once a prey is selected, routine scans must not silently switch it to another player. The lock ends when the target becomes invalid or its evidence expires.
-- Add villagers, cows, and sheep as prey candidates. Generalize the target reference beyond ServerPlayer while keeping player-only grabs, social memory, and execution behavior separate.
+- Keep wildlife prey separate from the ServerPlayer target field: adult villagers, cows, and sheep use dark-cave eligibility, support-frame vision, reachable surface routes, bounded target commitment, and profile-specific observe / bite behavior. Wildlife never enters player-only grabs, social memory, or execution state.
 - Targetless wandering should alternate short movement with pauses, head/ear scanning, listening, and sniffing.
 - Add a damage-only hit volume for every major anatomical model part. It must not collide with blocks or alter existing movement physics.
 - Keep arrows embedded visually in the struck part and make them follow that part's authoritative transform; do not turn arrow embedding into a physical blocker.

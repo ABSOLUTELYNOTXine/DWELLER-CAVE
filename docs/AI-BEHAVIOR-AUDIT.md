@@ -30,7 +30,7 @@ The separate freeze/twitch decision and its dedicated sound are still open. The 
 
 ### 3. Additional prey
 
-The AI currently stores its prey as ServerPlayer. Villagers, cows and sheep are not yet selected as prey. This needs a broader LivingEntity target abstraction, while player-only social memory, grabs, executions, camera effects and capture state remain guarded behind ServerPlayer-specific paths.
+A separate wildlife path now selects adult villagers, cows and sheep in dark, covered cave space. It uses the support-frame directional vision cone, unobstructed voxel rays and reachable support-surface routes. One animal remains committed until it becomes invalid or stays unseen beyond bounded memory. Ordinary and aggressive profiles use a timed bite through normal LivingEntity damage; the curious profile approaches and observes without attacking. Player selection remains higher priority, and wildlife never enters the ServerPlayer target field, social memory, grabs, executions, camera effects or capture state. Deterministic checks cover the species whitelist and damage policy; three Forge GameTests exercise acquisition, gaze and damage for cows, sheep and villagers.
 
 ### 4. Targetless cave life
 

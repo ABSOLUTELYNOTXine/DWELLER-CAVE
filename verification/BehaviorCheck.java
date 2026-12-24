@@ -29,6 +29,7 @@ public final class BehaviorCheck {
         checkHeadSearchMemory();
         checkVisionModel();
         checkNoiseProfile();
+        checkWildlifePreyKinds();
         checkPreyCommitment();
         checkAggressiveFlankScoring();
         checkAggressiveFlankRouteBudget();
@@ -923,6 +924,28 @@ public final class BehaviorCheck {
         require(Encounter.movementNoiseRange(false,false,true)==28,
             "swimming movement must have its own acoustic range");
     }
+
+    private static void checkWildlifePreyKinds(){
+        require(WildlifePrey.supportsId("minecraft:villager"),
+            "villagers must be valid wildlife candidates");
+        require(WildlifePrey.supportsId("minecraft:cow"),
+            "cows must be valid wildlife candidates");
+        require(WildlifePrey.supportsId("minecraft:sheep"),
+            "sheep must be valid wildlife candidates");
+        require(!WildlifePrey.supportsId("minecraft:pig"),
+            "unapproved livestock must not be silently added as prey");
+        require(!WildlifePrey.supportsId("minecraft:zombie"),
+            "the dedicated zombie feeding detour must remain separate");
+        require(BehaviorRules.mayAcquireWildlife(false),
+            "wildlife can be acquired when no player target exists");
+        require(!BehaviorRules.mayAcquireWildlife(true),
+            "a player target must always take priority over wildlife");
+        require(Math.abs(WildlifePrey.biteDamage(18.0f)-8.1f)<1.0e-5f,
+            "wildlife bites must use the dedicated damage scale");
+        require(WildlifePrey.biteDamage(0.0f)==3.0f,
+            "wildlife damage must retain a safe minimum");
+    }
+
 
     private static void checkPreyCommitment(){
         require(!BehaviorRules.mayAcquireReplacement(true),
