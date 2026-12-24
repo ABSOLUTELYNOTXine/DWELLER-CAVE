@@ -252,7 +252,10 @@ public final class LocomotionGameTests {
             Vec3 blockedMovement=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,anatomy,translation);
             require(blockedMovement.lengthSqr()<translation.lengthSqr()&&blockedMovement.dot(translation)>0,
                 "the logical root must stop at the clipped head path instead of the old full-body AABB");
-            require(Math.abs(hunter.getBoundingBox().getYsize()-hunter.getBbHeight())<1.0e-6,
+            require(!hunter.noPhysics,
+                "the root must leave its temporary no-physics movement window immediately");
+            require(Math.abs(hunter.getBoundingBox().getYsize()-hunter.getBbHeight())<1.0e-6&&
+                    Math.abs(hunter.getBoundingBox().getXsize()-hunter.getBbWidth())<1.0e-6,
                 "the entity's full logical dimensions must be restored after the collision-free root move");
 
             helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
