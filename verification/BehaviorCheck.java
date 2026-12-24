@@ -292,15 +292,14 @@ public final class BehaviorCheck {
                 net.minecraft.world.phys.Vec3 headPivot=body.headAnchorLocal();
                 net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
 
-                AnatomyPose.HeadCollider headCollider=anatomy.headCollider();
-                require(headCollider!=null&&headCollider.geometry().width()>0&&
-                        headCollider.geometry().height()>0&&headCollider.geometry().depth()>0,
-                    "the physical model must expose exactly one valid composite head OBB");
-                for(AnatomyRegion headRegion:java.util.List.of(
-                        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                        AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-                    require(headCollider.worldBounds().contains(anatomy.require(headRegion).worldCenter()),
-                        "the single head OBB must cover the solved head assembly: "+headRegion.key());
+                require(anatomy.collisionPartCount()==AnatomyRegion.all().size(),
+                    "every solved anatomical region must own an independent physical OBB");
+                for(AnatomyRegion region:AnatomyRegion.all()){
+                    AnatomyPose.PartPose part=anatomy.require(region);
+                    require(part.geometry().width()>0&&part.geometry().height()>0&&part.geometry().depth()>0,
+                        "every articulated region must have a three-dimensional collision volume: "+region.key());
+                    require(part.worldBounds().contains(part.worldCenter())&&part.contains(part.worldCenter()),
+                        "every articulated region must track its own center: "+region.key());
                 }
                 AnatomyPose.PartPose skullForSweep=anatomy.require(AnatomyRegion.SKULL);
                 net.minecraft.world.phys.Vec3 sweepDelta=frame.forward().scale(.8);
@@ -312,10 +311,10 @@ public final class BehaviorCheck {
                     "the head assembly must continuously detect a thin obstacle across a tick translation");
                 require(anatomy.sweptHeadBounds(sweepDelta).orElseThrow().intersects(thinHeadObstacle),
                     "the head sweep broad phase must contain every swept head obstruction");
-                require(!anatomy.headPathClear(sweepDelta,java.util.List.of(thinHeadObstacle)),
-                    "a swept head obstruction must reject the proposed translation");
-                require(anatomy.headPathClear(sweepDelta,java.util.List.of()),
-                    "an empty block-shape set must preserve an unobstructed head translation");
+                require(!anatomy.anatomyPathClear(sweepDelta,java.util.List.of(thinHeadObstacle)),
+                    "a swept obstruction on any tracked part must reject the proposed translation");
+                require(anatomy.anatomyPathClear(sweepDelta,java.util.List.of()),
+                    "an empty block-shape set must preserve an unobstructed full-anatomy translation");
 
                 AnatomyPose.PartPose waist=anatomy.require(AnatomyRegion.WAIST);
                 AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
