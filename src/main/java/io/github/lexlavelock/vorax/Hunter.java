@@ -589,7 +589,8 @@ public final class Hunter extends Monster {
     public int grade(){return entityData.get(GRADE);}
     public int swingSide(){return entityData.get(ARM);}
     private void lookAtPrey(boolean seen){
-        entityData.set(GAZE,seen&&prey!=null?prey.getId():-1);
+        if(prey!=null)entityData.set(GAZE,seen?prey.getId():-1);
+        else if(wildlifeTarget==null)entityData.set(GAZE,-1);
     }
     public Direction side(){return Surface.DIR[entityData.get(SIDE)];}
     public Phase phase(){return PHASES[entityData.get(MOOD)];}
