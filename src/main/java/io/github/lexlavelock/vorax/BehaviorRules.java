@@ -144,6 +144,12 @@ final class BehaviorRules {
         return Math.max(0,Math.min(3,candidateCount));
     }
 
+    /** Longer connected routes receive more time, with a hard 320-tick ceiling. */
+    static int aggressiveFlankDeadlineTicks(int routeSteps){
+        int steps=Math.min(100,Math.max(0,routeSteps));
+        return Math.min(320,Math.max(160,60+steps*6));
+    }
+
     /** Uniform full-circle angular offset for an aggressive flank candidate. */
     static double aggressiveFlankOffset(double sample){
         if(!Double.isFinite(sample))return 0;

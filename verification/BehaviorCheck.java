@@ -28,6 +28,7 @@ public final class BehaviorCheck {
         checkPreyCommitment();
         checkAggressiveFlankScoring();
         checkAggressiveFlankRouteBudget();
+        checkAggressiveFlankDeadline();
         checkIdleWanderRouteExhaustion();
         checkIdleWanderPauseActions();
         checkBodySupportBalance();
@@ -741,6 +742,19 @@ public final class BehaviorCheck {
                 BehaviorRules.aggressiveFlankRouteChecks(3)==3&&
                 BehaviorRules.aggressiveFlankRouteChecks(26)==3,
             "aggressive flank must cap expensive connected-route checks at three candidates");
+    }
+
+    private static void checkAggressiveFlankDeadline(){
+        require(BehaviorRules.aggressiveFlankDeadlineTicks(-10)==160&&
+                BehaviorRules.aggressiveFlankDeadlineTicks(0)==160&&
+                BehaviorRules.aggressiveFlankDeadlineTicks(10)==160,
+            "short aggressive flank routes must retain the 160-tick minimum window");
+        require(BehaviorRules.aggressiveFlankDeadlineTicks(20)==180&&
+                BehaviorRules.aggressiveFlankDeadlineTicks(30)==240,
+            "longer cave routes must receive time proportional to their connected step count");
+        require(BehaviorRules.aggressiveFlankDeadlineTicks(44)==320&&
+                BehaviorRules.aggressiveFlankDeadlineTicks(1000)==320,
+            "aggressive flank travel must never exceed its hard 320-tick deadline");
     }
 
     private static void checkIdleWanderRouteExhaustion(){

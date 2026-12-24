@@ -1954,7 +1954,8 @@ public final class Hunter extends Monster {
             goal=pick;cling=false;
             edge=null;path=selected.steps();planned=pick;connected=true;
             unreachable=0;blockedRouteTicks=0;nextPlan=tickCount+5;
-            if(flankUntil<=tickCount)flankUntil=tickCount+160;
+            if(flankUntil<=tickCount)
+                flankUntil=tickCount+BehaviorRules.aggressiveFlankDeadlineTicks(path.size());
             flankAnchor=anchor;flanking=true;
         }else{
             goal=pick;cling=fleeing&&random.nextFloat()<.32f;
