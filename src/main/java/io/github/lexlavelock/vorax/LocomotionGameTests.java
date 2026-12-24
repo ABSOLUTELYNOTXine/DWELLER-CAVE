@@ -142,6 +142,8 @@ public final class LocomotionGameTests {
             require(route.reached()&&!route.steps().isEmpty(),
                 "The route around the barrier must be connected before movement starts.");
             hunter.approach(route);
+            require(hunter.hasLocomotionGoal(end),
+                "Hunter must retain the requested jump-test route after initialization: "+hunter.locomotionDebug());
         });
 
         for(int tick=30;tick<=240;tick+=10){
