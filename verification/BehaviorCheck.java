@@ -195,8 +195,8 @@ public final class BehaviorCheck {
             for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
                 BodyPose body=BodyPose.rest(frame,posture);
                 AnatomyPose anatomy=body.anatomy();
-                require(anatomy.regionCount()==18,
-                    "the server pose must expose six central meshes and twelve separately solved appendage meshes");
+                require(anatomy.regionCount()==19,
+                    "the server pose must expose six central meshes, twelve appendages and the articulated jaw");
 
                 net.minecraft.world.phys.Vec3 hip=body.torso().localCenter();
                 net.minecraft.world.phys.Vec3 neckPivot=body.neckAnchorLocal();
@@ -204,8 +204,9 @@ public final class BehaviorCheck {
                 net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
 
                 require(AnatomyPose.worldCollisionRegions().equals(
-                        java.util.List.of(AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
-                    "only skull and fixed facial meshes may collide with the world");
+                        java.util.List.of(AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                            AnatomyRegion.BRIDGE,AnatomyRegion.JAW)),
+                    "only the complete articulated head assembly may collide with the world");
                 require(!AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.NECK)&&
                         !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.TORSO)&&
                         !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.WAIST),
@@ -231,6 +232,7 @@ public final class BehaviorCheck {
                 AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
                 AnatomyPose.PartPose muzzle=anatomy.require(AnatomyRegion.MUZZLE);
                 AnatomyPose.PartPose bridge=anatomy.require(AnatomyRegion.BRIDGE);
+                AnatomyPose.PartPose jaw=anatomy.require(AnatomyRegion.JAW);
                 net.minecraft.world.phys.Vec3 waistCenter=hip.lerp(spine,.5);
                 net.minecraft.world.phys.Vec3 torsoCenter=spine.lerp(neckPivot,.5);
                 net.minecraft.world.phys.Vec3 neckCenter=neckPivot.lerp(headPivot,.5);
@@ -291,7 +293,24 @@ public final class BehaviorCheck {
                     "bridge axis must match the renderer's slope composed with skull orientation; error="+
                         bridgeOrientationError+", expected="+expectedBridgeForward+", actual="+actualBridgeForward);
 
-                AnatomyPose.PartPose[] central={waist,torso,neck,skull,muzzle,bridge};
+                float jawHalfAngle=(float)(body.jawHinge()*.5);
+                org.joml.Quaternionf jawJoint=new org.joml.Quaternionf().rotationX(jawHalfAngle);
+                org.joml.Quaternionf expectedJawLocal=new org.joml.Quaternionf(
+                    skull.localOrientation()).mul(jawJoint).mul(jawJoint).normalize();
+                org.joml.Vector3f jawTranslation=new org.joml.Vector3f(0,-1f/12f,5.5f/12f);
+                jawJoint.transform(jawTranslation);
+                org.joml.Vector3f jawOffset=new org.joml.Vector3f(0,-3f/12f,-2f/12f)
+                    .add(jawTranslation);
+                skull.localOrientation().transform(jawOffset);
+                net.minecraft.world.phys.Vec3 expectedJaw=headPivot.add(
+                    jawOffset.x,jawOffset.y,jawOffset.z);
+                require(jaw.anchorLocalCenter().equals(headPivot)&&
+                        jaw.resolvedLocalCenter().distanceTo(expectedJaw)<1.0e-6,
+                    "jaw centre must match the renderer's two-stage hinge translation");
+                require(Math.abs(Math.abs(jaw.localOrientation().dot(expectedJawLocal))-1)<1.0e-5,
+                    "jaw orientation must compose both half-angle rotations with the skull frame");
+
+                AnatomyPose.PartPose[] central={waist,torso,neck,skull,muzzle,bridge,jaw};
                 for(AnatomyPose.PartPose part:central){
                     require(part.worldBounds().contains(part.worldCenter()),
                         "each central mesh centre must lie inside its oriented bounds");
@@ -404,16 +423,15 @@ public final class BehaviorCheck {
                     "a parallel ray outside every solved anatomy region must not select a hitbox");
                 require(anatomy.region(AnatomyRegion.MUZZLE).isPresent()&&
                         anatomy.region(AnatomyRegion.BRIDGE).isPresent()&&
-                        anatomy.region(AnatomyRegion.JAW).isEmpty(),
-                    "fixed muzzle and bridge meshes must have authoritative regions while the animated jaw stays unresolved");
+                        anatomy.region(AnatomyRegion.JAW).isPresent(),
+                    "muzzle, bridge and articulated jaw must all have authoritative regions");
                 require(anatomy.worldBounds(AnatomyRegion.LEFT_PALM).isPresent()&&
                         anatomy.worldBounds(AnatomyRegion.MUZZLE).isPresent()&&
-                        anatomy.worldBounds(AnatomyRegion.JAW).isEmpty(),
-                    "only solved regions may publish world bounds, including fixed facial meshes");
+                        anatomy.worldBounds(AnatomyRegion.JAW).isPresent(),
+                    "every solved mesh must publish its own oriented world bounds");
                 require(!anatomy.contains(AnatomyRegion.MUZZLE,skull.worldCenter())&&
-                        !anatomy.intersectsSegment(AnatomyRegion.JAW,
-                            skull.worldCenter(),torso.worldCenter()),
-                    "unresolved facial queries must fail closed");
+                        !anatomy.contains(AnatomyRegion.JAW,torso.worldCenter()),
+                    "facial narrow-phase queries must reject points outside their own mesh volumes");
             }
         }
 
@@ -472,6 +490,19 @@ public final class BehaviorCheck {
         require(snapshot.require(AnatomyRegion.SKULL).resolvedLocalCenter()
                 .distanceTo(dynamic.headAnchorLocal())<1.0e-8,
             "dynamic server pose must publish its post-spring head anchor through AnatomyPose");
+
+        BodyPose.Simulation jawSimulation=new BodyPose.Simulation();
+        BodyPose jawRest=jawSimulation.advance(frame,Hunter.TALL,
+            net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose jawOpen=jawRest;
+        for(int i=0;i<20;i++){
+            jawOpen=jawSimulation.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.ROARING);
+        }
+        require(jawOpen.jawHinge()>jawRest.jawHinge()&&jawOpen.jawHinge()<=1.12,
+            "the server jaw spring must open for a roar while remaining within hinge limits");
+        require(jawOpen.anatomy().region(AnatomyRegion.JAW).isPresent(),
+            "the dynamic jaw spring must feed the shared anatomical snapshot");
     }
 
     private static void checkBodyFrames(){

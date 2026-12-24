@@ -400,7 +400,7 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(1, () -> {
             PartEntity<?>[] parts = hunter.getParts();
-            require(hunter.isMultipartEntity()&&parts.length==18&&
+            require(hunter.isMultipartEntity()&&parts.length==19&&
                     parts.length==Hunter.HitRegion.values().length,
                 "Hunter must expose one independently registered broad-phase part for every solved anatomy region.");
             require(!hunter.isPickable(),
@@ -526,6 +526,17 @@ public final class MultipartProbeGameTests {
             }
             require(hunter.hitSequence()==3&&hunter.lastHitRegion()==Hunter.HitRegion.TORSO,
                 "Read-only ray validation must not damage the parent or mutate its damage record.");
+        });
+
+        helper.runAtTickTime(64,()->{
+            PartEntity<?> jawPart=hunter.getParts()[Hunter.HitRegion.JAW.ordinal()];
+            require(jawPart.isPickable()&&hunter.anatomyPose().region(AnatomyRegion.JAW).isPresent(),
+                "The independently tracked jaw child must expose its solved hinge OBB.");
+            require(jawPart.hurt(helper.getLevel().damageSources().generic(),1.0F),
+                "The articulated jaw region must delegate damage to the Hunter parent.");
+            require(hunter.lastHitRegion()==Hunter.HitRegion.JAW&&hunter.hitSequence()==4,
+                "The articulated jaw hit must retain its own damage identity exactly once.");
+            assertPacketTarget(helper.getLevel(),jawPart,"HUNTER JAW");
         });
 
         helper.runAtTickTime(70, () -> {
@@ -738,8 +749,13 @@ public final class MultipartProbeGameTests {
             };
             require(body.appendages().size()==12,
                 "The server-authoritative Hunter pose must publish all twelve limb meshes.");
-            require(anatomy.regionCount()==18,
-                "The shared AnatomyPose must expose six central meshes and twelve appendages.");
+            require(anatomy.regionCount()==19,
+                "The shared AnatomyPose must expose six central meshes, twelve appendages and the jaw.");
+            AnatomyPose.PartPose jaw=anatomy.require(AnatomyRegion.JAW);
+            require(jaw.worldBounds().contains(jaw.worldCenter())&&jaw.contains(jaw.worldCenter()),
+                "The synchronized jaw hinge must publish its own oriented damage volume.");
+            require(body.jawHinge()>=0&&body.jawHinge()<=1.12,
+                "The synchronized jaw hinge must remain within its authored limits.");
             for(AnatomyRegion region:appendages){
                 BodyPose.MeshPose mesh=body.appendages().get(region);
                 require(mesh!=null,
@@ -791,10 +807,11 @@ public final class MultipartProbeGameTests {
                 "Mirrored hands and feet must remain on opposite body-local sides.");
 
             require(AnatomyPose.worldCollisionRegions().equals(java.util.List.of(
-                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
-                "Only the head assembly may block world movement.");
-            require(anatomy.region(AnatomyRegion.JAW).isEmpty(),
-                "The animated jaw must stay unresolved until its live renderer transform is shared.");
+                    AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
+                    AnatomyRegion.BRIDGE,AnatomyRegion.JAW)),
+                "Only the complete articulated head assembly may block world movement.");
+            require(anatomy.region(AnatomyRegion.JAW).isPresent(),
+                "The animated jaw must publish its server-shared hinge transform.");
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPublishesTwelveLinkedAppendagePoses");
             helper.succeed();

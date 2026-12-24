@@ -65,7 +65,7 @@ final class AnatomyPose {
     }
 
     private static final java.util.List<AnatomyRegion> WORLD_COLLISION_HEAD=java.util.List.of(
-        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE);
+        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE,AnatomyRegion.JAW);
 
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
@@ -115,6 +115,15 @@ final class AnatomyPose {
             rotate(bridgeJoint,new Vec3(0,-1/12.0,-3.5/12.0)));
         addPoint(regions,frame,supportRotation,AnatomyRegion.BRIDGE,headPivot,
             headPivot.add(rotate(skullLocal,bridgeOffset)),bridgeLocal);
+
+        float jawHalfAngle=(float)(pose.jawHinge()*.5);
+        Quaternionf jawJoint=new Quaternionf().rotationX(jawHalfAngle);
+        Quaternionf jawLocal=new Quaternionf(skullLocal).mul(jawJoint).mul(jawJoint).normalize();
+        Vec3 jawPivotOffset=new Vec3(0,-3/12.0,-2/12.0);
+        Vec3 jawOffset=new Vec3(0,-1/12.0,5.5/12.0);
+        Vec3 jawCenter=headPivot.add(rotate(skullLocal,
+            jawPivotOffset.add(rotate(jawJoint,jawOffset))));
+        addPoint(regions,frame,supportRotation,AnatomyRegion.JAW,headPivot,jawCenter,jawLocal);
 
         // Appendage transforms are authored by the same server-side
         // two-bone kinematics that the procedural renderer uses.

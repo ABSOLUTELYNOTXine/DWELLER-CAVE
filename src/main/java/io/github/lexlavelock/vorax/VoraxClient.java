@@ -52,6 +52,9 @@ final class Skin extends EntityRenderer<Hunter> {
         Vec3 poseTorsoOffset=Vec3.ZERO,poseNeckOffset=Vec3.ZERO,poseHeadOffset=Vec3.ZERO;
         Quaternionf poseTorsoOrientation=new Quaternionf(),poseNeckOrientation=new Quaternionf(),poseHeadOrientation=new Quaternionf();
         boolean poseOffsetsReady,poseOrientationsReady;
+        float previousPoseJawHinge=.065f,currentPoseJawHinge=.065f,poseJawHinge=.065f;
+        int poseJawHingeTick=Integer.MIN_VALUE;
+        boolean poseJawHingeReady;
         final org.joml.Matrix4f inverse=new org.joml.Matrix4f();
         final org.joml.Vector3f look=new org.joml.Vector3f();
         float feeding,swallow,chewing,mealHeight,stareTime,landedAt=-100;
@@ -369,6 +372,20 @@ final class Skin extends EntityRenderer<Hunter> {
         AnatomyPose rest=BodyPose.rest(frame,hunter.body()).anatomy();
         BodyPose trackedBodyPose=hunter.bodyPose();
         AnatomyPose tracked=trackedBodyPose.anatomy();
+        float incomingJawHinge=(float)Math.max(0.0,Math.min(1.12,trackedBodyPose.jawHinge()));
+        if(!motion.poseJawHingeReady){
+            motion.previousPoseJawHinge=incomingJawHinge;
+            motion.currentPoseJawHinge=incomingJawHinge;
+            motion.poseJawHingeReady=true;
+            motion.poseJawHingeTick=hunter.tickCount;
+        }else if(motion.poseJawHingeTick!=hunter.tickCount||
+                Math.abs(motion.currentPoseJawHinge-incomingJawHinge)>.0001f){
+            motion.previousPoseJawHinge=motion.currentPoseJawHinge;
+            motion.currentPoseJawHinge=incomingJawHinge;
+            motion.poseJawHingeTick=hunter.tickCount;
+        }
+        motion.poseJawHinge=Mth.lerp(Mth.clamp(partial,0.0f,1.0f),
+            motion.previousPoseJawHinge,motion.currentPoseJawHinge);
         updateAppendageSnapshots(motion,trackedBodyPose.appendages(),hunter.tickCount,partial);
         AnatomyPose.PartPose restTorso=rest.require(AnatomyRegion.TORSO);
         AnatomyPose.PartPose restNeck=rest.require(AnatomyRegion.NECK);
@@ -1256,6 +1273,8 @@ final class Skin extends EntityRenderer<Hunter> {
             gape=Mth.lerp(m.leaping,gape,.025f+1.13f*Stride.ease((fang+8)/4)*(1-close));
             m.headTilt=Mth.lerp(m.leaping,m.headTilt,m.restSide*(.23f-.46f*close));
         }
+        // The renderer, damage volume and head sweep share one server-authored jaw hinge.
+        gape=m.poseJawHinge;
         var skullMatrix=matrix.last().pose();
         // Close the jaw, tuck the fringe and straighten the neck in a
         // squeeze. Even the last, axis-aligned pose uses the full skull.

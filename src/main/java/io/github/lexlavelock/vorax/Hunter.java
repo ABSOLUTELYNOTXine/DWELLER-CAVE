@@ -35,7 +35,8 @@ public final class Hunter extends Monster {
         LEFT_UPPER_ARM, LEFT_FOREARM, LEFT_PALM,
         RIGHT_UPPER_ARM, RIGHT_FOREARM, RIGHT_PALM,
         LEFT_THIGH, LEFT_SHIN, LEFT_FOOT,
-        RIGHT_THIGH, RIGHT_SHIN, RIGHT_FOOT
+        RIGHT_THIGH, RIGHT_SHIN, RIGHT_FOOT,
+        JAW
     }
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
@@ -90,6 +91,8 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_TORSO_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_NECK_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Float> POSE_JAW_HINGE=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<CompoundTag> POSE_APPENDAGES=
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
@@ -455,6 +458,7 @@ public final class Hunter extends Monster {
             case RIGHT_THIGH -> AnatomyRegion.RIGHT_THIGH;
             case RIGHT_SHIN -> AnatomyRegion.RIGHT_SHIN;
             case RIGHT_FOOT -> AnatomyRegion.RIGHT_FOOT;
+            case JAW -> AnatomyRegion.JAW;
         };
     }
 
@@ -478,7 +482,7 @@ public final class Hunter extends Monster {
             case RIGHT_THIGH -> HitRegion.RIGHT_THIGH;
             case RIGHT_SHIN -> HitRegion.RIGHT_SHIN;
             case RIGHT_FOOT -> HitRegion.RIGHT_FOOT;
-            case JAW -> null;
+            case JAW -> HitRegion.JAW;
         };
     }
 
@@ -578,6 +582,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_TORSO_ROT,new org.joml.Vector3f());
         entityData.define(POSE_NECK_ROT,new org.joml.Vector3f());
         entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
+        entityData.define(POSE_JAW_HINGE,.065f);
         entityData.define(POSE_APPENDAGES,new CompoundTag());
         entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
@@ -605,7 +610,7 @@ public final class Hunter extends Monster {
         return BodyPose.fromLocal(frame,
             readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD),
             readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT),
-            readAppendagePoses());
+            readAppendagePoses(),entityData.get(POSE_JAW_HINGE));
     }
 
     private Map<AnatomyRegion,BodyPose.MeshPose> readAppendagePoses(){
@@ -650,6 +655,9 @@ public final class Hunter extends Monster {
         writePose(POSE_NECK_ROT,pose.neck().localRotation());
         writePose(POSE_HEAD_ROT,pose.head().localRotation());
         writeAppendagePoses(pose.appendages());
+        float jawHinge=(float)Math.max(0.0,Math.min(1.12,pose.jawHinge()));
+        if(Math.abs(entityData.get(POSE_JAW_HINGE)-jawHinge)>.001f)
+            entityData.set(POSE_JAW_HINGE,jawHinge);
         if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
     }
 
