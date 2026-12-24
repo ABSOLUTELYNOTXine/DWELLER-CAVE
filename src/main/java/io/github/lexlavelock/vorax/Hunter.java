@@ -2894,7 +2894,7 @@ public final class Hunter extends Monster {
         // made the model stand on air before it reached the bank.
         if(surface==Direction.DOWN&&edge!=null&&side().getAxis().isHorizontal()&&edge.grade()==0&&
             sturdy(blockPosition().relative(side()),side().getOpposite()))surface=side();
-        Direction upcoming=upcomingSupportFace(3.5);
+        Direction upcoming=upcomingSupportFace(2.6);
         if(upcoming!=null)surface=upcoming;
         if(!isAlive()||isNoAi())intent=Vec3.ZERO;
         if(edge==null&&upcoming==null&&surface!=Direction.DOWN){
