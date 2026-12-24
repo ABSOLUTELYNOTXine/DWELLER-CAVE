@@ -45,7 +45,9 @@ public final class LocomotionGameTests {
         boolean[] wallSeen={false};
         boolean[] ceilingSeen={false};
 
-        helper.runAtTickTime(1,()->{
+        // Let the Hunter's first server AI tick complete its normal no-target
+        // initialization before installing the deterministic route under test.
+        helper.runAtTickTime(2,()->{
             Surface graph=new Surface(helper.getLevel());
             Surface.Route route=graph.find(start,end,false,512);
             require(route.reached()&&!route.steps().isEmpty(),
@@ -119,7 +121,9 @@ public final class LocomotionGameTests {
         BlockPos end=helper.absolutePos(new BlockPos(8,2,6));
         boolean[] sawJump={false};
 
-        helper.runAtTickTime(1,()->{
+        // Let the Hunter's first server AI tick complete its normal no-target
+        // initialization before installing the deterministic route under test.
+        helper.runAtTickTime(2,()->{
             Surface graph=new Surface(helper.getLevel());
             Surface.Route route=graph.find(start,end,false,1024);
             require(route.reached()&&!route.steps().isEmpty(),
