@@ -91,10 +91,17 @@ final class AnatomyCollision {
         return proposed.scale(safeFraction);
     }
 
+    record Movement(Vec3 requested,Vec3 allowed,Vec3 actual){}
+
     static Vec3 moveHeadLimited(Level level,Entity entity,AnatomyPose startPose,
                                 AnatomyPose endPose,Vec3 proposed){
+        return moveHeadLimitedDetailed(level,entity,startPose,endPose,proposed).actual();
+    }
+
+    static Movement moveHeadLimitedDetailed(Level level,Entity entity,AnatomyPose startPose,
+                                             AnatomyPose endPose,Vec3 proposed){
         Vec3 safe=clipTranslation(level,entity,startPose,endPose,proposed);
-        if(safe.lengthSqr()<1.0e-12)return Vec3.ZERO;
+        if(safe.lengthSqr()<1.0e-12)return new Movement(proposed,safe,Vec3.ZERO);
         Vec3 origin=entity.position();
         boolean previousNoPhysics=entity.noPhysics;
         entity.noPhysics=true;
@@ -103,7 +110,7 @@ final class AnatomyCollision {
         }finally{
             entity.noPhysics=previousNoPhysics;
         }
-        return entity.position().subtract(origin);
+        return new Movement(proposed,safe,entity.position().subtract(origin));
     }
 
     private static List<AABB> blockShapes(Level level,Entity entity,AABB bounds){
