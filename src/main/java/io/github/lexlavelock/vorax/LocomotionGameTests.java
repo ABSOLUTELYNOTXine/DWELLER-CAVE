@@ -198,6 +198,40 @@ public final class LocomotionGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace=Vorax.ID,template="empty",
+        timeoutTicks=80,batch="raymond_head_collision")
+    public static void hunterHeadCollisionUsesSolvedAnatomy(GameTestHelper helper){
+        for(int x=0;x<=8;x++)for(int z=0;z<=8;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            for(int y=2;y<=7;y++)
+                helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        helper.runAtTickTime(2,()->{
+            AnatomyPose anatomy=hunter.bodyPose().anatomy();
+            Vec3 translation=anatomy.frame().forward().scale(.8);
+            Vec3 midpoint=anatomy.require(AnatomyRegion.SKULL).worldCenter()
+                .add(translation.scale(.5));
+            BlockPos obstacle=BlockPos.containing(midpoint);
+            helper.setBlock(obstacle,Blocks.STONE.defaultBlockState());
+
+            require(!AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
+                "The world query must reject a block crossed by the solved head assembly; "+
+                    "obstacle="+obstacle+" skull="+anatomy.require(AnatomyRegion.SKULL).worldCenter());
+
+            helper.setBlock(obstacle,Blocks.AIR.defaultBlockState());
+            require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
+                "The same head translation must be clear after removing the obstacle.");
+            require(AnatomyPose.worldCollisionRegions().stream().noneMatch(region->
+                    region==AnatomyRegion.NECK||region==AnatomyRegion.TORSO||region==AnatomyRegion.WAIST),
+                "The world query must not add neck or torso to the solid head assembly.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy");
+            helper.succeed();
+        });
+    }
+
     private static void require(boolean condition,String message){
         if(!condition)throw new IllegalStateException(message);
     }
