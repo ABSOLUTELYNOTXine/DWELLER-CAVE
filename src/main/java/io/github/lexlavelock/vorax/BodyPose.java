@@ -384,6 +384,11 @@ final class BodyPose {
         }
 
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action,BodySupport.Sample support){
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,action,support,1);
+        }
+
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action,
                          BodySupport.Sample support,int swingSide){
             BodyPose base=restSkeleton(frame,posture);
