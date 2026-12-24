@@ -1401,6 +1401,14 @@ public final class Hunter extends Monster {
         return tickCount-seen.first>=required;
     }
 
+    private boolean closeWildlifeGaze(LivingEntity target){
+        Vec3 delta=target.position().subtract(position());
+        if(delta.lengthSqr()>.25)return false;
+        if(delta.lengthSqr()>1.0e-8&&getViewVector(1).dot(delta.normalize())<-.05)return false;
+        return Encounter.clear(level(),getEyePosition(),target.getEyePosition(),this)||
+            Encounter.clear(level(),getEyePosition(),target.position().add(0,.28,0),this);
+    }
+
     private boolean acquireWildlife(ServerLevel level){
         if(tickCount<nextWildlifeScan||(action()!=IDLE&&action()!=LISTEN&&action()!=SNIFF))return false;
         nextWildlifeScan=tickCount+8;
@@ -1492,7 +1500,10 @@ public final class Hunter extends Monster {
             nextWildlifeScan=tickCount+34;
             return false;
         }
-        if(seen)entityData.set(GAZE,target.getId());
+        // At contact range the view cone has no stable bearing. Keep the
+        // visual gaze only when the target is still in front and line-of-sight
+        // is clear; this does not change perception, route or prey commitment.
+        if(seen||closeWildlifeGaze(target))entityData.set(GAZE,target.getId());
         else if(entityData.get(GAZE)==target.getId())entityData.set(GAZE,-1);
 
         if(curious()){
