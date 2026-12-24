@@ -1450,151 +1450,28 @@ public final class Hunter extends Monster {
         ServerLevel l=(ServerLevel)level();
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;
         updateSocialMemory(l);
-        if(biteTarget!=null){bite();return;}
-        if(wildlifeStrikeTarget!=null){advanceWildlifeBite();return;}
-        if(phase()==Phase.HUNT&&valid(prey)&&getTarget()==prey&&held==null&&jump==null&&
-            side()==Direction.DOWN&&!prey.isInWater()&&distanceToSqr(prey)<1.98*1.98&&
-            action()!=RELEASE&&action()!=HOLD&&!isStrike(action())&&visible)
-            closeTicks=Math.min(CLOSE_TICKS,closeTicks+1);
-        else if(!isStrike(action())||prey==null||distanceToSqr(prey)>=1.98*1.98)closeTicks=0;
-        if(jump!=null&&advanceLeap())return;
-        if(obstacleJump!=null&&advanceObstacleJump())return;
+        if(advancePriorityActions())return;
         if(tickCount<landAt){lookAtPrey(valid(prey)&&see(prey));return;}
         if(tickCount>=slopeUntil)entityData.set(GRADE,0);
-        if(tickCount<blockedUntil&&phase()==Phase.HUNT&&(action()==ROARING||block!=null)){
-            if(block!=null)face(Vec3.atCenterOf(block));
-            else {
-                boolean track=valid(prey)&&see(prey);
-                lookAtPrey(track);
-                if(track){lastKnown=prey.position();face(prey.getEyePosition());if(stable())makeRoom();}
-                else if(getTarget()!=null)setTarget(null);
-            }
-            return;
-        }
+        if(handleBlockedWindow())return;
         if(obstacleJump==null&&action()!=IDLE&&tickCount>=actionUntil)act(IDLE,0);
         if(watchFor<=0)watchFor=(Vorax.WATCH.get()+random.nextInt(13))*20;
         if(held!=null){hold();return;}
-        if(action()==SNAP){
-            ServerPlayer victim=strikeTarget;
-            boolean clear=valid(victim)&&victim==prey&&getTarget()==victim&&!victim.isInWater()&&see(victim);
-            if(victim!=null)lookAtPrey(clear);
-            if(tickCount<hitAt&&clear)face(victim.position());
-            if(tickCount>=hitAt&&victim!=null){
-                strikeTarget=null;
-                if(clear&&lowPosture()&&distanceToSqr(victim)<1.98*1.98&&
-                    (side()!=Direction.DOWN||getViewVector(1).dot(victim.position().subtract(position()).normalize())>.1)&&
-                    Encounter.clear(level(),getEyePosition(),victim.position().add(0,Math.min(.67,victim.getEyeHeight()*.64),0),this)
-                    &&doHurtTarget(victim)&&!isSilent())
-                    level().playSound(null,getX(),getEyeY(),getZ(),Vorax.BITE.get(),SoundSource.HOSTILE,1.14f,.96f);
-            }
-            return;
-        }
-        if(isStrike(action())){
-            advanceStrike();
-            return;
-        }
-        strikeTarget=null;
-        if(action()==BITE)return;
-        if(action()==RELEASE){lookAtPrey(valid(prey)&&see(prey));return;}
-        if(phase()==Phase.FLEE){
-            if(curious()&&phaseAge>=80){waitForPrey();quietUntil=tickCount+200;return;}
-            if(phaseAge%8==0){
-                if(!valid(prey)&&phaseAge>=80)scan(l);
-                if(phaseAge>=80&&valid(prey)&&!prey.isInWater()&&see(prey)){
-                    target(prey);challenge();return;
-                }
-                if(!natural()&&phaseAge>=100){waitForPrey();quietUntil=tickCount+160;return;}
-                hiddenTicks=observed(l)?0:hiddenTicks+8;
-                if(natural()&&hiddenTicks>=56){discard();return;}
-            }
-            if(phaseAge<11||tickCount<withdrawUntil)return;
-            if(tickCount>=nextChoice)shade(true);
-            walk(.30);return;
-        }
+        if(handleStrikeActions())return;
+        if(handleFleePhase(l))return;
         if(tickCount<quietUntil)return;
-        // Don't change victims while listening in cover unless the original one leaves.
         if(tickCount>=nextScan&&BehaviorRules.mayAcquireReplacement(valid(prey)))scan(l);
-        if(!valid(prey)){
-            if(roaming!=null)endRoam();
-            closeTicks=0;lookAtPrey(false);
-            if(prey==null)phaseAge=0;
-            if(noPrey==0){
-                clearPath();stopMining();setTarget(null);
-                goal=ambush=null;cling=false;
-            }
-            if(++noPrey>=(natural()?200:20)){
-                if(natural())stage(Phase.FLEE);
-                else if(prey!=null)waitForPrey();
-            }
-            if(prey==null&&noPrey>=20){
-                if(wildlifeStep(l))return;
-                wanderWithoutTarget(l);
-            }
-            return;
-        }
+        if(handleMissingPrey(l))return;
         noPrey=0;
         double alert=Awareness.alert(this,prey);
-        visible=recognizes(prey,alert);if(roaming==null)lookAtPrey(visible&&phase()!=Phase.RETREAT);if(!visible)closeTicks=0;
-        // Track a patch of ground, not the velocity field of a remote player.
-        // Small steps and turning in place still count as standing one's ground.
-        if(!visible||phase()!=Phase.HUNT||prey.isInWater()||distanceToSqr(prey)>100){
-            stationary=0;anchor=null;
-        }else if(anchor==null||prey.position().distanceToSqr(anchor)>.32*.32){
-            stationary=0;anchor=prey.position();
-        }else stationary=Math.min(20,stationary+1);
-        if(visible){
-            drift=prey.position().subtract(lastKnown).scale(1.0/Math.max(1,lost+1));
-            if(drift.lengthSqr()>1)drift=Vec3.ZERO;
-            lastKnown=prey.position();lastEvidence=tickCount;lost=0;hasSeen=true;exit=null;checkExit=0;
-            scentAt=l.getGameTime();
-            if(atOpening())return;
-            breachSettle=0;
-            if(waitingForSight&&phase()==Phase.HUNT&&!opening()){stage(Phase.ROAR);return;}
-            if((phase()==Phase.HUNT||phase()==Phase.BANK)&&getTarget()!=prey&&tickCount>=nextLock){
-                setTarget(prey);nextLock=tickCount+10;
-            }
-        }else{
-            breachSettle=0;
-            if(++lost>=12&&getTarget()!=null)setTarget(null);
-            if(phase()!=Phase.RETREAT&&alert>=60&&alert<90&&tickCount%10==0&&sightLine(prey)&&block==null){
-                // A silhouette warrants turning toward a sector, without a combat lock.
-                Vec3 bearing=prey.position().subtract(position()).normalize();
-                face(position().add(bearing));
-                if(!hasSeen&&phase()==Phase.STALK)lastKnown=position().add(bearing.scale(12));
-            }
-        }
-        if(!visible&&phase()==Phase.HUNT&&tickCount%5==0&&block==null){
-            var trail=Encounter.of(l).trails.get(prey.getUUID());
-            if(trail!=null)listenFor(trail.sound);
-        }
+        if(updatePreyEvidence(l,alert))return;
         double gap=position().distanceTo(lastKnown);
-        if(phase()==Phase.RETREAT){retreat(l,gap);return;}
-        if(phase()==Phase.STANDOFF){standoff(gap);return;}
-        if(phase()==Phase.STALK){stalk(l,gap);return;}
-        if(phase()==Phase.ROAR){
-            face(lastKnown);if(phaseAge>=21)stage(Phase.HUNT);return;
-        }
         boolean swimming=prey.isInWater()&&level().containsAnyLiquid(prey.getBoundingBox().deflate(.001));
-        if(visible&&swimming&&phase()!=Phase.BANK)stage(Phase.BANK);
-        if(phase()==Phase.BANK){
-            if(visible&&!swimming){
-                if(++dryTicks>=3){stage(Phase.HUNT);patience=0;}
-            }else dryTicks=0;
-            if(phase()==Phase.BANK){
-                if(++patience>=20*Vorax.SHORE.get()||lost>=44){stage(Phase.FLEE);return;}
-                if(tickCount>=nextChoice)bank();
-                walk(.28);
-                if(intent.lengthSqr()<.001)face(lastKnown);
-                if(phaseAge%64==0&&tickCount>=voiceBusy)
-                    murmur(lastWhisper==SNARL?GROWL:SNARL,lastWhisper==SNARL?54:103);
-                return;
-            }
-        }
+        if(handleNonHuntPhase(l,gap,swimming))return;
         int memory=memoryTicks();
         boolean followingRoute=connected&&edge!=null&&tickCount-lastWalk<=2&&stalls==0&&exit==null;
         if(lost>memory&&tickCount-lastEvidence>memory&&block==null&&tickCount>=breachUntil&&
             !(followingRoute&&tickCount-lastEvidence<memory+100)){stage(Phase.FLEE);return;}
-        // Recover from the last two-handed blow before moving into the gap.
         if(action()==POUND&&block==null&&tickCount<breachUntil)return;
         if(!visible&&lost>=24&&tickCount-lastEvidence>24&&block==null&&tickCount>=breachUntil&&
             (edge==null&&path.isEmpty()||action()==LISTEN||action()==SNIFF)&&sense(l))return;
@@ -1604,20 +1481,15 @@ public final class Hunter extends Monster {
             if(beginRetreat(gap))return;
         }
         if(visible&&getTarget()==prey&&!swimming&&startLeap())return;
-        // An upright hunter strikes down with its hands. Keep the existing
-        // reach even when its eyes are high above a crouching player.
         if(visible&&gap<(lowPosture()?1.93:2.04)&&Math.abs(Math.min(getEyeY(),getY()+2.34)-prey.getEyeY())<1.85){
             stopMining();clearPath();face(prey.position());
             if(action()==IDLE&&stable()&&makeRoom())return;
             if(tickCount>=attackAt&&!swimming&&getTarget()==prey&&action()==IDLE)attack();
             return;
         }
-        // Carry the chase through short blind turns. Never start another
-        // scream after losing the trail or while waiting at a barricade.
         if(!waitingForSight&&(visible&&getTarget()==prey||lost<18&&followingRoute)&&
             action()==IDLE&&block==null&&!opening()&&phaseAge>=3&&tickCount>=nextCry&&
             tickCount-lastWalk<=2&&hasRunway(gap))vocal(CHASE);
-        // A breath can betray a close, searching hunter without giving it a target.
         if(!visible&&lost>10&&gap<9&&distanceToSqr(prey)<81&&block==null&&tickCount>=nearAt)
             murmur(NEARBY,162);
         if(tickCount>=styleUntil){
@@ -1638,8 +1510,6 @@ public final class Hunter extends Monster {
         }
         if(block!=null)stopMining();
         if(!visible&&lost>20&&tickCount-lastEvidence>20&&tickCount>=breachUntil){
-            // Reach the turn before searching. Cutting this short by two
-            // blocks hides the next stretch of tunnel behind the inside wall.
             if(tickCount>=checkExit&&(gap<.95||unreachable>1||exit!=null||edge==null&&path.isEmpty()&&gap<2.25))
                 sweep();
             if(exit!=null)goal=exit;
@@ -1647,8 +1517,6 @@ public final class Hunter extends Monster {
         boolean open=visible&&side()==Direction.DOWN&&!lowPosture()&&block==null&&ambush==null&&
             action()==IDLE&&!bracing()&&entry()==0&&grade()==0;
         if(open&&body()==LOOM&&gap>9&&stable()&&phaseAge>=9&&tickCount>=nextBound){
-            // A short gallop on a clear straightaway. Reconsider only
-            // after a cooldown, never reroll for each path cell.
             nextBound=tickCount+62+random.nextInt(51);
             if(random.nextFloat()<.64f)untilBound=tickCount+25+random.nextInt(18);
         }
@@ -1663,6 +1531,149 @@ public final class Hunter extends Monster {
                 intent=intent.normalize().scale(spare);
         }
     }
+
+    private boolean advancePriorityActions(){
+        if(biteTarget!=null){bite();return true;}
+        if(wildlifeStrikeTarget!=null){advanceWildlifeBite();return true;}
+        if(phase()==Phase.HUNT&&valid(prey)&&getTarget()==prey&&held==null&&jump==null&&
+            side()==Direction.DOWN&&!prey.isInWater()&&distanceToSqr(prey)<1.98*1.98&&
+            action()!=RELEASE&&action()!=HOLD&&!isStrike(action())&&visible)
+            closeTicks=Math.min(CLOSE_TICKS,closeTicks+1);
+        else if(!isStrike(action())||prey==null||distanceToSqr(prey)>=1.98*1.98)closeTicks=0;
+        if(jump!=null&&advanceLeap())return true;
+        return obstacleJump!=null&&advanceObstacleJump();
+    }
+
+    private boolean handleBlockedWindow(){
+        if(tickCount>=blockedUntil||phase()!=Phase.HUNT||(action()!=ROARING&&block==null))return false;
+        if(block!=null)face(Vec3.atCenterOf(block));
+        else {
+            boolean track=valid(prey)&&see(prey);
+            lookAtPrey(track);
+            if(track){lastKnown=prey.position();face(prey.getEyePosition());if(stable())makeRoom();}
+            else if(getTarget()!=null)setTarget(null);
+        }
+        return true;
+    }
+
+    private boolean handleStrikeActions(){
+        if(action()==SNAP){
+            ServerPlayer victim=strikeTarget;
+            boolean clear=valid(victim)&&victim==prey&&getTarget()==victim&&!victim.isInWater()&&see(victim);
+            if(victim!=null)lookAtPrey(clear);
+            if(tickCount<hitAt&&clear)face(victim.position());
+            if(tickCount>=hitAt&&victim!=null){
+                strikeTarget=null;
+                if(clear&&lowPosture()&&distanceToSqr(victim)<1.98*1.98&&
+                    (side()!=Direction.DOWN||getViewVector(1).dot(victim.position().subtract(position()).normalize())>.1)&&
+                    Encounter.clear(level(),getEyePosition(),victim.position().add(0,Math.min(.67,victim.getEyeHeight()*.64),0),this)
+                    &&doHurtTarget(victim)&&!isSilent())
+                    level().playSound(null,getX(),getEyeY(),getZ(),Vorax.BITE.get(),SoundSource.HOSTILE,1.14f,.96f);
+            }
+            return true;
+        }
+        if(isStrike(action())){advanceStrike();return true;}
+        strikeTarget=null;
+        if(action()==BITE)return true;
+        if(action()==RELEASE){lookAtPrey(valid(prey)&&see(prey));return true;}
+        return false;
+    }
+
+    private boolean handleFleePhase(ServerLevel level){
+        if(phase()!=Phase.FLEE)return false;
+        if(curious()&&phaseAge>=80){waitForPrey();quietUntil=tickCount+200;return true;}
+        if(phaseAge%8==0){
+            if(!valid(prey)&&phaseAge>=80)scan(level);
+            if(phaseAge>=80&&valid(prey)&&!prey.isInWater()&&see(prey)){
+                target(prey);challenge();return true;
+            }
+            if(!natural()&&phaseAge>=100){waitForPrey();quietUntil=tickCount+160;return true;}
+            hiddenTicks=observed(level)?0:hiddenTicks+8;
+            if(natural()&&hiddenTicks>=56){discard();return true;}
+        }
+        if(phaseAge<11||tickCount<withdrawUntil)return true;
+        if(tickCount>=nextChoice)shade(true);
+        walk(.30);
+        return true;
+    }
+
+    private boolean handleMissingPrey(ServerLevel level){
+        if(valid(prey))return false;
+        if(roaming!=null)endRoam();
+        closeTicks=0;lookAtPrey(false);
+        if(prey==null)phaseAge=0;
+        if(noPrey==0){
+            clearPath();stopMining();setTarget(null);
+            goal=ambush=null;cling=false;
+        }
+        if(++noPrey>=(natural()?200:20)){
+            if(natural())stage(Phase.FLEE);
+            else if(prey!=null)waitForPrey();
+        }
+        if(prey==null&&noPrey>=20){
+            if(wildlifeStep(level))return true;
+            wanderWithoutTarget(level);
+        }
+        return true;
+    }
+
+    private boolean updatePreyEvidence(ServerLevel level,double alert){
+        visible=recognizes(prey,alert);if(roaming==null)lookAtPrey(visible&&phase()!=Phase.RETREAT);if(!visible)closeTicks=0;
+        if(!visible||phase()!=Phase.HUNT||prey.isInWater()||distanceToSqr(prey)>100){
+            stationary=0;anchor=null;
+        }else if(anchor==null||prey.position().distanceToSqr(anchor)>.32*.32){
+            stationary=0;anchor=prey.position();
+        }else stationary=Math.min(20,stationary+1);
+        if(visible){
+            drift=prey.position().subtract(lastKnown).scale(1.0/Math.max(1,lost+1));
+            if(drift.lengthSqr()>1)drift=Vec3.ZERO;
+            lastKnown=prey.position();lastEvidence=tickCount;lost=0;hasSeen=true;exit=null;checkExit=0;
+            scentAt=level.getGameTime();
+            if(atOpening())return true;
+            breachSettle=0;
+            if(waitingForSight&&phase()==Phase.HUNT&&!opening()){stage(Phase.ROAR);return true;}
+            if((phase()==Phase.HUNT||phase()==Phase.BANK)&&getTarget()!=prey&&tickCount>=nextLock){
+                setTarget(prey);nextLock=tickCount+10;
+            }
+        }else{
+            breachSettle=0;
+            if(++lost>=12&&getTarget()!=null)setTarget(null);
+            if(phase()!=Phase.RETREAT&&alert>=60&&alert<90&&tickCount%10==0&&sightLine(prey)&&block==null){
+                Vec3 bearing=prey.position().subtract(position()).normalize();
+                face(position().add(bearing));
+                if(!hasSeen&&phase()==Phase.STALK)lastKnown=position().add(bearing.scale(12));
+            }
+        }
+        if(!visible&&phase()==Phase.HUNT&&tickCount%5==0&&block==null){
+            var trail=Encounter.of(level).trails.get(prey.getUUID());
+            if(trail!=null)listenFor(trail.sound);
+        }
+        return false;
+    }
+
+    private boolean handleNonHuntPhase(ServerLevel level,double gap,boolean swimming){
+        if(phase()==Phase.RETREAT){retreat(level,gap);return true;}
+        if(phase()==Phase.STANDOFF){standoff(gap);return true;}
+        if(phase()==Phase.STALK){stalk(level,gap);return true;}
+        if(phase()==Phase.ROAR){face(lastKnown);if(phaseAge>=21)stage(Phase.HUNT);return true;}
+        if(visible&&swimming&&phase()!=Phase.BANK)stage(Phase.BANK);
+        if(phase()==Phase.BANK){
+            if(visible&&!swimming){
+                if(++dryTicks>=3){stage(Phase.HUNT);patience=0;}
+            }else dryTicks=0;
+            if(phase()==Phase.BANK){
+                if(++patience>=20*Vorax.SHORE.get()||lost>=44){stage(Phase.FLEE);return true;}
+                if(tickCount>=nextChoice)bank();
+                walk(.28);
+                if(intent.lengthSqr()<.001)face(lastKnown);
+                if(phaseAge%64==0&&tickCount>=voiceBusy)
+                    murmur(lastWhisper==SNARL?GROWL:SNARL,lastWhisper==SNARL?54:103);
+                return true;
+            }
+        }
+        return false;
+    }
+
     // A repeat call needs a few strides before the next attack, or the
     // first syllable gets cut off by a bite. The initial roar is independent.
     private boolean hasRunway(double gap){
