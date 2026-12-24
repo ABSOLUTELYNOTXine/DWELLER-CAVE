@@ -2756,7 +2756,8 @@ public final class Hunter extends Monster {
         return phase()==Phase.HUNT||phase()==Phase.STALK||phase()==Phase.FLEE||phase()==Phase.BANK;
     }
     private boolean startObstacleJump(){
-        boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1;
+        boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1||
+            edge==null&&!path.isEmpty()&&path.peekFirst().face()==Direction.DOWN&&path.peekFirst().grade()==1;
         boolean stableLaunch=preparedRise
             ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
             :stable();
