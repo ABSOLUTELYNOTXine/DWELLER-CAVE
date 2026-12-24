@@ -306,36 +306,37 @@ public final class MultipartProbeGameTests {
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
     public static void caveEchoTravelsAroundCornerButNotThroughWall(GameTestHelper helper) {
         ServerLevel testLevel=helper.getLevel();
+        BlockPos chamberOffset=new BlockPos(64,0,64);
         // GameTest structures may begin near a chunk edge. Explicitly load the
         // entire artificial cave before testing a sound path that must not
         // force-load chunks in normal gameplay.
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
-            testLevel.getChunkAt(helper.absolutePos(new BlockPos(x,3,z)));
+            testLevel.getChunkAt(helper.absolutePos(chamberOffset.offset(x,3,z)));
         // The GameTest template is placed in natural terrain. Carve the
         // interior first so the only acoustic route is the deliberate gap.
         for(int x=1;x<12;x++)for(int y=2;y<=5;y++)for(int z=1;z<12;z++)
-            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(x,y,z),Blocks.AIR.defaultBlockState());
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
-            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(x,1,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(x,6,z),Blocks.STONE.defaultBlockState());
         }
         for(int y=2;y<=5;y++)for(int i=0;i<=12;i++){
-            helper.setBlock(new BlockPos(0,y,i),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(12,y,i),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(i,y,0),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(i,y,12),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(0,y,i),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(12,y,i),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(i,y,0),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(i,y,12),Blocks.STONE.defaultBlockState());
         }
         // The divider blocks direct travel but has one opening around the corner.
         for(int y=2;y<=5;y++)for(int z=1;z<=11;z++)if(z!=10)
-            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(chamberOffset.offset(6,y,z),Blocks.STONE.defaultBlockState());
 
         helper.runAtTickTime(1,()->{
             ServerLevel level=helper.getLevel();
-            Vec3 source=helper.absolutePos(new BlockPos(2,3,5)).getCenter();
-            BlockPos listener=helper.absolutePos(new BlockPos(10,3,5));
+            Vec3 source=helper.absolutePos(chamberOffset.offset(2,3,5)).getCenter();
+            BlockPos listener=helper.absolutePos(chamberOffset.offset(10,3,5));
             var openField=CaveAcoustics.flood(level,source,24,8192);
-            BlockPos opening=helper.absolutePos(new BlockPos(6,3,10));
-            BlockPos direct=helper.absolutePos(new BlockPos(6,3,5));
+            BlockPos opening=helper.absolutePos(chamberOffset.offset(6,3,10));
+            BlockPos direct=helper.absolutePos(chamberOffset.offset(6,3,5));
             BlockPos sourceBlock=BlockPos.containing(source);
             require(level.getBlockState(sourceBlock).isAir()&&level.getBlockState(listener).isAir(),
                 "The source and listener cells must be carved out as air.");
@@ -348,8 +349,14 @@ public final class MultipartProbeGameTests {
             require(!openField.contains(direct),
                 "The direct blocked divider cell must not become acoustically passable.");
 
-            for(int y=2;y<=5;y++)
-                helper.setBlock(new BlockPos(6,y,10),Blocks.STONE.defaultBlockState());
+            for(int y=2;y<=5;y++){
+                BlockPos seal=chamberOffset.offset(6,y,10);
+                helper.setBlock(seal,Blocks.STONE.defaultBlockState());
+                BlockPos absoluteSeal=helper.absolutePos(seal);
+                require(!level.getBlockState(absoluteSeal)
+                        .getCollisionShape(level,absoluteSeal).isEmpty(),
+                    "Every cell in the acoustic divider must be solid after sealing: "+absoluteSeal);
+            }
             var sealedField=CaveAcoustics.flood(level,source,80,8192);
             require(!sealedField.contains(listener),
                 "A sealed divider must stop the acoustic path instead of transmitting through solid blocks.");
@@ -555,6 +562,9 @@ public final class MultipartProbeGameTests {
             require(hunter.hasLocomotionGoal(end),
                 "The Hunter must retain the requested route after no-target initialization: "+hunter.locomotionDebug());
             routeSummary[0]=route.steps().toString();
+            require(hunter.side()==Direction.DOWN,
+                "The traversal must begin on the floor before it records route progress.");
+            observedFaces.add(hunter.side());
             active[0]=true;
         });
 
