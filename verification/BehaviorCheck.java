@@ -5,6 +5,7 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -314,7 +315,7 @@ public final class BehaviorCheck {
 
         Quaternionf bridgeJoint=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
         Vector3f bridgeOffset=new Vector3f(0,-1/12f,10/12f);
-        Vector3f bridgeTail=new Vector3f(0,-1/12f,-3.5/12f);
+        Vector3f bridgeTail=new Vector3f(0,-1/12f,-3.5f/12f);
         bridgeJoint.transform(bridgeTail);
         bridgeOffset.add(bridgeTail);
         skullOrientation.transform(bridgeOffset);
