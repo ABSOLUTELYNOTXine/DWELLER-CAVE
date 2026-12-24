@@ -99,14 +99,14 @@ final class AnatomyPose {
 
         Vec3 muzzleOffset=new Vec3(0,-2/12.0,7/12.0);
         addPoint(regions,frame,supportRotation,AnatomyRegion.MUZZLE,headPivot,
-            skullCenter.add(rotate(skullLocal,muzzleOffset)),skullLocal);
+            headPivot.add(rotate(skullLocal,muzzleOffset)),skullLocal);
 
         Quaternionf bridgeJoint=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
         Quaternionf bridgeLocal=new Quaternionf(skullLocal).mul(bridgeJoint).normalize();
         Vec3 bridgeOffset=new Vec3(0,-1/12.0,10/12.0).add(
             rotate(bridgeJoint,new Vec3(0,-1/12.0,-3.5/12.0)));
         addPoint(regions,frame,supportRotation,AnatomyRegion.BRIDGE,headPivot,
-            skullCenter.add(rotate(skullLocal,bridgeOffset)),bridgeLocal);
+            headPivot.add(rotate(skullLocal,bridgeOffset)),bridgeLocal);
 
         return new AnatomyPose(frame,regions);
     }
