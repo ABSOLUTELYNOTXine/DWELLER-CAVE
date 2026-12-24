@@ -4,6 +4,7 @@ import java.lang.reflect.Method;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -14,6 +15,8 @@ import org.joml.Matrix4f;
 
 /** Optional client integrations. Do not link either mod from a common class. */
 final class ClientEffects {
+    private static final DustParticleOptions BUILT_IN_BLOOD_DRIP=
+        new DustParticleOptions(new org.joml.Vector3f(.48f,.012f,.025f),.42f);
     static int drips, suppressed;
     private static Method handle,remove;
     private static final java.util.WeakHashMap<net.minecraft.world.entity.player.Player,Integer> recoveries=new java.util.WeakHashMap<>();
@@ -86,10 +89,14 @@ final class ClientEffects {
         var game=Minecraft.getInstance();
         if(!h.isAlive()||game.isPaused()||game.level!=h.level()||
            game.gameRenderer.getMainCamera().getPosition().distanceToSqr(motion.pos)>28*28||
-           game.options.particles().get()==net.minecraft.client.ParticleStatus.MINIMAL||
-           Drops.type==null)return;
+           game.options.particles().get()==net.minecraft.client.ParticleStatus.MINIMAL)return;
         var tip=jaw.transformPosition(motion.look.set((seed%2==0?1:-1)*.137f,-.079f,.451f));
         Vec3 at=motion.pos.add(tip.x,tip.y,tip.z);
+        if(Drops.type==null){
+            game.level.addParticle(BUILT_IN_BLOOD_DRIP,at.x,at.y,at.z,0,-.035,0);
+            drips++;
+            return;
+        }
         try{
             Object cfg=Drops.config.invoke(null);
             if(cfg==null||!(boolean)Drops.enabled.invoke(cfg)||!(boolean)Drops.dripping.invoke(cfg))return;
@@ -101,6 +108,8 @@ final class ClientEffects {
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
             Drops.type=null;
             warn("Simple Blood",ex);
+            game.level.addParticle(BUILT_IN_BLOOD_DRIP,at.x,at.y,at.z,0,-.035,0);
+            drips++;
         }
     }
 }

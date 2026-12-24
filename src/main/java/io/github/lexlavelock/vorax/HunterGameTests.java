@@ -45,8 +45,8 @@ public final class HunterGameTests {
         hunter.setNoAi(true);
         hunter.setNoGravity(true);
         hunter.setNoGravity(true);
-        hunter.setYRot(90.0F);
-        hunter.setYHeadRot(90.0F);
+        hunter.setYRot(-90.0F);
+        hunter.setYHeadRot(-90.0F);
 
         helper.runAtTickTime(1, () -> {
             hunter.setOnGround(true);
@@ -106,13 +106,13 @@ public final class HunterGameTests {
             furthestX[0]=Math.max(furthestX[0],hunter.getX());
             if(hunter.action()==Hunter.OBSTACLE_JUMP){
                 sawJump[0]=true;
-                if(!hunter.onGround())throwWhileAirborne[0]=true;
-            }else if(throwWhileAirborne[0]&&!hunter.onGround()){
+                if(!hunter.hasSupportAtAnchor())throwWhileAirborne[0]=true;
+            }else if(throwWhileAirborne[0]&&!hunter.hasSupportAtAnchor()){
                 prematureExit[0]=true;
             }
             if(hunter.action()==Hunter.LAND){
                 sawLanding[0]=true;
-                if(hunter.onGround())landedOnBlock[0]=true;
+                if(hunter.hasSupportAtAnchor())landedOnBlock[0]=true;
             }
             if(trace.length()<6000&&hunter.tickCount%4==0)
                 trace.append(" t=").append(hunter.tickCount)
@@ -141,6 +141,8 @@ public final class HunterGameTests {
                 "The procedural throw pose must remain active during the entire unsupported flight: "+state);
             require(sawLanding[0]&&landedOnBlock[0],
                 "The throw state may end only after actual support contact with a block: "+state);
+            require(hunter.getX()>farWallX+.5,
+                "The Hunter must finish beyond the far side of the obstacle: "+state);
             require(Math.abs(hunter.getY()-startY)<.22,
                 "The Hunter did not settle back onto its original landing floor at "+startY+": "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise");

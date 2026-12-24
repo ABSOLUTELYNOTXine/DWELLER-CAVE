@@ -407,6 +407,16 @@ public final class Hunter extends Monster {
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
     int embeddedArrowCount(){return anatomicalArrows.size();}
     boolean obstacleJumpActive(){return obstacleJump!=null;}
+    boolean hasSupportAtAnchor(){
+        double supportY=supportingSurfaceY(getX(),getZ(),getY());
+        return Double.isFinite(supportY)&&Math.abs(getY()-supportY)<=.075;
+    }
+    private boolean atPlannedObstacleLanding(double x,double z,double supportY){
+        if(obstacleJump==null||!Double.isFinite(supportY))return false;
+        Vec3 landing=obstacleJump.end();
+        double dx=x-landing.x,dz=z-landing.z;
+        return dx*dx+dz*dz<=.75*.75&&Math.abs(supportY-landing.y)<=.075;
+    }
 
     private AnatomyPose.RayHit clearHeadHit(Entity actor,Vec3 start,Vec3 end){
         AnatomyPose.RayHit hit=pickHeadCollider(start,end).orElse(null);
@@ -2601,7 +2611,7 @@ public final class Hunter extends Monster {
             ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
             :stable();
         if(destination==null||obstacleJump!=null||jump!=null||!locomotionJumpPhase()||side()!=Direction.DOWN||
-            !onGround()||action()!=IDLE||!stableLaunch||!upright()||block!=null||
+            !hasSupportAtAnchor()||action()!=IDLE||!stableLaunch||!upright()||block!=null||
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
             tickCount<landAt||tickCount<nextObstacleJump)return false;
         goal=destination;
@@ -2627,8 +2637,11 @@ public final class Hunter extends Monster {
     }
     private boolean advanceObstacleJump(){
         if(obstacleJump==null)return false;
-        if(!onGround())obstacleJumpLeftGround=true;
-        if(obstacleJumpLeftGround&&onGround()&&obstacleJumpVelocity.y<=0){
+        if(!hasSupportAtAnchor())obstacleJumpLeftGround=true;
+        double supportY=supportingSurfaceY(getX(),getZ(),getY());
+        boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
+            hasSupportAtAnchor()&&atPlannedObstacleLanding(getX(),getZ(),supportY);
+        if(landed){
             obstacleJump=null;obstacleJumpAge=0;
             obstacleJumpVelocity=Vec3.ZERO;obstacleJumpLeftGround=false;
             falling=0;clearPath();blockedRouteTicks=0;
@@ -2790,9 +2803,10 @@ public final class Hunter extends Monster {
             }
             if(obstacleJump!=null&&obstacleJumpLeftGround&&
                     obstacleJumpVelocity.y<=0&&step.y<0){
-                double landingY=supportingSurfaceY(origin.x+step.x,origin.z+step.z,origin.y);
-                if(Double.isFinite(landingY)&&origin.y>=landingY-.02&&
-                        origin.y+step.y<=landingY)
+                double landingX=origin.x+step.x,landingZ=origin.z+step.z;
+                double landingY=supportingSurfaceY(landingX,landingZ,origin.y);
+                if(atPlannedObstacleLanding(landingX,landingZ,landingY)&&
+                        origin.y>=landingY-.02&&origin.y+step.y<=landingY)
                     step=step.with(Direction.Axis.Y,landingY-origin.y);
             }
             updateBodyPose(step);
@@ -2830,7 +2844,7 @@ public final class Hunter extends Monster {
         if(obstacleJump!=null){
             double supportY=supportingSurfaceY(getX(),getZ(),getY());
             boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
-                Double.isFinite(supportY)&&Math.abs(getY()-supportY)<=.075;
+                hasSupportAtAnchor()&&atPlannedObstacleLanding(getX(),getZ(),supportY);
             setOnGround(landed);
         }else{
             setOnGround(surface==Direction.DOWN&&sturdy(blockPosition().below(),Direction.UP));
