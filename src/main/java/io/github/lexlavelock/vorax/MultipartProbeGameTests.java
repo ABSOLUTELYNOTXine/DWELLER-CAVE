@@ -618,7 +618,8 @@ public final class MultipartProbeGameTests {
                 " playerTarget="+hunter.getTarget()+" phase="+hunter.phase()+
                 " action="+hunter.action()+" report="+hunter.report();
             require(hunter.gazeId()==prey.getId(),
-                "The synchronized gaze must track the selected wildlife entity; "+gazeState);
+                "The synchronized gaze must track the selected wildlife entity; "+gazeState+
+                " perception={"+acquisitionState+"}");
         });
 
         helper.runAtTickTime(245,()->{
