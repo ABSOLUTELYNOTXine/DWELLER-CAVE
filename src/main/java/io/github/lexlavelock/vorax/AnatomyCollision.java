@@ -130,6 +130,7 @@ final class AnatomyCollision {
         }finally{
             entity.noPhysics=previousNoPhysics;
         }
+        if(entity instanceof Hunter hunter)hunter.refreshHeadCollisionBox();
         return new Movement(proposed,safe,entity.position().subtract(origin),result.contact());
     }
 
@@ -175,6 +176,7 @@ final class AnatomyCollision {
         }finally{
             entity.noPhysics=previousNoPhysics;
         }
+        if(entity instanceof Hunter hunter)hunter.refreshHeadCollisionBox();
         return entity.position().subtract(origin);
     }
 

@@ -387,10 +387,10 @@ public final class Hunter extends Monster {
         xpReward=35;
         headColliderReady=true;
         noPhysics=true;
-        updateHeadCollisionBox();
+        refreshHeadCollisionBox();
     }
 
-    private void updateHeadCollisionBox(){
+    void refreshHeadCollisionBox(){
         if(headColliderReady)setBoundingBox(anatomyPose().headCollider().worldBounds());
     }
 
@@ -791,6 +791,16 @@ public final class Hunter extends Monster {
         setYHeadRot(Mth.approachDegrees(getYHeadRot(),a,33f));
         yBodyRot=Mth.approachDegrees(yBodyRot,getYRot(),14f);
     }
+    boolean headAlignedForJump(Vec3 target){
+        if(target==null)return false;
+        Vec3 desired=target.subtract(position()).multiply(1,0,1);
+        if(desired.horizontalDistanceSqr()<.001)return false;
+        org.joml.Vector3f axis=anatomyPose().headCollider().worldOrientation()
+            .transform(new org.joml.Vector3f(0,0,1));
+        Vec3 facing=new Vec3(axis.x,0,axis.z);
+        if(facing.horizontalDistanceSqr()<1.0e-8)return false;
+        return facing.normalize().dot(desired.normalize())>=Math.cos(Math.toRadians(18.0));
+    }
     private VisionModel.Zone visionZone(Vec3 target){
         BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
         float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
@@ -868,14 +878,14 @@ public final class Hunter extends Monster {
         if(isAlive()){
             if(!level().isClientSide){
                 updateBodyPose();
-                updateHeadCollisionBox();
+                refreshHeadCollisionBox();
                 ServerLevel serverLevel=(ServerLevel)level();
                 anatomicalArrows.tickServer(this,serverLevel);
                 CompoundTag snapshot=anatomicalArrows.snapshot(serverLevel);
                 if(!snapshot.equals(entityData.get(EMBEDDED_ARROWS)))
                     entityData.set(EMBEDDED_ARROWS,snapshot);
             }else{
-                updateHeadCollisionBox();
+                refreshHeadCollisionBox();
                 anatomicalArrows.tickClient(this,entityData.get(EMBEDDED_ARROWS));
             }
         }
@@ -2595,6 +2605,9 @@ public final class Hunter extends Monster {
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
             tickCount<landAt||tickCount<nextObstacleJump)return false;
         goal=destination;
+        Vec3 jumpAim=Vec3.atCenterOf(destination);
+        face(jumpAim);
+        if(!headAlignedForJump(jumpAim))return false;
         ObstacleJump plan=ObstacleJump.find(this,destination);
         if(plan==null){nextObstacleJump=tickCount+5;return false;}
         Vec3 first=plan.at(1);
@@ -2813,7 +2826,7 @@ public final class Hunter extends Monster {
             (body()==LOW||body()==BENT)&&roof(blockPosition())!=0)mark=pullMark();
         if(mark!=pullMark())entityData.set(PULL_MARK,mark);
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
-        updateHeadCollisionBox();
+        refreshHeadCollisionBox();
         if(obstacleJump!=null){
             double supportY=supportingSurfaceY(getX(),getZ(),getY());
             boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&

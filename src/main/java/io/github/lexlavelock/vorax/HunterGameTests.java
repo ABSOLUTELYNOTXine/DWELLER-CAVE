@@ -45,6 +45,8 @@ public final class HunterGameTests {
         hunter.setNoAi(true);
         hunter.setNoGravity(true);
         hunter.setNoGravity(true);
+        hunter.setYRot(90.0F);
+        hunter.setYHeadRot(90.0F);
 
         helper.runAtTickTime(1, () -> {
             hunter.setOnGround(true);
@@ -93,7 +95,13 @@ public final class HunterGameTests {
         StringBuilder trace=new StringBuilder();
 
         helper.onEachTick(()->{
-            if(!started[0])return;
+            if(!started[0]){
+                if(hunter.tickCount>=2){
+                    hunter.setOnGround(true);
+                    started[0]=hunter.startObstacleJump(destination);
+                }
+                return;
+            }
             highestY[0]=Math.max(highestY[0],hunter.getY());
             furthestX[0]=Math.max(furthestX[0],hunter.getX());
             if(hunter.action()==Hunter.OBSTACLE_JUMP){
@@ -116,12 +124,6 @@ public final class HunterGameTests {
         helper.runAtTickTime(2,()->{
             hunter.stage(Hunter.Phase.HUNT);
             hunter.setOnGround(true);
-            ObstacleJump.Result plan=ObstacleJump.findDetailed(hunter,destination);
-            require(plan.plan()!=null,
-                "The one-block obstacle must admit a jump plan: "+plan.rejection());
-            require(hunter.startObstacleJump(destination),
-                "The live locomotion controller rejected its validated jump: "+hunter.locomotionDebug());
-            started[0]=true;
         });
 
         helper.runAtTickTime(48,()->{
@@ -643,7 +645,14 @@ public final class HunterGameTests {
         helper.runAtTickTime(2,()->{
             AnatomyPose pose=hunter.anatomyPose();
             AnatomyPose.HeadCollider head=pose.headCollider();
-            AABB root=hunter.getBoundingBox();
+            Vec3 translation=pose.frame().forward().scale(.12);
+            AABB oldBodyEnvelope=null;
+            for(AnatomyRegion region:AnatomyRegion.all()){
+                AnatomyPose.PartPose part=pose.require(region);
+                if(part.geometry().depth()<=0)continue;
+                AABB partBounds=part.worldBounds();
+                oldBodyEnvelope=oldBodyEnvelope==null?partBounds:oldBodyEnvelope.minmax(partBounds);
+            }
             BlockPos[] softBlock={null};
             for(AnatomyRegion region:AnatomyRegion.all()){
                 if(region==AnatomyRegion.SKULL||region==AnatomyRegion.MUZZLE||
@@ -651,16 +660,17 @@ public final class HunterGameTests {
                 AnatomyPose.PartPose part=pose.require(region);
                 BlockPos candidate=BlockPos.containing(part.worldCenter());
                 AABB bounds=new AABB(candidate);
-                if(root.intersects(bounds)&&!AnatomyGeometry.intersectsAabb(
-                    head.geometry(),head.worldCenter(),head.worldOrientation(),bounds)){
+                if(oldBodyEnvelope!=null&&oldBodyEnvelope.intersects(bounds)&&
+                    !AnatomyGeometry.intersectsAabb(head.geometry(),head.worldCenter(),
+                        head.worldOrientation(),bounds)&&
+                    !head.sweptIntersects(head.translated(translation),bounds)){
                     softBlock[0]=candidate;
                     break;
                 }
             }
             require(softBlock[0]!=null,
-                "A soft anatomy voxel inside the old body envelope but outside the head OBB must be found.");
+                "A soft anatomy voxel inside the former body envelope but outside the head sweep must be found.");
             helper.getLevel().setBlock(softBlock[0],Blocks.STONE.defaultBlockState(),3);
-            Vec3 translation=pose.frame().forward().scale(.12);
             require(AnatomyCollision.headPathClearForMovement(
                 helper.getLevel(),hunter,pose,translation),
                 "A block touching only soft body geometry must not obstruct the head collider.");

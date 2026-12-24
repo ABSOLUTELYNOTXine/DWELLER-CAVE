@@ -58,6 +58,8 @@ record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,Vec3 launchVelocity,do
         if(routeDistance<2.2||routeDistance>40)
             return new Result(null,"route-distance: "+routeDistance);
         direction=direction.normalize();
+        if(!hunter.headAlignedForJump(destination))
+            return new Result(null,"head-not-aligned-with-jump-direction");
 
         Vec3 rayStart=start.add(0,.42,0);
         Vec3 rayEnd=destination.add(0,.42,0);
