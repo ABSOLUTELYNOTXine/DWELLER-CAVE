@@ -332,6 +332,7 @@ public final class Hunter extends Monster {
     private static final Phase[] PHASES=Phase.values();
     private int phaseAge,watchFor,attackAt,nextGrab,nextScan,nextPlan,nextChoice,lost,noPrey,patience,dryTicks;
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
+    private Vec3 lastHeadRequested=Vec3.ZERO,lastHeadAllowed=Vec3.ZERO,lastHeadActual=Vec3.ZERO;
     private final SocialMemory socialMemory=new SocialMemory();
     private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
     private boolean gentleRelease,gentleEscape,doorGentle;
@@ -495,8 +496,9 @@ public final class Hunter extends Monster {
             " goal="+goal+" targetSupport="+support+" planned="+planned+" edge="+edge+
             " next="+path.peekFirst()+" remainingSteps="+path.size()+" connected="+connected+
             " visible="+visible+" blockPos="+blockPosition()+" intent="+intent+
-            " stalls="+stalls+" blocked="+blockedRouteTicks+" noPrey="+noPrey+
-            " obstacleJumpAge="+obstacleJumpAge;
+            " headRequested="+lastHeadRequested+" headAllowed="+lastHeadAllowed+
+            " headActual="+lastHeadActual+" stalls="+stalls+" blocked="+blockedRouteTicks+
+            " noPrey="+noPrey+" obstacleJumpAge="+obstacleJumpAge;
     }
 
     @Override public EntityDimensions getDimensions(Pose pose){return SIZE[body()];}
@@ -2318,20 +2320,21 @@ public final class Hunter extends Monster {
     }
     @Override public void travel(Vec3 input){
         if(level().isClientSide){calculateEntityAnimation(true);return;}
+        AnatomyPose movementStartPose=bodyPose().anatomy();
         Direction surface=edge==null?side():edge.face();
         // Keep the wall through the last unsupported fraction of a
         // crossing. Switching to upright on selection of the floor node
         // made the model stand on air before it reached the bank.
         if(surface==Direction.DOWN&&edge!=null&&side().getAxis().isHorizontal()&&edge.grade()==0&&
-            WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.04,0))&&
             sturdy(blockPosition().relative(side()),side().getOpposite()))surface=side();
         if(!isAlive()||isNoAi())intent=Vec3.ZERO;
         if(edge==null&&surface!=Direction.DOWN){
             var contact=blockPosition().relative(surface);
-            if(!level().getBlockState(contact).isFaceSturdy(level(),contact,surface.getOpposite())||
-                !WorldCollision.noBlockCollision(level(),this,getBoundingBox().deflate(.04,0,.04).move(0,-.035,0)))surface=Direction.DOWN;
+            if(!level().getBlockState(contact).isFaceSturdy(level(),contact,surface.getOpposite()))
+                surface=Direction.DOWN;
         }
-        if(jump==null&&obstacleJump==null&&surface==Direction.DOWN&&edge==null&&WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.06,0))){
+        if(jump==null&&obstacleJump==null&&surface==Direction.DOWN&&edge==null&&
+            !sturdy(blockPosition().below(),Direction.UP)){
             falling=Math.max(-.72,falling-.08);intent=new Vec3(0,falling,0);
         }else falling=0;
         if(edge==null||jump!=null||obstacleJump!=null||block!=null||tickCount>lowerUntil+18)cancelEntry();
@@ -2339,6 +2342,8 @@ public final class Hunter extends Monster {
                 (rimAge()<=LET_GO+STAGGER&&(!sturdy(rimBlock(rimLead()),rimDirection())||!sturdy(rimBlock(-rimLead()),Direction.UP)||
                 intent.dot(Vec3.atLowerCornerOf(rimDirection().getNormal()))<-.001))))entityData.set(RIM_INFO,-1);
         fit(intent,surface);
+        AnatomyPose movementEndPose=movementStartPose.rebasedTo(
+            BodyFrame.of(position(),side(),getYRot(),aim()));
         boolean surge=phase()==Phase.HUNT&&action()==IDLE&&visible&&tickCount<untilBound&&
             body()==LOOM&&entry()==0&&!bracing()&&grade()==0&&surface==Direction.DOWN&&
             intent.horizontalDistanceSqr()>.027&&position().distanceToSqr(lastKnown)>4.8*4.8;
@@ -2366,7 +2371,15 @@ public final class Hunter extends Monster {
                 }
             }
             if(step.lengthSqr()>0&&level().hasChunkAt(BlockPos.containing(origin.add(step)))){
-                move(MoverType.SELF,step);
+                AnatomyCollision.Movement movement=AnatomyCollision.moveHeadLimitedDetailed(
+                    level(),this,movementStartPose,movementEndPose,step);
+                lastHeadRequested=movement.requested();
+                lastHeadAllowed=movement.allowed();
+                lastHeadActual=movement.actual();
+            }else{
+                lastHeadRequested=step;
+                lastHeadAllowed=Vec3.ZERO;
+                lastHeadActual=Vec3.ZERO;
             }
             if(origin.distanceToSqr(position())<.00005){
                 nextPullMark=0;
@@ -2381,7 +2394,7 @@ public final class Hunter extends Monster {
             (body()==LOW||body()==BENT)&&roof(blockPosition())!=0)mark=pullMark();
         if(mark!=pullMark())entityData.set(PULL_MARK,mark);
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
-        setOnGround(surface==Direction.DOWN&&!WorldCollision.noBlockCollision(level(),this,getBoundingBox().move(0,-.04,0)));
+        setOnGround(surface==Direction.DOWN&&sturdy(blockPosition().below(),Direction.UP));
     }
     private void stopMining(){
         if(block!=null){entityData.set(CONTACT,new org.joml.Vector3f());level().destroyBlockProgress(getId(),block,-1);block=null;barricade=null;strikes=0;}
