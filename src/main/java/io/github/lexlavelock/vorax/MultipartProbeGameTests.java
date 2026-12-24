@@ -623,9 +623,21 @@ public final class MultipartProbeGameTests {
             float relativeHeadYaw=net.minecraft.util.Mth.wrapDegrees(hunter.getYHeadRot()-hunter.getYRot());
             require(VisionModel.zone(hunter.getEyePosition(),frame,relativeHeadYaw,target.position())!=VisionModel.Zone.OUTSIDE,
                 "The spawned "+species+" must be inside the support-frame vision cone.");
-            require(Encounter.clear(helper.getLevel(),hunter.getEyePosition(),target.getEyePosition(),hunter)||
-                    Encounter.clear(helper.getLevel(),hunter.getEyePosition(),target.position().add(0,.28,0),hunter),
-                "The spawned "+species+" must have an unobstructed voxel sight ray.");
+            var eyeRay=helper.getLevel().clip(new net.minecraft.world.level.ClipContext(
+                hunter.getEyePosition(),target.getEyePosition(),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));
+            var bodyRay=helper.getLevel().clip(new net.minecraft.world.level.ClipContext(
+                hunter.getEyePosition(),target.position().add(0,.28,0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));
+            require(eyeRay.getType()==net.minecraft.world.phys.HitResult.Type.MISS||
+                    bodyRay.getType()==net.minecraft.world.phys.HitResult.Type.MISS,
+                "The spawned "+species+" must have an unobstructed voxel sight ray: hunterPos="+hunter.position()+
+                ", eye="+hunter.getEyePosition()+", targetPos="+target.position()+
+                ", targetEye="+target.getEyePosition()+", eyeHit="+eyeRay.getType()+
+                " at "+eyeRay.getLocation()+" block="+eyeRay.getType().toString()+
+                ", bodyHit="+bodyRay.getType()+" at "+bodyRay.getLocation()+", targetBlock="+target.blockPosition());
         });
 
         helper.runAtTickTime(42,()->{
