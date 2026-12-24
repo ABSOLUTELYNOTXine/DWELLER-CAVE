@@ -47,7 +47,7 @@ final class BehaviorRules {
     /** True only inside a 120-degree cone centred on the player's rear hemisphere. */
     static boolean isBehindPlayer(double hunterBearing,double playerLookAngle){
         return Double.isFinite(hunterBearing)&&Double.isFinite(playerLookAngle)&&
-            Math.cos(hunterBearing-playerLookAngle)<=-.5;
+            Math.cos(hunterBearing-playerLookAngle)<=-.5+1.0e-12;
     }
 
     static double watchMultiplier(BehaviorProfile profile){
