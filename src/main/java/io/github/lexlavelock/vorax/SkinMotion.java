@@ -44,7 +44,7 @@ final class SkinMotion {
         float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,hammer,biteEye=1.62f;
         final java.util.SplittableRandom rhythm;
         final float tempo,offset,restSide;
-        Motion(Hunter hunter){
+    SkinMotion(Hunter hunter){
             rhythm=new java.util.SplittableRandom(hunter.getUUID().getLeastSignificantBits());
             tempo=.81f+.38f*rhythm.nextFloat();
             offset=6.28f*rhythm.nextFloat();
