@@ -2652,7 +2652,7 @@ public final class Hunter extends Monster {
         if(obstacleJump==null)return false;
         if(!hasSupportAtAnchor())obstacleJumpLeftGround=true;
         boolean landed=obstacleJumpLeftGround&&obstacleJumpVelocity.y<=0&&
-            hasSupportAtAnchor();
+            onGround();
         if(landed){
             obstacleJump=null;obstacleJumpAge=0;
             obstacleJumpVelocity=Vec3.ZERO;obstacleJumpLeftGround=false;

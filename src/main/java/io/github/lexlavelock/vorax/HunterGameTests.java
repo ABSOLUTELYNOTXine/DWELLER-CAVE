@@ -710,6 +710,9 @@ public final class HunterGameTests {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
         hunter.setNoAi(true);
         helper.runAtTickTime(2,()->{
+            hunter.setYRot(37);
+            hunter.setYHeadRot(37);
+            hunter.refreshHeadCollisionBox();
             AnatomyPose pose=hunter.anatomyPose();
             require(!hunter.isMultipartEntity(),"Hunter must not expose multipart children.");
             require(hunter.getBoundingBox().equals(pose.headCollider().worldBounds()),
@@ -719,6 +722,26 @@ public final class HunterGameTests {
             require(pose.rayPickHead(head.worldCenter().subtract(forward.scale(2)),
                     head.worldCenter().add(forward.scale(2))).isPresent(),
                 "A ray through the composite head must hit the single physical collider.");
+
+            AABB broad=head.worldBounds();
+            boolean foundBroadPhaseOnlyCorner=false;
+            for(int xSign:new int[]{-1,1})for(int ySign:new int[]{-1,1})for(int zSign:new int[]{-1,1}){
+                Vec3 corner=new Vec3(
+                    xSign<0?broad.minX:broad.maxX,
+                    ySign<0?broad.minY:broad.maxY,
+                    zSign<0?broad.minZ:broad.maxZ);
+                AABB tiny=new AABB(corner.x-.002,corner.y-.002,corner.z-.002,
+                    corner.x+.002,corner.y+.002,corner.z+.002);
+                if(AnatomyGeometry.intersectsAabb(head.geometry(),head.worldCenter(),
+                    head.worldOrientation(),tiny))continue;
+                Vec3 start=corner.add(-.001,0,0),end=corner.add(.001,0,0);
+                if(pose.rayPickHead(start,end).isEmpty()){
+                    foundBroadPhaseOnlyCorner=true;
+                    break;
+                }
+            }
+            require(foundBroadPhaseOnlyCorner,
+                "A rotated root AABB corner outside the single OBB must not become a valid hit.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterUsesSingleCompositeHeadCollider");
             helper.succeed();
         });
