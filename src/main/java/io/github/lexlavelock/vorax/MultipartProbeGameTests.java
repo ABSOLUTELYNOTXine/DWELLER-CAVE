@@ -701,9 +701,10 @@ public final class MultipartProbeGameTests {
                         "Only palm and foot meshes may use point-centred transforms: "+region.key());
                 }else{
                     double expectedLength=region.geometry().height()-.065;
-                    require(Math.abs(mesh.proximalLocal().distanceTo(mesh.distalLocal())-
-                            expectedLength)<1.0e-5,
-                        "The synchronized IK link must preserve its authored length: "+region.key());
+                    double actualLength=mesh.proximalLocal().distanceTo(mesh.distalLocal());
+                    require(Math.abs(actualLength-expectedLength)<5.0e-4,
+                        "The synchronized IK link must preserve its authored length within 1/4096-block codec precision: "+
+                            region.key()+" expected="+expectedLength+" actual="+actualLength);
                     org.joml.Vector3f localY=part.localOrientation().transform(
                         new org.joml.Vector3f(0,1,0));
                     Vec3 expected=mesh.distalLocal().subtract(mesh.proximalLocal()).normalize();
