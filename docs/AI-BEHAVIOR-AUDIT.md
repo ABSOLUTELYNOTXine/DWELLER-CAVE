@@ -31,7 +31,7 @@ The implementation now samples a uniform full circle while the aggressive profil
 
 On reaching the rear 120-degree sector, Raymond searches for an occluded `Corner` and uses the existing `PEEK` pose rather than introducing a second renderer. Aggressive peeks prepare in 6-9 ticks, expose for 22-30 ticks, and react after three consecutive mutual eye-contact ticks by retracting and entering the existing `ROAR → HUNT` path. If the player does not notice the peek, Raymond hides again and waits 28 ticks so the head can retract before retrying. Calm and ordinary retain the original corner-observation timing. `checkBehavior` covers the rear-sector gate, full-circle sampling and timing policies. Forge GameTests verify connected flank routing through a deliberate opening, rejection of a sealed divider, and rejection of corners with a broken return wall or blocked eye pocket.
 
-The current aggressive micro-peek has a bounded six-tick pause after three consecutive mutual eye-contact ticks, then transitions to the existing challenge path. A separate authored freeze/twitch cue is not available; the current noticed-peek response reuses the roar cue. Live client visibility, actual player attention, posture, and visual timing of the micro-appearance still need in-game verification.
+The aggressive micro-peek now holds still for six ticks after three consecutive mutual eye-contact ticks, plays the registered throat-rattle event as a separate positional cue, then retracts and enters the existing challenge path. Deterministic checks cover the one-shot trigger and its profile / timing gates. Live client visibility, actual player attention, posture, sound overlap, and visual timing of the micro-appearance still need in-game verification.
 
 ### 3. Additional prey
 

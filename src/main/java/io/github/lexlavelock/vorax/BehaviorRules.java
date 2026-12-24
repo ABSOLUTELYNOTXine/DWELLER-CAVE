@@ -73,6 +73,12 @@ final class BehaviorRules {
     }
     static int cornerPeekFreezeTicks(){return 6;}
 
+    static boolean shouldFreezeMicroPeek(BehaviorProfile profile,boolean microPeek,
+                                         int eyeTicks,int freezeUntil){
+        return profile==BehaviorProfile.AGGRESSIVE&&microPeek&&
+            eyeTicks>=cornerPeekNoticeTicks(profile)&&freezeUntil==0;
+    }
+
     /** Allow the previous peek to retract fully before choosing another cover point. */
     static int aggressiveMicroPeekRetryDelay(){return 28;}
 

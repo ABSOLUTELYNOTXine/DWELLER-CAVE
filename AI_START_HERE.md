@@ -38,22 +38,19 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 
 ## Verified facts from source inspection
 
-- `Hunter` owns the primary server-side behavior state machine and custom movement.
-- Forge multipart APIs are source-audited and a separate `MultipartProbe` tests three regions; `Hunter` still has one root AABB. Do not assume production regional hitboxes are implemented.
-- `Surface` provides a custom support-surface route graph for floors, walls, and ceilings. Route costs are keyed by both block position and attachment face, with a deterministic check for all six attachment states.
-- `Pounce` handles attack lunges and selected elevated drops with both body and head/neck clearance checks; it is not a general obstacle-jump planner.
-- `VoraxClient`, `Rig`, `Stride`, and `Clearance` retain the procedural renderer, gait timing, contact response, and client-side geometry fitting.
-- `BehaviorProfile` defines curious, ordinary and aggressive temperaments; `SocialMemory` stores bounded player familiarity and witnessed wooden-door locations for curious individuals. Door records survive NBT save/load but do not imply ownership outside the observed placement event.
-- `GlassBreaching` plans a posture-sized opening through tagged glass in horizontal and vertical travel directions. Its in-game behavior remains unverified until tested in the port target.
-- `ObstacleJump` is a separate non-combat grounded hop planner used from stalking, hunting, retreat and bank locomotion phases; it must not be merged into `Pounce`.
-- `TraversalGeometry` contains registry-independent door, glass-depth, and diagonal obstacle-projection helpers shared with deterministic tests.
-- `BodyFrame` provides the shared six-direction coordinate basis used by the renderer. `BodyPose` now contains posture anchors, server gait/turn/impact/support-balance inputs, and mass-weighted head → neck → torso spring chains for centers and root-relative segment rotation vectors. `Hunter` synchronizes three segment centers and three orientation vectors. Each orientation converts to a normalized quaternion. The renderer blends synchronized centers over its procedural pose; client orientation interpolation/application, detailed contact constraints, production multipart hitboxes, and live client/server attack routing remain unfinished.
-- `HeadMotion` has damped head-motion response; it is not a complete server-authoritative head/neck/torso chain.
-- The server currently uses one posture-dependent whole-entity AABB. There is no dedicated head-only world collider and no independent head, neck, or torso damage hitbox.
-- The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material that must not be redistributed without permission.
-- Existing automated verification includes atlas, tunnel-pull, sound-bank, and behavior-profile/social-memory checks. The older registry, pursuit and client harness remains tied to the previous NeoForge code and still needs a Forge 1.20.1 migration.
+- `Hunter` owns the primary server-side behavior state machine, perception, navigation and custom movement. It remains a large orchestration class and is an explicit staged-refactoring target.
+- The production Hunter exposes 19 cached `HunterPart` children. A shared immutable `AnatomyPose` supplies the oriented region geometry used by multipart placement and server-side narrow-phase damage selection. The 19 region transforms, nearest-hit selection, block occlusion, arrow attachment, and exactly-once parent damage have Forge GameTest coverage. A real remote-client `Player.attack` path and network tracking across chunk unloads remain unverified.
+- `Surface` provides the support-surface route graph for floors, walls and ceilings. Route state is keyed by both block position and attachment face.
+- `Pounce` handles combat lunges and selected elevated drops. `ObstacleJump` is a separate non-combat grounded hop planner; its one-block candidate arc and swept segments have deterministic / GameTest coverage, while live takeoff, landing and recovery remain unverified.
+- `GlassBreaching` plans posture-sized openings through tagged glass. Its impact progression has server GameTest coverage; visual alignment, diagonal approaches and full posture behavior still need live verification.
+- `Skin` coordinates the procedural model and remains a large pose / geometry / visual-clearance module. Extracted modules include `SkinMotion`, `SkinAttention`, `SkinPosture`, `SkinKinematics`, `SkinMeshes`, `SkinMeshRenderer`, and `SkinFaceRenderer`. Keep further extraction staged and behavior-preserving.
+- `BodyPose` advances bounded, damped server-side head → neck → torso center and angular spring chains in the shared six-direction `BodyFrame`. The client interpolates synchronized centers and quaternions using the same parent-pivot order. This is not yet a complete planted-limb contact solver; in-game calibration is still open.
+- The travel step uses a head-only sweep over SKULL / MUZZLE / BRIDGE for solid-block movement. The posture-sized vanilla root AABB still serves other engine queries and has not been proven safe across fluids, tracking, navigation, pushes and multiplayer. Do not call the whole entity globally head-only.
+- The aggressive rear micro-peek includes a six-tick mutual-gaze freeze, a separate positional throat-rattle cue, and a challenge transition. Live visibility and audio overlap still need client playtesting.
+- The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material whose redistribution rights are unresolved; a successful test artifact is not automatically a distributable release.
+- The Windows / JDK 17 workflow runs deterministic checks and 16 required Forge GameTests. Always inspect the latest workflow run and its job log before claiming a revision passed. Server GameTests do not prove live client rendering, remote attack routing, multiplayer tracking, or audible balance.
 
-Source inspection does not prove that the current project builds or works in a live game. Consult the latest GitHub Actions result and record in-game verification separately.
+Source inspection does not prove that a feature works in a live game. Record automated and in-game verification separately.
 
 ## Non-negotiable design boundaries
 

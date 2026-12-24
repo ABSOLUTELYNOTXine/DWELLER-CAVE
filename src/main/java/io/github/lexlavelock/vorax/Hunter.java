@@ -2072,12 +2072,13 @@ public final class Hunter extends Monster {
         if(tickCount>=exposeAt-plantLead&&peekSide()==0)plantAtCorner();
         if(tickCount>=exposeAt+13&&eyeContact(gap))eyeTicks++;
         else eyeTicks=0;
-        if(microPeek&&eyeTicks>=BehaviorRules.cornerPeekNoticeTicks(temperament())&&
-            microPeekFreezeUntil==0){
+        if(BehaviorRules.shouldFreezeMicroPeek(temperament(),microPeek,eyeTicks,microPeekFreezeUntil)){
             microPeekFreezeUntil=tickCount+BehaviorRules.cornerPeekFreezeTicks();
             coverUntil=Math.max(coverUntil,microPeekFreezeUntil+1);
             intent=Vec3.ZERO;
             act(IDLE,0);
+            if(!level().isClientSide&&!isSilent())
+                level().playSound(null,blockPosition(),Vorax.RATTLE.get(),SoundSource.HOSTILE,.8f,1.25f);
             faceCover();
             return true;
         }

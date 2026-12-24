@@ -72,10 +72,10 @@ final class SkinMeshes {
             PALM=new Part(0,48,AnatomyGeometry.PALM), FOOT=new Part(44,48,AnatomyGeometry.FOOT),
             CLAW=new Part(55,40,AnatomyGeometry.CLAW), SHORT_CLAW=new Part(56,40,AnatomyGeometry.SHORT_CLAW),
             INNER_TOOTH=new Part(97,40,AnatomyGeometry.INNER_TOOTH);
-        // SOUTH alone provides a two-sided cutout. Each strip covers the
-        // exact columns of its gum. The lower strips travel with the jaw hinge.
-        static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
-            UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
-            LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
-            LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
+    // SOUTH alone provides a two-sided cutout. Each strip covers the
+    // exact columns of its gum. The lower strips travel with the jaw hinge.
+    static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
+        UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
+        LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
+        LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
 }
