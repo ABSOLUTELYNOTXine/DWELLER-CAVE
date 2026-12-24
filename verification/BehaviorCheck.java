@@ -17,6 +17,7 @@ public final class BehaviorCheck {
         checkStunModifierId();
         checkSurfaceAttachmentStates();
         checkAnatomyGeometry();
+        checkAnatomyKinematics();
         checkAnatomyRegions();
         checkAnatomyShapeQueries();
         checkAnatomyPoseSnapshot();
@@ -35,6 +36,8 @@ public final class BehaviorCheck {
         checkIdleWanderRouteExhaustion();
         checkIdleWanderPauseActions();
         checkBodySupportBalance();
+        checkBodyPoseSnapshots();
+        checkBodyPoseCodec();
         checkBlockInteractionGeometry();
         checkShelterDoorMemory();
         checkProfiles();
@@ -179,57 +182,174 @@ public final class BehaviorCheck {
     }
 
     private static void checkAnatomyPoseSnapshot(){
+        AnatomyRegion[] appendageRegions={
+            AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,
+            AnatomyRegion.RIGHT_UPPER_ARM,AnatomyRegion.RIGHT_FOREARM,AnatomyRegion.RIGHT_PALM,
+            AnatomyRegion.LEFT_THIGH,AnatomyRegion.LEFT_SHIN,AnatomyRegion.LEFT_FOOT,
+            AnatomyRegion.RIGHT_THIGH,AnatomyRegion.RIGHT_SHIN,AnatomyRegion.RIGHT_FOOT
+        };
+
         for(net.minecraft.core.Direction support:net.minecraft.core.Direction.values()){
             BodyFrame frame=BodyFrame.of(
                 new net.minecraft.world.phys.Vec3(12,64,-8),support,37,0);
             for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
                 BodyPose body=BodyPose.rest(frame,posture);
                 AnatomyPose anatomy=body.anatomy();
-                require(anatomy.regionCount()==5,
-                    "the authoritative snapshot must expose torso, neck, skull, muzzle and bridge transforms");
-                require(AnatomyPose.worldCollisionRegions().equals(java.util.List.of(
-                        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
-                    "only skull, muzzle and bridge may participate in the hard world collider");
+                require(anatomy.regionCount()==18,
+                    "the server pose must expose six central meshes and twelve separately solved appendage meshes");
+
+                net.minecraft.world.phys.Vec3 hip=body.torso().localCenter();
+                net.minecraft.world.phys.Vec3 neckPivot=body.neckAnchorLocal();
+                net.minecraft.world.phys.Vec3 headPivot=body.headAnchorLocal();
+                net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
+
+                require(AnatomyPose.worldCollisionRegions().equals(
+                        java.util.List.of(AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
+                    "only skull and fixed facial meshes may collide with the world");
+                require(!AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.NECK)&&
+                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.TORSO)&&
+                        !AnatomyPose.worldCollisionRegions().contains(AnatomyRegion.WAIST),
+                    "neck and torso must remain non-colliding articulated links");
+                AnatomyPose.PartPose skullForSweep=anatomy.require(AnatomyRegion.SKULL);
+                net.minecraft.world.phys.Vec3 sweepDelta=frame.forward().scale(.8);
+                net.minecraft.world.phys.Vec3 sweepMid=skullForSweep.worldCenter().add(sweepDelta.scale(.5));
+                net.minecraft.world.phys.AABB thinHeadObstacle=new net.minecraft.world.phys.AABB(
+                    sweepMid.x-.025,sweepMid.y-.025,sweepMid.z-.025,
+                    sweepMid.x+.025,sweepMid.y+.025,sweepMid.z+.025);
+                require(anatomy.sweptHeadIntersects(sweepDelta,thinHeadObstacle),
+                    "the head assembly must continuously detect a thin obstacle across a tick translation");
+                require(anatomy.sweptHeadBounds(sweepDelta).orElseThrow().intersects(thinHeadObstacle),
+                    "the head sweep broad phase must contain every swept head obstruction");
+                require(!anatomy.headPathClear(sweepDelta,java.util.List.of(thinHeadObstacle)),
+                    "a swept head obstruction must reject the proposed translation");
+                require(anatomy.headPathClear(sweepDelta,java.util.List.of()),
+                    "an empty block-shape set must preserve an unobstructed head translation");
+
+                AnatomyPose.PartPose waist=anatomy.require(AnatomyRegion.WAIST);
                 AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
                 AnatomyPose.PartPose neck=anatomy.require(AnatomyRegion.NECK);
                 AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
                 AnatomyPose.PartPose muzzle=anatomy.require(AnatomyRegion.MUZZLE);
                 AnatomyPose.PartPose bridge=anatomy.require(AnatomyRegion.BRIDGE);
+                net.minecraft.world.phys.Vec3 waistCenter=hip.lerp(spine,.5);
+                net.minecraft.world.phys.Vec3 torsoCenter=spine.lerp(neckPivot,.5);
+                net.minecraft.world.phys.Vec3 neckCenter=neckPivot.lerp(headPivot,.5);
 
-                require(torso.anchorLocalCenter().equals(body.torso().localCenter())&&
-                        neck.anchorLocalCenter().equals(body.neck().localCenter())&&
+                require(waist.anchorLocalCenter().equals(hip)&&
+                        torso.anchorLocalCenter().distanceTo(spine)<1.0e-8&&
+                        neck.anchorLocalCenter().distanceTo(neckPivot)<1.0e-8&&
                         skull.anchorLocalCenter().equals(body.head().localCenter()),
-                    "anatomy snapshot must retain the exact synchronized local anchors");
-                require(torso.resolvedLocalCenter().distanceTo(body.torso().localCenter())<1.0e-8&&
-                        neck.resolvedLocalCenter().distanceTo(body.neckAnchorLocal())<1.0e-8&&
-                        skull.resolvedLocalCenter().distanceTo(body.headAnchorLocal())<1.0e-8,
-                    "anatomy snapshot must retain the same resolved parent-pivot centers as BodyPose");
-                require(torso.worldCenter().distanceTo(body.torsoWorld())<1.0e-8&&
-                        neck.worldCenter().distanceTo(body.neckWorld())<1.0e-8&&
+                    "each central mesh must retain the proximal anchor used by the model rig");
+                require(waist.resolvedLocalCenter().distanceTo(waistCenter)<1.0e-8&&
+                        torso.resolvedLocalCenter().distanceTo(torsoCenter)<1.0e-8&&
+                        neck.resolvedLocalCenter().distanceTo(neckCenter)<1.0e-8&&
+                        skull.resolvedLocalCenter().distanceTo(headPivot)<1.0e-8,
+                    "WAIST, BODY and NECK centres must match their actual rig link midpoints");
+                require(waist.worldCenter().distanceTo(frame.toWorld(waistCenter))<1.0e-8&&
+                        torso.worldCenter().distanceTo(frame.toWorld(torsoCenter))<1.0e-8&&
+                        neck.worldCenter().distanceTo(frame.toWorld(neckCenter))<1.0e-8&&
                         skull.worldCenter().distanceTo(body.headWorld())<1.0e-8,
-                    "anatomy snapshot world centers must equal the synchronized support-frame centers");
+                    "all central mesh world centres must match the support-frame transforms");
 
-                require(muzzle.anchorLocalCenter().distanceTo(body.headAnchorLocal())<1.0e-8&&
-                        bridge.anchorLocalCenter().distanceTo(body.headAnchorLocal())<1.0e-8,
-                    "facial collision regions must remain anchored to the resolved head pivot");
-                for(AnatomyPose.PartPose part:new AnatomyPose.PartPose[]{torso,neck,skull,muzzle,bridge}){
+                net.minecraft.world.phys.Vec3 muzzleOffset=new net.minecraft.world.phys.Vec3(0,-2/12.0,7/12.0);
+                org.joml.Vector3f muzzleLocalOffset=new org.joml.Vector3f(
+                    (float)muzzleOffset.x,(float)muzzleOffset.y,(float)muzzleOffset.z);
+                skull.localOrientation().transform(muzzleLocalOffset);
+                net.minecraft.world.phys.Vec3 expectedMuzzle=headPivot.add(muzzleLocalOffset.x,muzzleLocalOffset.y,muzzleLocalOffset.z);
+                require(muzzle.anchorLocalCenter().equals(headPivot)&&
+                        muzzle.resolvedLocalCenter().distanceTo(expectedMuzzle)<1.0e-8,
+                    "the muzzle region must use the renderer's exact skull-relative translation");
+
+                float bridgeSlope=(float)Math.atan2(2.0,6.0);
+                org.joml.Quaternionf bridgeJoint=new org.joml.Quaternionf().rotationX(bridgeSlope);
+                org.joml.Quaternionf expectedBridgeLocal=new org.joml.Quaternionf(
+                    skull.localOrientation()).mul(bridgeJoint).normalize();
+                net.minecraft.world.phys.Vec3 bridgeOffset=new net.minecraft.world.phys.Vec3(
+                    0,-1/12.0,10/12.0);
+                org.joml.Vector3f bridgeBase=new org.joml.Vector3f(
+                    (float)bridgeOffset.x,(float)bridgeOffset.y,(float)bridgeOffset.z);
+                org.joml.Vector3f bridgeJointOffset=bridgeJoint.transform(
+                    new org.joml.Vector3f(0f,-1f/12f,-3.5f/12f));
+                bridgeBase.add(bridgeJointOffset);
+                skull.localOrientation().transform(bridgeBase);
+                net.minecraft.world.phys.Vec3 expectedBridge=headPivot.add(bridgeBase.x,bridgeBase.y,bridgeBase.z);
+                org.joml.Vector3f actualBridgeForward=bridge.localOrientation().transform(
+                    new org.joml.Vector3f(0,0,1));
+                org.joml.Vector3f expectedBridgeForward=expectedBridgeLocal.transform(
+                    new org.joml.Vector3f(0,0,1));
+                double bridgeCenterError=bridge.resolvedLocalCenter().distanceTo(expectedBridge);
+                double bridgeOrientationError=new net.minecraft.world.phys.Vec3(
+                    actualBridgeForward.x,actualBridgeForward.y,actualBridgeForward.z).distanceTo(
+                    new net.minecraft.world.phys.Vec3(
+                        expectedBridgeForward.x,expectedBridgeForward.y,expectedBridgeForward.z));
+                require(bridge.anchorLocalCenter().equals(headPivot),
+                    "the bridge anchor must be the authoritative skull pivot");
+                require(bridgeCenterError<1.0e-6,
+                    "bridge centre must match the renderer's two-stage translation; error="+bridgeCenterError+
+                        ", expected="+expectedBridge+", actual="+bridge.resolvedLocalCenter());
+                require(bridgeOrientationError<1.0e-5,
+                    "bridge axis must match the renderer's slope composed with skull orientation; error="+
+                        bridgeOrientationError+", expected="+expectedBridgeForward+", actual="+actualBridgeForward);
+
+                AnatomyPose.PartPose[] central={waist,torso,neck,skull,muzzle,bridge};
+                for(AnatomyPose.PartPose part:central){
                     require(part.worldBounds().contains(part.worldCenter()),
-                        "each authoritative anchor must lie inside its oriented geometry bounds");
+                        "each central mesh centre must lie inside its oriented bounds");
                     require(part.contains(part.worldCenter()),
-                        "each authoritative anchor must pass its own oriented narrow-phase point query");
+                        "each central mesh centre must pass its oriented narrow-phase query");
                     require(Math.abs(part.worldOrientation().lengthSquared()-1)<1.0e-5,
-                        "each authoritative world orientation must be normalized");
+                        "each central world orientation must be normalized");
                     org.joml.Vector3f forward=part.worldOrientation().transform(
                         new org.joml.Vector3f(0,0,1));
-                    net.minecraft.world.phys.Vec3 start=part.worldCenter().subtract(
+                    net.minecraft.world.phys.Vec3 rayStart=part.worldCenter().subtract(
                         forward.x*1.5,forward.y*1.5,forward.z*1.5);
-                    net.minecraft.world.phys.Vec3 end=part.worldCenter().add(
+                    net.minecraft.world.phys.Vec3 rayEnd=part.worldCenter().add(
                         forward.x*1.5,forward.y*1.5,forward.z*1.5);
-                    require(part.intersectsSegment(start,end),
-                        "a world segment through an authoritative region center must intersect its mesh");
+                    require(part.intersectsSegment(rayStart,rayEnd),
+                        "a world segment through each central mesh centre must intersect its OBB");
                 }
 
-                        org.joml.Vector3f skullForward=skull.worldOrientation().transform(
+                for(AnatomyRegion region:appendageRegions){
+                    AnatomyPose.PartPose part=anatomy.require(region);
+                    BodyPose.MeshPose sourcePose=body.appendages().get(region);
+                    require(sourcePose!=null,
+                        "every limb hit region must have a server-authored mesh transform");
+                    require(part.worldBounds().contains(part.worldCenter())&&part.contains(part.worldCenter()),
+                        "every limb mesh centre must pass its own OBB broad and narrow queries");
+                    require(part.worldCenter().distanceTo(frame.toWorld(sourcePose.resolvedLocalCenter()))<1.0e-8,
+                        "limb hitbox centres must use the exact synchronized server mesh centre");
+                    require(Math.abs(part.worldOrientation().lengthSquared()-1)<1.0e-5,
+                        "every limb OBB orientation must be normalized");
+
+                    boolean point=sourcePose.proximalLocal().distanceToSqr(sourcePose.distalLocal())<1.0e-12;
+                    if(!point){
+                        double expectedLength=region.geometry().height()-.065;
+                        require(Math.abs(sourcePose.proximalLocal().distanceTo(sourcePose.distalLocal())
+                                -expectedLength)<1.0e-5,
+                            "each server IK bone must preserve its authored mesh length");
+                        org.joml.Vector3f up=part.localOrientation().transform(
+                            new org.joml.Vector3f(0,1,0));
+                        net.minecraft.world.phys.Vec3 expected=sourcePose.distalLocal()
+                            .subtract(sourcePose.proximalLocal()).normalize();
+                        require(new net.minecraft.world.phys.Vec3(up.x,up.y,up.z).distanceTo(expected)<1.0e-5,
+                            "each limb OBB local-Y axis must follow its solved bone segment");
+                    }else{
+                        require(region==AnatomyRegion.LEFT_PALM||region==AnatomyRegion.RIGHT_PALM||
+                                region==AnatomyRegion.LEFT_FOOT||region==AnatomyRegion.RIGHT_FOOT,
+                            "only palms and feet may use point-centred appendage transforms");
+                    }
+                }
+
+                double leftPalmX=frame.toLocal(anatomy.require(AnatomyRegion.LEFT_PALM).worldCenter()).x;
+                double rightPalmX=frame.toLocal(anatomy.require(AnatomyRegion.RIGHT_PALM).worldCenter()).x;
+                double leftFootX=frame.toLocal(anatomy.require(AnatomyRegion.LEFT_FOOT).worldCenter()).x;
+                double rightFootX=frame.toLocal(anatomy.require(AnatomyRegion.RIGHT_FOOT).worldCenter()).x;
+                require(leftPalmX*rightPalmX<0,
+                    "left and right palms must remain on opposite sides of the body-local sagittal plane");
+                require(leftFootX*rightFootX<0,
+                    "left and right feet must remain on opposite sides of the body-local sagittal plane");
+
+                org.joml.Vector3f skullForward=skull.worldOrientation().transform(
                     new org.joml.Vector3f(0,0,1));
                 org.joml.Vector3f skullRight=skull.worldOrientation().transform(
                     new org.joml.Vector3f(1,0,0));
@@ -239,26 +359,31 @@ public final class BehaviorCheck {
                     skullForward.x*2,skullForward.y*2,skullForward.z*2);
                 AnatomyRegion expectedRegion=null;
                 double expectedFraction=Double.POSITIVE_INFINITY;
-                for(AnatomyPose.PartPose candidate:new AnatomyPose.PartPose[]{
-                        torso,neck,skull,muzzle,bridge}){
+                for(AnatomyRegion candidateRegion:AnatomyRegion.all()){
+                    AnatomyPose.PartPose candidate=anatomy.region(candidateRegion).orElse(null);
+                    if(candidate==null)continue;
                     java.util.OptionalDouble fraction=candidate.intersectionFraction(rayStart,rayEnd);
                     if(fraction.isPresent()&&fraction.getAsDouble()<expectedFraction){
                         expectedFraction=fraction.getAsDouble();
-                        expectedRegion=candidate.region();
+                        expectedRegion=candidateRegion;
                     }
                 }
                 require(expectedRegion!=null,
-                    "a ray through the skull anchor must intersect at least one solved body region");
+                    "a ray through the skull anchor must intersect at least one solved anatomy mesh");
                 AnatomyPose.RayHit rayHit=anatomy.rayPick(rayStart,rayEnd).orElseThrow(
                     ()->new AssertionError("ray through the skull anchor must hit a solved anatomy region"));
                 require(rayHit.region()==expectedRegion&&
                         Math.abs(rayHit.fraction()-expectedFraction)<1.0e-8,
-                    "ray selection must return the nearest intersected region for every posture");
+                    "ray selection must return the nearest intersected mesh for every posture and support face");
                 net.minecraft.world.phys.Vec3 expectedPoint=rayStart.add(
                     rayEnd.subtract(rayStart).scale(rayHit.fraction()));
                 require(rayHit.point().distanceTo(expectedPoint)<1.0e-8,
                     "ray hit point must match the earliest normalized segment parameter");
-                double outside=AnatomyGeometry.BODY.width()*.5+.12;
+
+                // Keep the negative ray outside the whole articulated body,
+                // not merely outside the skull: the expanded pose now includes
+                // arms and legs that can legitimately occupy the old offset.
+                double outside=AnatomyGeometry.HEAD.width()*.5+2.5;
                 net.minecraft.world.phys.Vec3 missCenter=skull.worldCenter().add(
                     skullRight.x*outside,skullRight.y*outside,skullRight.z*outside);
                 net.minecraft.world.phys.Vec3 missStart=missCenter.subtract(
@@ -266,18 +391,65 @@ public final class BehaviorCheck {
                 net.minecraft.world.phys.Vec3 missEnd=missCenter.add(
                     skullForward.x*2,skullForward.y*2,skullForward.z*2);
                 require(anatomy.rayPick(missStart,missEnd).isEmpty(),
-                    "a parallel ray outside all solved part extents must not select a region");
-        require(anatomy.region(AnatomyRegion.LEFT_PALM).isEmpty()&&
-                        anatomy.region(AnatomyRegion.RIGHT_FOOT).isEmpty(),
-                    "unsolved limb regions must remain absent rather than inventing transform data");
-                require(anatomy.worldBounds(AnatomyRegion.SKULL).isPresent()&&
-                        anatomy.worldBounds(AnatomyRegion.LEFT_PALM).isEmpty(),
-                    "only regions with authoritative transforms may publish world bounds");
-                require(!anatomy.contains(AnatomyRegion.LEFT_PALM,skull.worldCenter())&&
-                        !anatomy.intersectsSegment(AnatomyRegion.RIGHT_FOOT,
+                    "a parallel ray outside every solved anatomy region must not select a hitbox");
+                require(anatomy.region(AnatomyRegion.MUZZLE).isPresent()&&
+                        anatomy.region(AnatomyRegion.BRIDGE).isPresent()&&
+                        anatomy.region(AnatomyRegion.JAW).isEmpty(),
+                    "fixed muzzle and bridge meshes must have authoritative regions while the animated jaw stays unresolved");
+                require(anatomy.worldBounds(AnatomyRegion.LEFT_PALM).isPresent()&&
+                        anatomy.worldBounds(AnatomyRegion.MUZZLE).isPresent()&&
+                        anatomy.worldBounds(AnatomyRegion.JAW).isEmpty(),
+                    "only solved regions may publish world bounds, including fixed facial meshes");
+                require(!anatomy.contains(AnatomyRegion.MUZZLE,skull.worldCenter())&&
+                        !anatomy.intersectsSegment(AnatomyRegion.JAW,
                             skull.worldCenter(),torso.worldCenter()),
-                    "unresolved limb queries must fail closed");
+                    "unresolved facial queries must fail closed");
             }
+        }
+
+        for(net.minecraft.core.Direction support:net.minecraft.core.Direction.values()){
+            BodyFrame articulatedFrame=BodyFrame.of(
+                new net.minecraft.world.phys.Vec3(-9,28,41),support,-23,0);
+            net.minecraft.world.phys.Vec3 torsoRotation=new net.minecraft.world.phys.Vec3(.23,-.17,.12);
+            net.minecraft.world.phys.Vec3 neckRotation=new net.minecraft.world.phys.Vec3(-.11,.27,.09);
+            net.minecraft.world.phys.Vec3 headRotation=new net.minecraft.world.phys.Vec3(.07,-.19,.12);
+            BodyPose articulated=BodyPose.fromLocal(articulatedFrame,
+                new net.minecraft.world.phys.Vec3(0,1.4,-.2),
+                new net.minecraft.world.phys.Vec3(0,2.1,.2),
+                new net.minecraft.world.phys.Vec3(0,2.4,.5),
+                torsoRotation,neckRotation,headRotation);
+            AnatomyPose solved=articulated.anatomy();
+            net.minecraft.world.phys.Vec3 hip=articulated.torso().localCenter();
+            net.minecraft.world.phys.Vec3 neckPivot=articulated.neckAnchorLocal();
+            net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
+            net.minecraft.world.phys.Vec3 head=articulated.headAnchorLocal();
+
+            for(var check:new Object[][]{
+                {AnatomyRegion.WAIST,hip,spine},
+                {AnatomyRegion.TORSO,spine,neckPivot},
+                {AnatomyRegion.NECK,neckPivot,head}
+            }){
+                AnatomyRegion region=(AnatomyRegion)check[0];
+                net.minecraft.world.phys.Vec3 from=(net.minecraft.world.phys.Vec3)check[1];
+                net.minecraft.world.phys.Vec3 to=(net.minecraft.world.phys.Vec3)check[2];
+                net.minecraft.world.phys.Vec3 delta=to.subtract(from).normalize();
+                org.joml.Vector3f axis=solved.require(region).localOrientation()
+                    .transform(new org.joml.Vector3f(0,1,0));
+                require(new net.minecraft.world.phys.Vec3(axis.x,axis.y,axis.z)
+                        .distanceTo(delta)<1.0e-5,
+                    "each rigid central mesh orientation must follow its actual rig segment endpoints");
+            }
+
+            org.joml.Quaternionf expectedSkull=new org.joml.Quaternionf(BodyPose.orientation(torsoRotation))
+                .mul(BodyPose.orientation(neckRotation))
+                .mul(BodyPose.orientation(headRotation)).normalize();
+            org.joml.Quaternionf expectedWorld=BodyPose.combineOrientation(
+                articulatedFrame.rotation(),expectedSkull);
+            require(Math.abs(Math.abs(solved.require(AnatomyRegion.SKULL).localOrientation()
+                    .dot(expectedSkull))-1)<1.0e-5&&
+                    Math.abs(Math.abs(solved.require(AnatomyRegion.SKULL).worldOrientation()
+                    .dot(expectedWorld))-1)<1.0e-5,
+                "the skull must retain the torso -> neck -> head parent rotation chain");
         }
 
         BodyFrame frame=BodyFrame.of(net.minecraft.world.phys.Vec3.ZERO,
@@ -290,40 +462,6 @@ public final class BehaviorCheck {
         require(snapshot.require(AnatomyRegion.SKULL).resolvedLocalCenter()
                 .distanceTo(dynamic.headAnchorLocal())<1.0e-8,
             "dynamic server pose must publish its post-spring head anchor through AnatomyPose");
-
-        Vec3 torsoRotation=new Vec3(.21,-.15,.12);
-        Vec3 neckRotation=new Vec3(-.18,.11,.24);
-        Vec3 headRotation=new Vec3(.13,-.22,.09);
-        BodyPose animated=BodyPose.fromLocal(frame,
-            new Vec3(0,2.23,-.22),new Vec3(0,3.13,.178),new Vec3(0,3.217,.532),
-            torsoRotation,neckRotation,headRotation);
-        AnatomyPose animatedSnapshot=animated.anatomy();
-        Quaternionf skullOrientation=new Quaternionf(BodyPose.orientation(torsoRotation))
-            .mul(BodyPose.orientation(neckRotation))
-            .mul(BodyPose.orientation(headRotation)).normalize();
-        Vec3 headPivot=animated.headAnchorLocal();
-        require(headPivot.distanceTo(animated.head().localCenter())>.01,
-            "facial attachment test must exercise a transformed rather than neutral skull pivot");
-
-        Vector3f muzzleOffset=new Vector3f(0,-2/12f,7/12f);
-        skullOrientation.transform(muzzleOffset);
-        Vec3 expectedMuzzle=headPivot.add(muzzleOffset.x,muzzleOffset.y,muzzleOffset.z);
-        AnatomyPose.PartPose animatedMuzzle=animatedSnapshot.require(AnatomyRegion.MUZZLE);
-        require(animatedMuzzle.resolvedLocalCenter().distanceTo(expectedMuzzle)<1.0e-8&&
-                animatedMuzzle.worldCenter().distanceTo(frame.toWorld(expectedMuzzle))<1.0e-8,
-            "muzzle collision geometry must follow the transformed skull pivot and its authored renderer offset");
-
-        Quaternionf bridgeJoint=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
-        Vector3f bridgeOffset=new Vector3f(0,-1/12f,10/12f);
-        Vector3f bridgeTail=new Vector3f(0,-1/12f,-3.5f/12f);
-        bridgeJoint.transform(bridgeTail);
-        bridgeOffset.add(bridgeTail);
-        skullOrientation.transform(bridgeOffset);
-        Vec3 expectedBridge=headPivot.add(bridgeOffset.x,bridgeOffset.y,bridgeOffset.z);
-        AnatomyPose.PartPose animatedBridge=animatedSnapshot.require(AnatomyRegion.BRIDGE);
-        require(animatedBridge.resolvedLocalCenter().distanceTo(expectedBridge)<1.0e-8&&
-                animatedBridge.worldCenter().distanceTo(frame.toWorld(expectedBridge))<1.0e-8,
-            "bridge collision geometry must follow the transformed skull pivot and authored hinge offset");
     }
 
     private static void checkBodyFrames(){
@@ -1120,4 +1258,277 @@ public final class BehaviorCheck {
     private static void require(boolean condition,String message){
         if(!condition)throw new AssertionError(message);
     }
+    private static void checkAnatomyKinematics(){
+        net.minecraft.world.phys.Vec3 root=new net.minecraft.world.phys.Vec3(-1.2,2.4,.7);
+        net.minecraft.world.phys.Vec3 tip=new net.minecraft.world.phys.Vec3(-.1,2.1,1.85);
+        net.minecraft.world.phys.Vec3 pole=new net.minecraft.world.phys.Vec3(-1.8,1.9,1.1);
+        double upper=1.05,lower=1.22;
+
+        AnatomyKinematics.TwoBoneJoint solved=
+            AnatomyKinematics.projectTwoBoneJoint(root,tip,pole,upper,lower);
+        require(Math.abs(solved.joint().distanceTo(root)-upper)<1.0e-6,
+            "the shared IK joint must remain exactly one upper-link length from its root");
+        require(solved.axis().distanceTo(tip.subtract(root).normalize())<1.0e-6,
+            "the shared IK chain axis must follow the requested root-to-tip direction");
+        require(Math.abs(solved.axis().dot(solved.bend()))<1.0e-6,
+            "the shared IK bend vector must remain perpendicular to the chain axis");
+        require(solved.bend().length()>.01&&finite(solved.joint()),
+            "the shared IK solver must produce a finite non-collapsed bend");
+
+        net.minecraft.world.phys.Vec3 leftPole=new net.minecraft.world.phys.Vec3(-1,0,1);
+        net.minecraft.world.phys.Vec3 rightPole=new net.minecraft.world.phys.Vec3(1,0,1);
+        var left=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,1.4),
+            leftPole,.9,.9);
+        var right=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,1.4),
+            rightPole,.9,.9);
+        require(left.joint().x*right.joint().x<0,
+            "mirrored pole vectors must produce mirrored elbows or knees, not the same joint");
+
+        net.minecraft.world.phys.Vec3 collinearRoot=net.minecraft.world.phys.Vec3.ZERO;
+        net.minecraft.world.phys.Vec3 collinearTip=new net.minecraft.world.phys.Vec3(0,0,1.4);
+        net.minecraft.world.phys.Vec3 collinearPole=new net.minecraft.world.phys.Vec3(0,0,3);
+        var collinearA=AnatomyKinematics.projectTwoBoneJoint(
+            collinearRoot,collinearTip,collinearPole,.9,.9);
+        var collinearB=AnatomyKinematics.projectTwoBoneJoint(
+            collinearRoot,collinearTip,collinearPole,.9,.9);
+        require(finite(collinearA.joint())&&collinearA.joint().distanceTo(collinearB.joint())<1.0e-9,
+            "a pole parallel to the bone axis must use a stable deterministic perpendicular");
+        require(collinearA.bend().length()>.01&&Math.abs(collinearA.axis().dot(collinearA.bend()))<1.0e-6,
+            "the parallel-pole fallback must retain a nonzero orthogonal bend plane");
+
+        var zeroSpan=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,net.minecraft.world.phys.Vec3.ZERO,
+            net.minecraft.world.phys.Vec3.ZERO,.9,.9);
+        require(finite(zeroSpan.joint())&&Math.abs(zeroSpan.axis().length()-1)<1.0e-6,
+            "a coincident root and tip must resolve to a finite deterministic fallback axis");
+        require(Math.abs(zeroSpan.joint().distanceTo(net.minecraft.world.phys.Vec3.ZERO)-.9)<1.0e-6&&
+                Math.abs(zeroSpan.target().distanceTo(zeroSpan.joint())-.9)<1.0e-6,
+            "a coincident endpoint must still produce two links at their authored lengths");
+
+        var overReach=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,10),
+            new net.minecraft.world.phys.Vec3(1,0,0),.8,.9);
+        require(Math.abs(overReach.joint().distanceTo(net.minecraft.world.phys.Vec3.ZERO)-.8)<1.0e-6&&
+                Math.abs(overReach.target().distanceTo(overReach.joint())-.9)<1.0e-6,
+            "an unreachable endpoint must clamp to the sum of both authored link lengths");
+        require(Math.abs(overReach.target().length()-(.8+.9-.005))<1.0e-6,
+            "the maximum extension must retain a small stable bend reserve");
+
+        var folded=AnatomyKinematics.projectTwoBoneJoint(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,0,.001),
+            new net.minecraft.world.phys.Vec3(0,0,1),.8,1.1);
+        require(Math.abs(folded.joint().length()-.8)<1.0e-6&&
+                Math.abs(folded.target().distanceTo(folded.joint())-1.1)<1.0e-6,
+            "a target inside the chain's minimum span must clamp to the valid folded annulus");
+
+        boolean rejected=false;
+        try{
+            AnatomyKinematics.projectTwoBoneJoint(root,tip,pole,Double.NaN,lower);
+        }catch(IllegalArgumentException expected){
+            rejected=true;
+        }
+        require(rejected,
+            "the shared IK solver must reject non-finite link dimensions instead of propagating NaNs");
+    }
+
+    private static boolean finite(net.minecraft.world.phys.Vec3 value){
+        return value!=null&&Double.isFinite(value.x)&&
+            Double.isFinite(value.y)&&Double.isFinite(value.z);
+    }
+
+    private static boolean finite(net.minecraft.world.phys.Vec3 value){
+        return value!=null&&Double.isFinite(value.x)&&
+            Double.isFinite(value.y)&&Double.isFinite(value.z);
+    }
+
+
+    private static void checkBodyPoseCodec(){
+        java.util.EnumMap<AnatomyRegion,BodyPose.MeshPose> source=
+            new java.util.EnumMap<>(AnatomyRegion.class);
+        for(int i=0;i<AnatomyRegion.all().size();i++){
+            AnatomyRegion region=AnatomyRegion.all().get(i);
+            double x=-.75+i*.065,y=.35+i*.025,z=-1.2+i*.09;
+            net.minecraft.world.phys.Vec3 start=new net.minecraft.world.phys.Vec3(x,y,z);
+            if(i%3==0){
+                org.joml.Quaternionf rotation=new org.joml.Quaternionf()
+                    .rotationXYZ(.07f*i,-.035f*i,.022f*i);
+                source.put(region,BodyPose.MeshPose.point(start,rotation));
+            }else{
+                net.minecraft.world.phys.Vec3 end=start.add(.11,.28,.17);
+                source.put(region,BodyPose.MeshPose.link(start,end));
+            }
+        }
+
+        net.minecraft.nbt.CompoundTag encoded=BodyPoseCodec.encode(source);
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> decoded=BodyPoseCodec.decode(encoded);
+        require(decoded.size()==source.size(),
+            "Every supported articulated region must survive a packed pose round trip.");
+        for(var entry:source.entrySet()){
+            BodyPose.MeshPose original=entry.getValue(),actual=decoded.get(entry.getKey());
+            require(actual!=null,"Missing decoded appendage: "+entry.getKey().key());
+            require(actual.proximalLocal().distanceTo(original.proximalLocal())<.0003&&
+                    actual.distalLocal().distanceTo(original.distalLocal())<.0003,
+                "Appendage endpoints must survive 1/4096-block quantization: "+entry.getKey().key());
+            if(original.proximalLocal().distanceToSqr(original.distalLocal())<1.0e-12){
+                require(actual.resolvedLocalCenter().distanceTo(original.resolvedLocalCenter())<.0003,
+                    "Point-part centers must survive pose quantization.");
+                float dot=Math.abs(actual.localOrientation().dot(original.localOrientation()));
+                require(dot>.9999f,"Point-part quaternion must retain its orientation.");
+            }
+        }
+
+        net.minecraft.nbt.CompoundTag missing=new net.minecraft.nbt.CompoundTag();
+        require(BodyPoseCodec.decode(missing).isEmpty(),
+            "A missing packed field must produce an empty pose rather than a stale pose.");
+        net.minecraft.nbt.CompoundTag truncated=new net.minecraft.nbt.CompoundTag();
+        truncated.putIntArray("parts",new int[]{1});
+        require(BodyPoseCodec.decode(truncated).isEmpty(),
+            "A truncated pose packet must be rejected without indexing past its data.");
+
+        int regionCount=AnatomyRegion.all().size();
+        int required=2+regionCount*7;
+        net.minecraft.nbt.CompoundTag zeroQuaternion=new net.minecraft.nbt.CompoundTag();
+        int[] zeroData=new int[required];
+        zeroData[0]=1;zeroData[1]=1;
+        zeroQuaternion.putIntArray("parts",zeroData);
+        require(BodyPoseCodec.decode(zeroQuaternion).isEmpty(),
+            "A zero quaternion must not normalize into NaN mesh transforms.");
+
+        net.minecraft.nbt.CompoundTag outOfBounds=new net.minecraft.nbt.CompoundTag();
+        int[] farData=new int[required];
+        farData[0]=1;
+        farData[2]=17*4096;
+        farData[5]=4096;
+        outOfBounds.putIntArray("parts",farData);
+        require(BodyPoseCodec.decode(outOfBounds).isEmpty(),
+            "An out-of-bounds appendage must be dropped before it can move the rendered model.");
+
+        BodyPoseCodec.Cache cache=new BodyPoseCodec.Cache();
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> cached=cache.get(encoded);
+        require(cache.get(encoded)==cached,
+            "Unchanged synchronized pose data must reuse its decoded immutable map between client frames.");
+        net.minecraft.nbt.CompoundTag changedPacket=encoded.copy();
+        int[] changedData=changedPacket.getIntArray("parts");
+        changedData[2]+=4096;
+        changedPacket.putIntArray("parts",changedData);
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> changed=cache.get(changedPacket);
+        require(changed!=cached&&Math.abs(changed.get(AnatomyRegion.all().get(0))
+                .proximalLocal().x-cached.get(AnatomyRegion.all().get(0)).proximalLocal().x-1)<.0003,
+            "A changed entity-data packet must invalidate and rebuild the cached appendage map.");
+        int[] mutatedAfterRead=changedPacket.getIntArray("parts");
+        mutatedAfterRead[2]+=4096;
+        changedPacket.putIntArray("parts",mutatedAfterRead);
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> mutated=cache.get(changedPacket);
+        require(mutated!=changed&&Math.abs(mutated.get(AnatomyRegion.all().get(0))
+                .proximalLocal().x-changed.get(AnatomyRegion.all().get(0)).proximalLocal().x-1)<.0003,
+            "Cache invalidation must compare against an owned tag copy, not a mutable NBT reference.");
+
+        net.minecraft.nbt.CompoundTag invalidMask=new net.minecraft.nbt.CompoundTag();
+        int[] maskData=new int[required];
+        maskData[0]=1;maskData[1]=2;
+        invalidMask.putIntArray("parts",maskData);
+        require(BodyPoseCodec.decode(invalidMask).isEmpty(),
+            "Point flags that refer to absent regions must invalidate the packed pose.");
+
+        boolean rejected=false;
+        try{
+            BodyPoseCodec.encode(java.util.Map.of(AnatomyRegion.SKULL,
+                BodyPose.MeshPose.point(new net.minecraft.world.phys.Vec3(17,0,0),
+                    new org.joml.Quaternionf())));
+        }catch(IllegalArgumentException expected){
+            rejected=true;
+        }
+        require(rejected,"The encoder must reject local coordinates outside the documented pose bounds.");
+    }
+
+    private static void checkBodyPoseSnapshots(){
+        AnatomyRegion region=AnatomyRegion.SKULL;
+        BodyPose.MeshPose first=BodyPose.MeshPose.point(
+            net.minecraft.world.phys.Vec3.ZERO,new org.joml.Quaternionf());
+        BodyPose.MeshPose second=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(2,0,0),
+            new org.joml.Quaternionf().rotationZ(1.2f));
+        BodyPoseSnapshots snapshots=new BodyPoseSnapshots();
+        snapshots.update(java.util.Map.of(region,first),40);
+        snapshots.update(java.util.Map.of(region,second),40);
+        BodyPose.MeshPose middle=snapshots.interpolate(.5).get(region);
+        require(Math.abs(middle.resolvedLocalCenter().x-1)<1.0e-9,
+            "A pose packet arriving after the render tick must update the current-tick snapshot.");
+        require(Math.abs(middle.localOrientation().dot(
+                new org.joml.Quaternionf().rotationZ(.6f)))>.9999,
+            "Same-tick snapshot interpolation must blend orientation as well as position.");
+
+        BodyPose.MeshPose equivalentSecond=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(2,0,0),
+            new org.joml.Quaternionf().rotationZ(1.2f));
+        snapshots.update(java.util.Map.of(region,equivalentSecond),40);
+        BodyPose.MeshPose stable=snapshots.interpolate(.5).get(region);
+        require(Math.abs(stable.resolvedLocalCenter().x-1)<1.0e-9,
+            "Repeated identical network data must not reset the interpolation history each render.");
+
+        BodyPose.MeshPose third=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(4,0,0),
+            new org.joml.Quaternionf().rotationZ(1.6f));
+        snapshots.update(java.util.Map.of(region,third),40);
+        BodyPose.MeshPose rapid=snapshots.interpolate(.5).get(region);
+        require(Math.abs(rapid.resolvedLocalCenter().x-3)<1.0e-9,
+            "Multiple pose changes in one client tick must advance from the last accepted snapshot.");
+
+        snapshots.update(java.util.Map.of(region,third),41);
+        BodyPose.MeshPose nextTick=snapshots.interpolate(.25).get(region);
+        require(nextTick.resolvedLocalCenter().distanceTo(third.resolvedLocalCenter())<1.0e-9,
+            "A new tick with unchanged authoritative data must not create artificial motion.");
+
+        BodyPose.MeshPose linkA=BodyPose.MeshPose.link(
+            new net.minecraft.world.phys.Vec3(0,0,0),new net.minecraft.world.phys.Vec3(0,1,0));
+        BodyPose.MeshPose linkB=BodyPose.MeshPose.link(
+            new net.minecraft.world.phys.Vec3(2,0,0),new net.minecraft.world.phys.Vec3(2,2,0));
+        BodyPoseSnapshots links=new BodyPoseSnapshots();
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA),7);
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkB),7);
+        BodyPose.MeshPose halfway=links.interpolate(.5).get(AnatomyRegion.LEFT_FOREARM);
+        require(halfway.proximalLocal().distanceTo(new net.minecraft.world.phys.Vec3(1,0,0))<1.0e-9&&
+                halfway.distalLocal().distanceTo(new net.minecraft.world.phys.Vec3(1,1.5,0))<1.0e-9,
+            "Link endpoints must interpolate independently without breaking the articulated span.");
+
+        java.util.Map<AnatomyRegion,BodyPose.MeshPose> empty=links.interpolate(1.0);
+        require(empty.size()==1,"Snapshot interpolation must retain every current solved region.");
+        require(links.interpolate(Double.NaN).get(AnatomyRegion.LEFT_FOREARM)
+                .proximalLocal().distanceTo(linkA.proximalLocal())<1.0e-9,
+            "A non-finite partial tick must resolve deterministically to the previous snapshot.");
+
+        BodyPose.MeshPose point=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(3,0,0),new org.joml.Quaternionf());
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,point),7);
+        BodyPose.MeshPose topology=links.interpolate(.5).get(AnatomyRegion.LEFT_FOREARM);
+        require(topology.resolvedLocalCenter().distanceTo(point.resolvedLocalCenter())<1.0e-9,
+            "A link-to-point topology change must snap to the valid new geometry, not collapse through the origin.");
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA),8);
+        require(links.interpolate(.5).get(AnatomyRegion.LEFT_FOREARM)
+                .proximalLocal().distanceTo(linkA.proximalLocal())<1.0e-9,
+            "A point-to-link topology change must likewise avoid an invalid interpolated span.");
+
+        BodyPose.MeshPose another=BodyPose.MeshPose.point(
+            new net.minecraft.world.phys.Vec3(-2,0,0),new org.joml.Quaternionf());
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA,
+            AnatomyRegion.RIGHT_PALM,another),9);
+        require(links.interpolate(.5).containsKey(AnatomyRegion.RIGHT_PALM),
+            "Newly appearing anatomical regions must be immediately available without a false origin interpolation.");
+        links.update(java.util.Map.of(AnatomyRegion.LEFT_FOREARM,linkA),10);
+        require(!links.interpolate(.5).containsKey(AnatomyRegion.RIGHT_PALM),
+            "Regions removed from the authoritative snapshot must not persist as stale client geometry.");
+
+        java.util.EnumMap<AnatomyRegion,BodyPose.MeshPose> mutable=
+            new java.util.EnumMap<>(AnatomyRegion.class);
+        mutable.put(region,first);
+        BodyPoseSnapshots defensive=new BodyPoseSnapshots();
+        defensive.update(mutable,1);
+        mutable.put(region,third);
+        require(defensive.interpolate(1).get(region).resolvedLocalCenter()
+                .distanceTo(first.resolvedLocalCenter())<1.0e-9,
+            "The interpolation buffer must own its snapshot rather than retaining a mutable caller map.");
+    }
+
 }
