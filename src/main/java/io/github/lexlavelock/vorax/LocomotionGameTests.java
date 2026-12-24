@@ -142,6 +142,7 @@ public final class LocomotionGameTests {
         BlockPos end=helper.absolutePos(new BlockPos(8,2,6));
         boolean[] sawJump={false};
         boolean[] reachedBeyondBarrier={false};
+        boolean[] landedBeyondBarrier={false};
         double[] bestRemaining={Double.POSITIVE_INFINITY};
         StringBuilder movementTrace=new StringBuilder();
 
@@ -164,6 +165,10 @@ public final class LocomotionGameTests {
                 double distance=hunter.position().distanceTo(Vec3.atBottomCenterOf(end));
                 bestRemaining[0]=Math.min(bestRemaining[0],distance);
                 if(distance<1.75&&hunter.position().x>5.2)reachedBeyondBarrier[0]=true;
+                if(sawJump[0]&&hunter.action()!=Hunter.OBSTACLE_JUMP&&
+                    hunter.side()==Direction.DOWN&&hunter.position().x>5.2&&
+                    new Surface(helper.getLevel()).floor(hunter.blockPosition()))
+                    landedBeyondBarrier[0]=true;
                 if(sampleTick%20==0)movementTrace.append(" t=").append(sampleTick)
                     .append(" pos=").append(hunter.position())
                     .append(" side=").append(hunter.side())
@@ -179,13 +184,13 @@ public final class LocomotionGameTests {
                 " side="+hunter.side()+" remaining="+remaining+
                 " sawJump="+sawJump[0]+" action="+hunter.action()+
                 " bestRemaining="+bestRemaining[0]+" reachedBeyond="+reachedBeyondBarrier[0]+
-                " trace="+movementTrace;
+                " landedBeyond="+landedBeyondBarrier[0]+" trace="+movementTrace;
             require(sawJump[0],
                 "The live controller must enter its validated obstacle-jump state; "+state);
             require(hunter.action()!=Hunter.OBSTACLE_JUMP,
                 "The obstacle jump must leave its airborne state and recover; "+state);
-            require(hunter.side()==Direction.DOWN&&hunter.position().x>5.2,
-                "The Hunter must land beyond the barrier and return to floor support; "+state);
+            require(landedBeyondBarrier[0],
+                "The Hunter must complete the jump and land beyond the barrier on floor support; "+state);
             require(reachedBeyondBarrier[0]&&bestRemaining[0]<1.75,
                 "The Hunter must reach the destination after the jump before wandering away; "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJump");
