@@ -48,7 +48,7 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 - World collision tests the four separate head-region OBBs only. Damage tests all 19 anatomical region OBBs independently. The root AABB covers the complete 19-region rig for vanilla broad-phase queries; soft neck, torso, waist and limbs do not veto movement. A dedicated client/server playtest is still required for entity targeting, pushes, fluids and tracking.
 - The aggressive rear micro-peek includes a six-tick mutual-gaze freeze, a separate positional throat-rattle cue, and a challenge transition. Live visibility and audio overlap still need client playtesting.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material whose redistribution rights are unresolved; a successful test artifact is not automatically a distributable release.
-- The Windows / JDK 17 workflow runs deterministic checks and 16 required Forge GameTests. Always inspect the latest workflow run and its job log before claiming a revision passed. Server GameTests do not prove live client rendering, remote attack routing, multiplayer tracking, or audible balance.
+- The Windows / JDK 17 workflow runs deterministic checks and 17 required Forge GameTests. Always inspect the latest workflow run and its job log before claiming a revision passed. Server GameTests do not prove live client rendering, remote attack routing, multiplayer tracking, or audible balance.
 
 Source inspection does not prove that a feature works in a live game. Record automated and in-game verification separately.
 
