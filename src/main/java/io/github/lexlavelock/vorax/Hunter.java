@@ -550,7 +550,7 @@ public final class Hunter extends Monster {
         return hitRegion(hit.region());
     }
 
-    private boolean hurtFromPart(HitRegion requestedRegion,DamageSource source,float amount){
+    boolean hurtFromPart(HitRegion requestedRegion,DamageSource source,float amount){
         if(requestedRegion==null||source==null||!Float.isFinite(amount)||amount<=0.0F)return false;
         HitRegion resolvedRegion=requestedRegion;
         boolean playerMelee=source.getEntity() instanceof Player&&
@@ -3336,51 +3336,4 @@ public final class Hunter extends Monster {
         }
     }
 
-    private static final class HunterPart extends PartEntity<Hunter> {
-        private final HitRegion region;
-        private EntityDimensions size=EntityDimensions.scalable(.002f,.002f);
-        private boolean pickable=true;
-
-        HunterPart(Hunter parent,HitRegion region){
-            super(parent);
-            this.region=region;
-            setNoGravity(true);
-            refreshDimensions();
-        }
-
-        void moveToBounds(AABB exact){
-            Vec3 center=exact.getCenter();
-            float width=(float)Math.max(exact.maxX-exact.minX,exact.maxZ-exact.minZ);
-            float height=(float)(exact.maxY-exact.minY);
-            size=EntityDimensions.scalable(Math.max(.002f,width),Math.max(.002f,height));
-            xo=getX();yo=getY();zo=getZ();
-            xOld=xo;yOld=yo;zOld=zo;
-            refreshDimensions();
-            setPos(center.x,center.y-size.height*.5,center.z);
-        }
-
-        void setPickable(boolean value){pickable=value;}
-
-        @Override protected void defineSynchedData(){}
-        @Override protected void readAdditionalSaveData(CompoundTag tag){}
-        @Override protected void addAdditionalSaveData(CompoundTag tag){}
-        @Override public boolean isPickable(){return pickable;}
-        @Override public boolean isPushable(){return false;}
-        @Override public boolean isPushedByFluid(){return false;}
-
-        @Override
-        public boolean hurt(DamageSource source,float amount){
-            return !isInvulnerableTo(source)&&getParent().hurtFromPart(region,source,amount);
-        }
-
-        @Override public boolean is(Entity entity){return this==entity||getParent()==entity;}
-
-        @Override
-        public Packet<ClientGamePacketListener> getAddEntityPacket(){
-            throw new UnsupportedOperationException("Hunter parts are tracked through their parent.");
-        }
-
-        @Override public EntityDimensions getDimensions(Pose pose){return size;}
-        @Override public boolean shouldBeSaved(){return false;}
-    }
 }

@@ -16,7 +16,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 
 ## Forge multipart API status
 
-The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). Production `Hunter` owns 19 cached `PartEntity` children whose bounds follow the server-authored 19-region `AnatomyPose`; a separate `MultipartProbe` remains as an isolated Forge API regression test. Server tests cover child IDs, broad-phase lookup, representative packet target resolution and oriented ray selection. Live remote-client tracking, render-time ray selection and complete multiplayer `Player.attack` routing remain open.
+The API path is source-audited in [`FORGE-MULTIPART-AUDIT.md`](FORGE-MULTIPART-AUDIT.md). `HunterPart` is a separate non-physical Forge `PartEntity` type; production `Hunter` owns 19 cached children whose bounds follow the server-authored 19-region `AnatomyPose`. `HunterPart` never saves independently and delegates damage to its parent. A separate `MultipartProbe` remains as an isolated Forge API regression test. Server tests cover child IDs, broad-phase lookup, representative packet target resolution, oriented ray selection and region-relative Arrow attachment. Live remote-client tracking, render-time ray selection and complete multiplayer `Player.attack` routing remain open.
 
 ## Personality and environmental systems
 

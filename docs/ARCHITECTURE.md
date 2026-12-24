@@ -35,6 +35,10 @@ The class also centralizes the server configuration values used by encounter tim
 
 This is the primary server-side entity and the largest logic concentration in the project. It contains:
 
+**`HunterPart.java`**
+
+Implements one non-physical Forge `PartEntity` child for a stable anatomical region. It owns broad-phase bounds and parent damage delegation, but has no AI and no independent save lifecycle. `Hunter` creates the 19 children in stable order; `AnatomyPose` supplies their current bounds.
+
 - encounter and behavior state;
 - target validation and target selection;
 - awareness and perception decisions;

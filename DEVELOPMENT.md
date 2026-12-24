@@ -67,7 +67,7 @@ For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creatu
 
 ## Anatomical regions and world collision
 
-The production Hunter exposes 19 cached `PartEntity` children. The shared server-authored `AnatomyPose` resolves skull, muzzle, bridge, jaw, neck, torso, waist, both arms and both legs from the same support-frame body pose. Each child AABB is broad-phase only; the server resolves the nearest hit against the oriented region geometry and rejects block-occluded rays.
+The production Hunter exposes 19 cached `HunterPart` children; `HunterPart.java` owns their Forge `PartEntity` behavior while `Hunter` owns their stable region order and lifetime. The shared server-authored `AnatomyPose` resolves skull, muzzle, bridge, jaw, neck, torso, waist, both arms and both legs from the same support-frame body pose. Each child AABB is broad-phase only; the server resolves the nearest hit against the oriented region geometry and rejects block-occluded rays. Accepted vanilla Arrow hits save the arrow UUID, selected region, local offset and local direction with the Hunter. The synchronized entity-ID snapshot lets clients reconstruct the current region-relative transform; attached arrows are non-physical and are released when the parent is removed. Forge GameTest #449 covers NBT restoration, pose-following, direction and release.
 
 `Hunter.travel()` uses `AnatomyCollision` to sweep SKULL / MUZZLE / BRIDGE and move the logical root through the longest safe prefix. NECK, TORSO, WAIST, JAW and appendages are not hard block colliders. The root entity remains non-pickable, non-pushable and unaffected by fluid pushes; the 19 anatomical children are also non-pushable and are not saved independently.
 

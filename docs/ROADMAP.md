@@ -59,12 +59,13 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Reuse the existing occlusion-aware `Corner` / `PEEK` system for aggressive micro-appearances: rear-biased corner selection, 6-9 tick preparation, 22-30 tick exposure, three-tick mutual eye-contact reaction, and a 28-tick retract/retry interval when unnoticed. Deterministic timing checks and Forge GameTests cover the route opening, sealed divider, full corner wall and eye-pocket clearance.
 - [ ] Add a dedicated behind-player freeze/twitch decision and the separate freeze sound; the current noticed-peek response reuses the existing roar cue. Verify the micro-appearance and timing visually in a live client.
 - [x] Add server-authored oriented damage volumes for all 19 independently selectable anatomical regions; keep damage-region geometry separate from the hard block collider (CI #426).
-- [ ] Add arrow embedding that follows the struck anatomical part without changing block collision or movement physics.
+- [x] Attach accepted vanilla arrows to the selected `AnatomyPose` region with persisted local offset/direction and synchronized client transforms; Forge GameTest #449 verifies NBT reconstruction, pose-following, direction preservation and release on parent removal.
 
 ## 3. Refactor without losing the working creature
 
 - [ ] Extract behavior-phase orchestration from `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
+- [x] Extract the Forge `HunterPart` child into its own type while preserving the 19-region order, non-physical behavior and parent damage routing (Forge GameTest #449 / next CI).
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
 - [x] Extract per-Hunter client pose/interpolation state and temporary render buffers into `SkinMotion`, separate from model drawing.
 - [ ] Split pose solving, model geometry, and visual clearance inside `Skin` into independently characterized modules.

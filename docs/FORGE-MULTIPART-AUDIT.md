@@ -2,7 +2,7 @@
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
 **Active branch:** `port/forge-1.20.1`  
-**Latest passing verification:** [CI run #426](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51615443151), commit `5c347738e6870bbb3b90a4c68414f195643e8105`. The Windows / JDK 17 workflow passed `gradlew build`, deterministic verification, all 15 required Forge GameTests, the JAR checksum step and artifact upload.
+**Latest passing verification:** [CI run #449](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51627655107), commit `790f650576eafadc5d4eac2721400c1ec1dd5437`. The Windows / JDK 17 workflow passed `gradlew build`, deterministic verification, all 16 required Forge GameTests, the JAR checksum step and artifact upload.
 
 This document describes the current tested boundary. A green server GameTest batch is not a substitute for a connected client/server playtest.
 
@@ -45,7 +45,7 @@ During `Hunter.travel`, `AnatomyCollision` sweeps the solved start/end head pose
 
 ## What CI actually verifies
 
-Run #426 passed these 15 required Forge GameTests:
+Run #449 passed these 16 required Forge GameTests:
 
 1. Connected-cave audio routing around a corner, but not through a sealed divider.
 2. Corner-peek occlusion and eye-gap clearance.
@@ -62,6 +62,7 @@ Run #426 passed these 15 required Forge GameTests:
 13. Wildlife acquisition, gaze and damage against a cave villager.
 14. Wildlife acquisition, gaze and damage against a cave sheep.
 15. Wildlife acquisition, gaze and damage against a cave cow.
+16. Vanilla Arrow attachment to a struck anatomical region, including NBT restoration, current-pose transform, direction preservation and release on parent removal.
 
 The same run passed the deterministic checks for the 19-region geometry, two-bone IK, jaw hinge transform, ray selection, pose serialization and interpolation. The wildlife checks also passed for the species whitelist, damage policy, and production acquisition / bite path.
 
@@ -75,7 +76,7 @@ The following claims are intentionally not marked complete:
 - A dedicated-server plus remote-client session covering multipart latency and exactly-once damage.
 - Every vanilla subsystem that may still query the posture-sized root AABB, including fluids and non-travel collision consumers.
 - Visual calibration of limb / jaw transforms, client-only gaze and final clearance corrections in tunnels, wall and ceiling poses.
-- Arrow embedding into the selected anatomical region.
+- Visual jitter and remote chunk unload/reload behavior for region-relative Arrow attachments; server NBT and current-pose transform are covered by GameTest #449.
 - A complete coupled deformable-body / support-contact solver. The current server spring driver is bounded kinematic pose simulation, not a full rigid-body solver.
 
 ## Forge references

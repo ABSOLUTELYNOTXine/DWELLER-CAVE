@@ -43,7 +43,7 @@ The no-prey fallback now pauses between reachable floor waypoints: most pauses r
 
 ### 5. Damage-only anatomical hitboxes and arrows
 
-The production Hunter has 19 cached `PartEntity` children, with the same `AnatomyPose` driving broad-phase region bounds and oriented narrow-phase selection for skull, muzzle, bridge, jaw, neck, torso, waist, arms and legs. The head sweep uses only SKULL / MUZZLE / BRIDGE for world collision; other regions are damage-only. Live connected-client selection and the complete networked `Player.attack` path are still unverified. Projectile embedding on the rendered anatomical surface remains open.
+The production Hunter has 19 cached `PartEntity` children, with the same `AnatomyPose` driving broad-phase region bounds and oriented narrow-phase selection for skull, muzzle, bridge, jaw, neck, torso, waist, arms and legs. The head sweep uses only SKULL / MUZZLE / BRIDGE for world collision; other regions are damage-only. Live connected-client selection and the complete networked `Player.attack` path are still unverified. Vanilla Arrow hits now persist UUID, anatomical region, local offset and local direction, then synchronize a non-physical region-relative transform to clients. Forge GameTest #449 covers NBT reconstruction, current-pose following, direction preservation and release; visual jitter and remote chunk reload still need a live check.
 
 ### 6. Wall and ceiling movement
 
