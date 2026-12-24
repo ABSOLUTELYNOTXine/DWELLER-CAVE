@@ -493,23 +493,26 @@ public final class MultipartProbeGameTests {
         helper.runAtTickTime(60,()->{
             AnatomyPose pose=hunter.anatomyPose();
             Vec3 skull=pose.require(AnatomyRegion.SKULL).worldCenter();
-            ServerPlayer attacker=helper.makeMockServerPlayerInLevel();
-            attacker.moveTo(skull.x,skull.y-attacker.getEyeHeight(),skull.z-3.0,0,0);
-            attacker.setYRot(0);
-            attacker.setXRot(0);
-
-            Vec3 playerRayStart=attacker.getEyePosition();
-            Vec3 playerRayEnd=playerRayStart.add(attacker.getViewVector(1.0F).scale(5.0));
-            AnatomyPose.RayHit expected=pose.rayPick(playerRayStart,playerRayEnd).orElse(null);
+            Vec3 rayStart=skull.add(0,0,-2);
+            Vec3 direction=new Vec3(0,0,1);
+            Vec3 rayEnd=rayStart.add(direction.scale(5));
+            AnatomyPose.RayHit expected=pose.rayPick(rayStart,rayEnd).orElse(null);
             require(expected!=null,
-                "The mock player's view ray must intersect a solved anatomical OBB.");
+                "The server melee view ray must intersect a solved anatomical OBB.");
             Hunter.HitRegion expectedRegion=Hunter.hitRegion(expected.region());
-            require(expectedRegion!=null&&hunter.resolvePlayerMeleeRegion(attacker)==expectedRegion,
-                "The production player melee resolver must use the nearest reachable OBB and clear block line-of-sight.");
+            require(expectedRegion!=null&&hunter.resolveMeleeRegion(
+                    rayStart,direction,5,false,hunter)==expectedRegion,
+                "The production melee resolver must use the nearest reachable OBB and clear block line-of-sight.");
 
-            attacker.setYRot(180);
-            require(hunter.resolvePlayerMeleeRegion(attacker)==null,
-                "A player view ray that misses every anatomical OBB must resolve no damage region.");
+            require(hunter.resolveMeleeRegion(rayStart,new Vec3(0,0,-1),5,false,hunter)==null,
+                "A view ray facing away from the Hunter must resolve no damage region.");
+
+            Vec3 blockedPoint=rayStart.lerp(expected.point(),.5);
+            BlockPos blocker=BlockPos.containing(blockedPoint);
+            helper.setBlock(blocker,Blocks.STONE);
+            require(hunter.resolveMeleeRegion(rayStart,direction,5,false,hunter)==null,
+                "A block between the attacker eye and the selected OBB must reject the melee region.");
+            helper.setBlock(blocker,Blocks.AIR);
 
             Vec3 missStart=skull.add(5,0,-2);
             Vec3 missEnd=skull.add(5,0,2);
@@ -517,7 +520,7 @@ public final class MultipartProbeGameTests {
                 "A ray outside every anatomical OBB must not select a damage region.");
             for(Hunter.HitRegion region:Hunter.HitRegion.values()){
                 if(region!=expectedRegion){
-                    require(!hunter.resolvesAnatomicalRay(region,playerRayStart,playerRayEnd),
+                    require(!hunter.resolvesAnatomicalRay(region,rayStart,rayEnd),
                         "A non-nearest broad phase region must fail the server narrow phase: "+region);
                 }
             }
