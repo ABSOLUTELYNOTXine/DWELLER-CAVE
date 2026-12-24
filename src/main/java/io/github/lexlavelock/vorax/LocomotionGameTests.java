@@ -246,11 +246,19 @@ public final class LocomotionGameTests {
             Vec3 clipped=AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,translation);
             require(clipped.lengthSqr()<translation.lengthSqr()&&clipped.dot(translation)>0,
                 "the head collider must shorten a blocked translation without discarding all forward travel");
+            Vec3 startPosition=hunter.position();
+            Vec3 blockedMovement=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,anatomy,translation);
+            require(blockedMovement.lengthSqr()<translation.lengthSqr()&&blockedMovement.dot(translation)>0,
+                "the logical root must stop at the clipped head path instead of the old full-body AABB");
+            require(Math.abs(hunter.getBoundingBox().getYsize()-hunter.getBbHeight())<1.0e-6,
+                "the entity's full logical dimensions must be restored after the collision-free root move");
 
             helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
             require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
                 "The same head translation must be clear after removing the obstacle.");
-            Vec3 unobstructed=AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,translation);
+            hunter.setPos(startPosition.x,startPosition.y,startPosition.z);
+            AnatomyPose clearPose=hunter.bodyPose().anatomy();
+            Vec3 unobstructed=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,clearPose,translation);
             require(unobstructed.distanceTo(translation)<1.0e-8,
                 "an unobstructed head translation must retain its full displacement");
 
