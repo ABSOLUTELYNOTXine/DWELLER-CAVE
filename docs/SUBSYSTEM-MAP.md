@@ -71,6 +71,7 @@ The optional `Awareness` bridge is intentionally read-only with respect to the o
 | `Tremor` | Client-side camera impulses, visual debris, and presentation response for voice/impact events. | Called by `VoraxClient`, `Stride`, and the entity debris callback. |
 | `VoiceLevels` | Maps audio clip identifiers to precomputed per-tick amplitude envelopes. | Used by `VoiceCueScheduler` to synchronize jaw opening to the selected sound clip; generated/updated by `jaw.py`. |
 | `SkinAttention` | Per-frame player gaze, remembered search direction, head aim and neck response. | Called by `Skin`; mutates the existing `SkinMotion` state. |
+| `SkinPosture` | Passage folding/unfolding, landing recovery, bracing, slope and work posture transitions. | Called by `Skin`; consumes the existing `Clearance` object and updates `SkinMotion`. |
 | `ClientEffects` | Registers client-only effects and particle/event plumbing. | Initialized by `VoraxClient`. |
 
 ### Rendering and animation interaction

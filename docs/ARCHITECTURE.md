@@ -107,6 +107,10 @@ Owns the immutable client UV mesh definitions and maps each shared `AnatomyGeome
 
 Submits the current solved `Skin` mesh transforms, adds measured mesh bounds to the shared clearance object, and emits eye quads. It owns no pose state and does not perform IK or collision decisions.
 
+**`SkinPosture.java`**
+
+Updates passage entry/exit folding, floor-crawl recovery, bracing and lip emergence, landing recovery, slope compensation and temporary work posture. It mutates `SkinMotion` while consuming the renderer's existing `Clearance`; it does not own geometry or a separate collision model.
+
 **`SkinAttention.java`**
 
 Advances per-frame sensory attention, selected-player gaze, remembered search direction, head aim and neck response. It mutates the existing per-Hunter `SkinMotion` state but does not own model geometry, IK or clearance.

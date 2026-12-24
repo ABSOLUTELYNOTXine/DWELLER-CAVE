@@ -73,6 +73,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extract the authored walk, chase, knuckle, support/contact, flinch and pulse curves into pure `SkinMotionCurves`; preserve the existing formulas and cyclic Catmull-Rom tables, with deterministic boundary and periodicity checks in `checkBehavior`.
 - [x] Extract segment lengths, reach limiting, planar two-link geometry, clearance-aware elbow placement and wrist/forearm separation into `SkinKinematics`; add deterministic length and IK checks.
 - [x] Extract per-frame sensory attention, gaze memory, head aim and neck response into `SkinAttention`; it mutates the existing `SkinMotion` state and does not own model or clearance state.
+- [x] Extract passage folding/unfolding, landing recovery, bracing posture, slope adaptation and work-load pose state into `SkinPosture`; it consumes the renderer's existing `Clearance` samples.
 - [ ] Split pose solving, model geometry, and visual clearance inside `Skin` into independently characterized modules.
 - [x] Extract sound playback, selected-clip envelope, jaw aperture, and shout timing into `VoiceCueScheduler`; keep gait phase and contact sampling in `Stride`.
 - [ ] Add characterization tests before changing algorithms.
