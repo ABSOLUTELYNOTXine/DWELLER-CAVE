@@ -1,0 +1,158 @@
+package io.github.lexlavelock.vorax;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * End-to-end server locomotion checks. These exercise the real Hunter controller,
+ * root movement and support-face transitions instead of testing route geometry alone.
+ */
+@GameTestHolder(Vorax.ID)
+public final class LocomotionGameTests {
+    private static final org.slf4j.Logger LOGGER =
+        org.slf4j.LoggerFactory.getLogger(LocomotionGameTests.class);
+
+    private LocomotionGameTests(){}
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace=Vorax.ID,template="empty",
+        timeoutTicks=320,batch="raymond_locomotion_wall")
+    public static void hunterTraversesFloorWallCeiling(GameTestHelper helper){
+        // The room uses the same supported topology as the route test, but the
+        // Hunter must physically execute every edge in the route.
+        for(int x=1;x<=5;x++){
+            for(int z=1;z<=9;z++){
+                for(int y=2;y<=5;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+                helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+            }
+        }
+        for(int y=2;y<=5;y++){
+            for(int z=1;z<=9;z++)
+                helper.setBlock(new BlockPos(5,y,z),Blocks.STONE.defaultBlockState());
+        }
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(2,2,5));
+        BlockPos start=helper.absolutePos(new BlockPos(2,2,5));
+        BlockPos end=helper.absolutePos(new BlockPos(3,5,5));
+        boolean[] wallSeen={false};
+        boolean[] ceilingSeen={false};
+
+        helper.runAtTickTime(1,()->{
+            Surface graph=new Surface(helper.getLevel());
+            Surface.Route route=graph.find(start,end,false,512);
+            require(route.reached()&&!route.steps().isEmpty(),
+                "The locomotion test route must be reachable before the Hunter starts.");
+            boolean floor=false,wall=false,ceiling=false;
+            for(Surface.Step step:route.steps()){
+                int support=graph.support(step.pos());
+                require((support&(1<<step.face().ordinal()))!=0,
+                    "Every movement edge must retain its support face: "+step);
+                floor|=step.face()==Direction.DOWN;
+                wall|=step.face()==Direction.EAST;
+                ceiling|=step.face()==Direction.UP;
+            }
+            require(floor&&wall&&ceiling,
+                "The chosen route must include floor, east wall and ceiling support.");
+            hunter.approach(route);
+        });
+
+        for(int tick=20;tick<=250;tick+=5){
+            helper.runAtTickTime(tick,()->{
+                Direction support=hunter.side();
+                if(support==Direction.EAST)wallSeen[0]=true;
+                if(support==Direction.UP)ceilingSeen[0]=true;
+            });
+        }
+
+        helper.runAtTickTime(280,()->{
+            Vec3 destination=Vec3.atBottomCenterOf(end);
+            double remaining=hunter.position().distanceTo(destination);
+            String state=hunter.report()+" pos="+hunter.position()+
+                " side="+hunter.side()+" remaining="+remaining+
+                " wallSeen="+wallSeen[0]+" ceilingSeen="+ceilingSeen[0];
+            require(wallSeen[0],
+                "The live controller must actually enter the east-wall support frame; "+state);
+            require(ceilingSeen[0]&&hunter.side()==Direction.UP,
+                "The live controller must transition from the wall onto the ceiling; "+state);
+            require(remaining<1.25,
+                "The Hunter must reach the ceiling destination through root movement; "+state);
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterTraversesFloorWallCeiling");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace=Vorax.ID,template="empty",
+        timeoutTicks=300,batch="raymond_locomotion_jump")
+    public static void hunterExecutesObstacleJump(GameTestHelper helper){
+        // A sealed one-block barrier prevents the ordinary floor route from
+        // bypassing the obstruction around either side.
+        for(int x=1;x<=10;x++){
+            for(int z=1;z<=11;z++){
+                for(int y=2;y<=5;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+                helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x,6,z),Blocks.STONE.defaultBlockState());
+            }
+        }
+        for(int y=2;y<=5;y++){
+            for(int i=0;i<=12;i++){
+                helper.setBlock(new BlockPos(0,y,i),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(11,y,i),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(i,y,0),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(i,y,12),Blocks.STONE.defaultBlockState());
+            }
+        }
+        for(int z=1;z<=11;z++)
+            helper.setBlock(new BlockPos(4,2,z),Blocks.STONE.defaultBlockState());
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(2,2,6));
+        BlockPos start=helper.absolutePos(new BlockPos(2,2,6));
+        BlockPos end=helper.absolutePos(new BlockPos(8,2,6));
+        boolean[] sawJump={false};
+
+        helper.runAtTickTime(1,()->{
+            Surface graph=new Surface(helper.getLevel());
+            Surface.Route route=graph.find(start,end,false,1024);
+            require(route.reached()&&!route.steps().isEmpty(),
+                "The route around the barrier must be connected before movement starts.");
+            hunter.approach(route);
+        });
+
+        for(int tick=20;tick<=60;tick+=2){
+            helper.runAtTickTime(tick,()->{
+                if(hunter.action()==Hunter.OBSTACLE_JUMP)sawJump[0]=true;
+            });
+        }
+
+        helper.runAtTickTime(240,()->{
+            Vec3 destination=Vec3.atBottomCenterOf(end);
+            double remaining=hunter.position().distanceTo(destination);
+            String state=hunter.report()+" pos="+hunter.position()+
+                " side="+hunter.side()+" remaining="+remaining+
+                " sawJump="+sawJump[0]+" action="+hunter.action();
+            require(sawJump[0],
+                "The live controller must enter its validated obstacle-jump state; "+state);
+            require(hunter.action()!=Hunter.OBSTACLE_JUMP,
+                "The obstacle jump must leave its airborne state and recover; "+state);
+            require(hunter.side()==Direction.DOWN&&hunter.position().x>5.2,
+                "The Hunter must land beyond the barrier and return to floor support; "+state);
+            require(remaining<1.75,
+                "The Hunter must resume its route after landing; "+state);
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJump");
+            helper.succeed();
+        });
+    }
+
+    private static void require(boolean condition,String message){
+        if(!condition)throw new IllegalStateException(message);
+    }
+}

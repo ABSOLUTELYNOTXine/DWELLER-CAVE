@@ -63,6 +63,8 @@ jobs:
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",
             "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
             "VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise",
+            "VORAX_GAMETEST_PASS: hunterExecutesObstacleJump",
+            "VORAX_GAMETEST_PASS: hunterTraversesFloorWallCeiling",
             "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
             "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling",
             "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall"
