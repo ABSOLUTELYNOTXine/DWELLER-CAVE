@@ -595,13 +595,38 @@ public final class MultipartProbeGameTests {
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
         }
-        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,4));
+        for(int y=2;y<=6;y++){
+            for(int p=0;p<=12;p++){
+                helper.setBlock(new BlockPos(0,y,p),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(12,y,p),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(p,y,0),Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(p,y,12),Blocks.STONE.defaultBlockState());
+            }
+        }
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(6,2,3));
         hunter.setYRot(0);
         hunter.setYHeadRot(0);
-        T target=helper.spawn(preyType,new BlockPos(6,2,10));
+        T target=helper.spawn(preyType,new BlockPos(6,2,8));
         target.setNoAi(true);
         target.setPersistenceRequired();
         float initialHealth=target.getHealth();
+
+        helper.runAtTickTime(1,()->{
+            require(WildlifePrey.eligible(hunter,target),
+                "The cave "+species+" must spawn alive and eligible: alive="+target.isAlive()+
+                ", removed="+target.isRemoved()+", baby="+(target instanceof net.minecraft.world.entity.AgeableMob ageable&&ageable.isBaby())+
+                ", blockLight="+helper.getLevel().getBrightness(net.minecraft.world.level.LightLayer.BLOCK,target.blockPosition())+
+                ", skyLight="+helper.getLevel().getBrightness(net.minecraft.world.level.LightLayer.SKY,target.blockPosition())+
+                ", canSeeSky="+helper.getLevel().canSeeSky(target.blockPosition())+
+                ", position="+target.position()+", box="+target.getBoundingBox());
+            BodyFrame frame=BodyFrame.of(hunter.position(),hunter.side(),hunter.getYRot(),hunter.aim());
+            float relativeHeadYaw=net.minecraft.util.Mth.wrapDegrees(hunter.getYHeadRot()-hunter.getYRot());
+            require(VisionModel.zone(hunter.getEyePosition(),frame,relativeHeadYaw,target.position())!=VisionModel.Zone.OUTSIDE,
+                "The spawned "+species+" must be inside the support-frame vision cone.");
+            require(Encounter.clear(helper.getLevel(),hunter.getEyePosition(),target.getEyePosition(),hunter)||
+                    Encounter.clear(helper.getLevel(),hunter.getEyePosition(),target.position().add(0,.28,0),hunter),
+                "The spawned "+species+" must have an unobstructed voxel sight ray.");
+        });
 
         helper.runAtTickTime(42,()->{
             require(hunter.wildlifeTarget()==target,
@@ -623,19 +648,19 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 210)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.wildlife.cow", timeoutTicks = 210)
     public static void hunterTracksAndBitesCaveCow(GameTestHelper helper){
         verifyWildlifeHunt(helper,EntityType.COW,"cow");
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 210)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.wildlife.sheep", timeoutTicks = 210)
     public static void hunterTracksAndBitesCaveSheep(GameTestHelper helper){
         verifyWildlifeHunt(helper,EntityType.SHEEP,"sheep");
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 210)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.wildlife.villager", timeoutTicks = 210)
     public static void hunterTracksAndBitesCaveVillager(GameTestHelper helper){
         verifyWildlifeHunt(helper,EntityType.VILLAGER,"villager");
     }
