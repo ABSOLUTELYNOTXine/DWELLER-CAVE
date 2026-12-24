@@ -688,6 +688,23 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void hunterTracksRecentBloodDamage(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            require(!hunter.hasRecentBloodDamage(60000),
+                "An undamaged Hunter must not qualify for Simple Blood's low-health drip.");
+            require(hunter.hurt(helper.getLevel().damageSources().magic(),1.0F),
+                "The test magic hit must pass through the normal damage pipeline.");
+            require(hunter.hasRecentBloodDamage(5000),
+                "Accepted health loss must activate Simple Blood's recent-damage window.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksRecentBloodDamage");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
     public static void hunterUsesSingleCompositeHeadCollider(GameTestHelper helper) {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));

@@ -95,6 +95,7 @@ public final class Hunter extends Monster {
     private final AnatomicalArrowAttachments anatomicalArrows=new AnatomicalArrowAttachments();
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> HIT_REGION=data(), HIT_SEQUENCE=data();
+    private static final EntityDataAccessor<Integer> LAST_BLOOD_DAMAGE_TICK=data();
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
     int pullMark(){return entityData.get(PULL_MARK);}
     private int nextPullMark;
@@ -407,6 +408,11 @@ public final class Hunter extends Monster {
     int hitSequence(){return entityData.get(HIT_SEQUENCE);}
     int embeddedArrowCount(){return anatomicalArrows.size();}
     boolean obstacleJumpActive(){return obstacleJump!=null;}
+    boolean hasRecentBloodDamage(long windowMillis){
+        int lastDamage=entityData.get(LAST_BLOOD_DAMAGE_TICK);
+        int age=tickCount-lastDamage;
+        return lastDamage>=0&&age>=0&&age*50L<=windowMillis;
+    }
     boolean hasSupportAtAnchor(){
         double supportY=supportingSurfaceY(getX(),getZ(),getY());
         return Double.isFinite(supportY)&&Math.abs(getY()-supportY)<=.075;
@@ -461,6 +467,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_APPENDAGES,new CompoundTag());
         entityData.define(EMBEDDED_ARROWS,new CompoundTag());
         entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
+        entityData.define(LAST_BLOOD_DAMAGE_TICK,-1);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
     public int body(){int posture=entityData.get(BODY);return posture==4?LOOM:posture;}
@@ -671,6 +678,8 @@ public final class Hunter extends Monster {
         }
         float before=getHealth();
         boolean accepted=super.hurt(source,amount);
+        if(accepted&&!level().isClientSide&&getHealth()<before)
+            entityData.set(LAST_BLOOD_DAMAGE_TICK,tickCount);
         if(accepted&&!level().isClientSide&&resolvedHit!=null){
             entityData.set(HIT_REGION,HitRegion.HEAD.ordinal());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);

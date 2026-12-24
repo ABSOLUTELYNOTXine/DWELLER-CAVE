@@ -18,7 +18,7 @@ final class ClientEffects {
     private static Method handle,remove;
     private static final java.util.WeakHashMap<net.minecraft.world.entity.player.Player,Integer> recoveries=new java.util.WeakHashMap<>();
     private static final class Drops {
-        static Method config,enabled,amount,dripping,threshold,frequency,intensity,emit;
+        static Method config,enabled,amount,dripping,threshold,frequency,intensity,window,emit;
         static SimpleParticleType type;
         static {
             if(ModList.get().isLoaded("simpleblood"))try{
@@ -30,6 +30,7 @@ final class ClientEffects {
                 threshold=config.getReturnType().getMethod("lowHealthThreshold");
                 frequency=config.getReturnType().getMethod("dripFrequencyMultiplier");
                 intensity=config.getReturnType().getMethod("dripIntensityMultiplier");
+                window=config.getReturnType().getMethod("dripWindowMs");
                 emit=Class.forName("com.simpleblood.ClientBloodParticleSpawner").getMethod("emitPlain",
                     ClientLevel.class,SimpleParticleType.class,double.class,double.class,double.class,double.class,double.class,double.class);
                 var key=new ResourceLocation("simpleblood","blood_drip");
@@ -102,8 +103,10 @@ final class ClientEffects {
             float threshold=(float)Drops.threshold.invoke(config);
             float frequency=(float)Drops.frequency.invoke(config);
             float intensity=(float)Drops.intensity.invoke(config);
+            long damageWindow=((Number)Drops.window.invoke(config)).longValue();
             float healthPercent=hunter.getHealth()/hunter.getMaxHealth();
-            if(amount<=0||threshold<=0||frequency<=0||intensity<=0||healthPercent>threshold)return;
+            if(amount<=0||threshold<=0||frequency<=0||intensity<=0||healthPercent>threshold||
+                !hunter.hasRecentBloodDamage(damageWindow))return;
 
             int baseChance=healthPercent<threshold*.5f?6:10;
             int chance=Math.max(1,Math.round(baseChance/frequency));
