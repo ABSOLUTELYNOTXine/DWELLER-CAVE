@@ -688,8 +688,9 @@ public final class MultipartProbeGameTests {
 
         helper.runAtTickTime(220, () -> {
             double displacementSqr=hunter.position().distanceToSqr(start);
-            LOGGER.info("IDLE WANDER DEBUG: {} pos={} displacementSqr={} searches={} visited={} start={}",
-                hunter.report(),hunter.position(),displacementSqr,hunter.searches,hunter.visited,start);
+            LOGGER.info("IDLE WANDER DEBUG: {} pos={} displacementSqr={} searches={} visited={} start={} locomotion={} head={}",
+                hunter.report(),hunter.position(),displacementSqr,hunter.searches,hunter.visited,start,
+                hunter.locomotionDebug(),hunter.headMovementDebug());
             require(hunter.isAlive(), "A targetless Hunter must remain alive while wandering.");
             require(hunter.wildlifeTarget()==null&&hunter.getTarget()==null&&hunter.gazeId()==-1,
                 "Targetless wandering must not manufacture a prey or player target.");
