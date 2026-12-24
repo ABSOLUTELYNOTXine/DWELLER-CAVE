@@ -241,10 +241,30 @@ public final class LocomotionGameTests {
                     " skullOrientation="+anatomy.require(AnatomyRegion.SKULL).worldOrientation()+
                     " directHeadHit="+directHeadHit+" sweptBounds="+sweptBounds+
                     " shapes="+shapeCount[0]+" boxes="+boxCount[0]+" shapeTrace="+shapeTrace);
+            Vec3 clipped=AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,translation);
+            require(clipped.lengthSqr()<translation.lengthSqr()&&clipped.dot(translation)>0,
+                "the head collider must shorten a blocked translation without discarding all forward travel");
 
             helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
             require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
                 "The same head translation must be clear after removing the obstacle.");
+            Vec3 unobstructed=AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,translation);
+            require(unobstructed.distanceTo(translation)<1.0e-8,
+                "an unobstructed head translation must retain its full displacement");
+
+            AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
+            Vec3 torsoTranslation=anatomy.frame().forward().scale(.8);
+            Vec3 torsoMidpoint=torso.worldCenter().add(torsoTranslation.scale(.5));
+            AABB torsoObstacle=new AABB(torsoMidpoint.x-.025,torsoMidpoint.y-.025,torsoMidpoint.z-.025,
+                torsoMidpoint.x+.025,torsoMidpoint.y+.025,torsoMidpoint.z+.025);
+            require(AnatomyGeometry.sweptIntersectsAabb(torso.geometry(),torso.worldCenter(),
+                    torso.worldCenter().add(torsoTranslation),torso.worldOrientation(),torsoObstacle),
+                "the articulated torso may geometrically cross the block");
+            require(!anatomy.sweptHeadIntersects(torsoTranslation,torsoObstacle),
+                "the torso must not be included in the hard head collider");
+            require(AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,torsoTranslation)
+                    .distanceTo(torsoTranslation)<1.0e-8,
+                "torso-only geometry must not shorten root movement");
             require(AnatomyPose.worldCollisionRegions().stream().noneMatch(region->
                     region==AnatomyRegion.NECK||region==AnatomyRegion.TORSO||region==AnatomyRegion.WAIST),
                 "The world query must not add neck or torso to the solid head assembly.");
