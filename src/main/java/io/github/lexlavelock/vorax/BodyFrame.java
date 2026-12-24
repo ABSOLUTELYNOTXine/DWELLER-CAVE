@@ -64,6 +64,10 @@ final class BodyFrame {
         return nextFrame.vectorToLocal(vectorToWorld(localVector));
     }
 
+    BodyFrame translated(Vec3 displacement){
+        return new BodyFrame(origin.add(displacement),right,up,forward);
+    }
+
     Quaternionf rotation(){
         return new Quaternionf().setFromNormalized(new Matrix3f(
             (float)right.x,(float)right.y,(float)right.z,
