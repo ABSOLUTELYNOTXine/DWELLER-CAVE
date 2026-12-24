@@ -107,6 +107,10 @@ Owns the immutable client UV mesh definitions and maps each shared `AnatomyGeome
 
 Submits the current solved `Skin` mesh transforms, adds measured mesh bounds to the shared clearance object, and emits eye quads. It owns no pose state and does not perform IK or collision decisions.
 
+**`SkinKinematics.java`**
+
+Owns texel-derived segment lengths, reach clamping, planar two-link geometry, clearance-aware elbow candidate selection, and oriented wrist / forearm separation. The clearance-aware operation receives the existing `Clearance` instance; it does not create another collision frame. Deterministic checks cover segment lengths, reach direction, link lengths and OBB separation.
+
 **`SkinMotionCurves.java`**
 
 Stores the authored walk, chase and knuckle Catmull-Rom paths together with pure support, contact, pulse and flinch functions. It has no entity or render state; `checkBehavior` verifies curve bounds, cycle wrapping and endpoint behavior.

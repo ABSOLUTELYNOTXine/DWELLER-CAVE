@@ -15,6 +15,7 @@ public final class BehaviorCheck {
 
     public static void main(String[] args){
         checkSkinMotionCurves();
+        checkSkinKinematics();
         checkStunModifierId();
         checkSurfaceAttachmentStates();
         checkAnatomyGeometry();
@@ -48,6 +49,46 @@ public final class BehaviorCheck {
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
         System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+    }
+
+    private static void checkSkinKinematics(){
+        SkinMeshes.Part upper=SkinMeshes.ARM;
+        SkinMeshes.Part lower=SkinMeshes.FOREARM;
+        double a=SkinKinematics.length(upper);
+        double b=SkinKinematics.length(lower);
+        require(Math.abs(a-(upper.h-.065))<1.0e-12&&
+                Math.abs(b-(lower.h-.065))<1.0e-12,
+            "Extracted segment lengths must retain the original texel-derived dimensions.");
+        require(Math.abs(SkinKinematics.length(AnatomyGeometry.ARM)-
+                (AnatomyGeometry.ARM.height()-.065))<1.0e-12,
+            "Shared anatomy shapes must retain the same authored segment length.");
+
+        Vec3 root=Vec3.ZERO;
+        Vec3 target=new Vec3(3,4,0);
+        Vec3 limited=SkinKinematics.within(root,target,2);
+        require(Math.abs(limited.length()-2)<1.0e-9&&
+                Math.abs(limited.x-1.2)<1.0e-9&&Math.abs(limited.y-1.6)<1.0e-9,
+            "Reach limiting must preserve direction while clamping to the requested link range.");
+        require(SkinKinematics.within(root,new Vec3(.2,.3,.4),2)
+                .distanceTo(new Vec3(.2,.3,.4))<1.0e-12,
+            "Reach limiting must not change a target already inside the allowed radius.");
+
+        double span=(a+b)*.70;
+        Vec3 base=new Vec3(.12,0,0);
+        Vec3 end=new Vec3(.12,0,span);
+        Vec3 elbow=SkinKinematics.planar(base,end,.12,upper,lower,true);
+        require(Math.abs(elbow.distanceTo(base)-a)<1.0e-9&&
+                Math.abs(elbow.distanceTo(end)-b)<1.0e-9,
+            "Planar two-link IK must preserve both authored segment lengths.");
+
+        Matrix4f bone=new Matrix4f();
+        Matrix4f centeredPad=new Matrix4f();
+        require(SkinKinematics.wristDistance(bone,centeredPad)==0,
+            "A palm center inside the forearm's oriented box must have zero separation.");
+        Matrix4f offsetPad=new Matrix4f().translation(
+            (float)(SkinMeshes.FOREARM.w*.5+.125),0,0);
+        require(Math.abs(SkinKinematics.wristDistance(bone,offsetPad)-.125)<1.0e-6,
+            "Wrist-to-forearm distance must use the same oriented box half extents.");
     }
 
     private static void checkSkinMotionCurves(){

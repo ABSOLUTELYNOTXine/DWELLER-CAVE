@@ -130,35 +130,13 @@ final class Skin extends EntityRenderer<Hunter> {
     private void drawPad(Rig.Box pad,int i){
         matrix.pushPose();matrix.last().pose().set(pad.pose);digits(i,false);matrix.popPose();
     }
-    static double length(Part p){return p.h-.065;}
-    static double length(AnatomyGeometry.Shape shape){return shape.height()-.065;}
+    static double length(Part p){return SkinKinematics.length(p);}
+    static double length(AnatomyGeometry.Shape shape){return SkinKinematics.length(shape);}
     private static Vec3 within(Vec3 root,Vec3 goal,double reach){
-        Vec3 d=goal.subtract(root);
-        return d.lengthSqr()>reach*reach?root.add(d.normalize().scale(reach)):goal;
+        return SkinKinematics.within(root,goal,reach);
     }
-    // Two rigid links meet on a circle. If the preferred bend collides,
-    // swivel around the shoulder-wrist axis before tucking the joint.
     private Vec3 joint(Vec3 root,Vec3 tip,Vec3 pole,Part upper,Part lower){
-        double a=length(upper),b=length(lower);
-        Vec3 axis=tip.subtract(root);
-        double span=Math.max(.005,axis.length());
-        Vec3 along=axis.scale(1/span);
-        double reach=Mth.clamp((a*a-b*b+span*span)/(2*span),-a,a);
-        Vec3 pivot=root.add(along.scale(reach));
-        double radius=Math.sqrt(Math.max(.001,a*a-reach*reach));
-        Vec3 bend=pole.subtract(along.scale(pole.dot(along))).normalize().scale(radius);
-        Vec3 desired=pivot.add(bend),best=clearance.joint(desired,.19);
-        double error=best.distanceToSqr(desired);
-        if(error<.001)return best;
-        Vec3 other=along.cross(bend);
-        for(int i=1;i<=4;i++)for(int side:SIDES){
-            double r=i*side*.53;
-            Vec3 candidate=pivot.add(bend.scale(cos(r))).add(other.scale(sin(r)));
-            Vec3 fit=clearance.joint(candidate,.19);
-            double score=fit.distanceToSqr(candidate)+i*.005;
-            if(score<error){error=score;best=fit;}
-        }
-        return best;
+        return SkinKinematics.joint(clearance,root,tip,pole,upper,lower);
     }
     static Quaternionf orientation(Hunter h,float partial){
         float yaw=Mth.rotLerp(partial,h.yRotO,h.getYRot());
@@ -1361,24 +1339,11 @@ final class Skin extends EntityRenderer<Hunter> {
         matrix.translate(.18/12.,0,-.6/12.);matrix.mulPose(Axis.YP.rotationDegrees(90));
         meshRenderer.fixed(TUFT,measure);matrix.popPose();
     }
-    // Two-link solution in a vertical plane, with a fixed bend direction.
-    // A positive bend hangs the elbow down on a forward reaching arm.
     private static Vec3 planar(Vec3 base,Vec3 end,double x,Part upper,Part lower,boolean forward){
-        double dz=end.z-base.z,dy=end.y-base.y;
-        double span=Math.max(.01,Math.hypot(dz,dy));
-        double a=length(upper),b=length(lower);
-        double u=Mth.clamp((a*a-b*b+span*span)/(2*span),-a,a);
-        double offset=Math.sqrt(Math.max(.0,a*a-u*u))*(forward?1:-1);
-        return v(x,base.y+(dy*u-dz*offset)/span,base.z+(dz*u+dy*offset)/span);
+        return SkinKinematics.planar(base,end,x,upper,lower,forward);
     }
-    // Closest distance from the fitted palm centre to the solid forearm.
-    // The hand contains a radius-1.5-texel sphere in every orientation.
     static double wristDistance(Matrix4f bone,Matrix4f pad){
-        double x=pad.m30()-bone.m30(),y=pad.m31()-bone.m31(),z=pad.m32()-bone.m32();
-        double dx=Math.max(0,Math.abs(x*bone.m00()+y*bone.m01()+z*bone.m02())-FOREARM.w*.5);
-        double dy=Math.max(0,Math.abs(x*bone.m10()+y*bone.m11()+z*bone.m12())-FOREARM.h*.5);
-        double dz=Math.max(0,Math.abs(x*bone.m20()+y*bone.m21()+z*bone.m22())-FOREARM.d*.5);
-        return Math.sqrt(dx*dx+dy*dy+dz*dz);
+        return SkinKinematics.wristDistance(bone,pad);
     }
     private Vec3 forearm(SkinMotion m,int i,Vec3 wrist,Vec3 elbow){
         matrix.pushPose();
