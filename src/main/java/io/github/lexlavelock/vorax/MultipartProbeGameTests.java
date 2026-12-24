@@ -579,6 +579,77 @@ public final class MultipartProbeGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void hunterHeadCollisionUsesSolvedAnatomy(GameTestHelper helper) {
+        for(int x=0;x<=8;x++)for(int z=0;z<=8;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            for(int y=2;y<=7;y++)
+                helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        helper.runAtTickTime(2,()->{
+            AnatomyPose anatomy=hunter.bodyPose().anatomy();
+            Vec3 translation=anatomy.frame().forward().scale(2.0);
+            Vec3 midpoint=anatomy.require(AnatomyRegion.SKULL).worldCenter()
+                .add(translation.scale(.5));
+            BlockPos obstacle=BlockPos.containing(midpoint);
+            helper.getLevel().setBlock(obstacle,Blocks.STONE.defaultBlockState(),3);
+            require(helper.getLevel().getBlockState(obstacle).is(Blocks.STONE),
+                "The collision obstacle must exist at the swept-head coordinates: "+obstacle);
+
+            AABB obstacleBounds=new AABB(obstacle);
+            require(anatomy.sweptHeadIntersects(translation,obstacleBounds),
+                "The oriented skull sweep must intersect the obstacle placed across its path.");
+            require(!AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
+                "The world query must reject a block crossed by the solved head assembly.");
+
+            Vec3 clipped=AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,translation);
+            require(clipped.lengthSqr()<translation.lengthSqr()&&clipped.dot(translation)>0,
+                "The head collider must preserve the safe forward prefix of a blocked translation.");
+
+            Vec3 startPosition=hunter.position();
+            Vec3 blockedMovement=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,anatomy,translation);
+            require(blockedMovement.lengthSqr()<translation.lengthSqr()&&blockedMovement.dot(translation)>0,
+                "The logical root must stop at the clipped head path instead of the full-body AABB.");
+            require(!hunter.noPhysics,
+                "The root must leave its temporary no-physics movement window immediately.");
+            require(Math.abs(hunter.getBoundingBox().getYsize()-hunter.getBbHeight())<1.0e-6&&
+                    Math.abs(hunter.getBoundingBox().getXsize()-hunter.getBbWidth())<1.0e-6,
+                "The entity dimensions must remain coherent after the root move.");
+
+            helper.getLevel().setBlock(obstacle,Blocks.AIR.defaultBlockState(),3);
+            require(AnatomyCollision.headPathClear(helper.getLevel(),hunter,anatomy,translation),
+                "The same head translation must be clear after removing the obstacle.");
+            hunter.setPos(startPosition.x,startPosition.y,startPosition.z);
+            AnatomyPose clearPose=hunter.bodyPose().anatomy();
+            Vec3 unobstructed=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,clearPose,translation);
+            require(unobstructed.distanceTo(translation)<1.0e-8,
+                "An unobstructed head translation must retain its full displacement.");
+
+            AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
+            Vec3 torsoTranslation=anatomy.frame().forward().scale(.8);
+            Vec3 torsoMidpoint=torso.worldCenter().add(torsoTranslation.scale(.5));
+            AABB torsoObstacle=new AABB(torsoMidpoint.x-.025,torsoMidpoint.y-.025,torsoMidpoint.z-.025,
+                torsoMidpoint.x+.025,torsoMidpoint.y+.025,torsoMidpoint.z+.025);
+            require(AnatomyGeometry.sweptIntersectsAabb(torso.geometry(),torso.worldCenter(),
+                    torso.worldCenter().add(torsoTranslation),torso.worldOrientation(),torsoObstacle),
+                "The articulated torso may geometrically cross the test obstacle.");
+            require(!anatomy.sweptHeadIntersects(torsoTranslation,torsoObstacle)&&
+                    anatomy.headPathClear(torsoTranslation,java.util.List.of(torsoObstacle)),
+                "The torso must not be included in the hard head collider.");
+            require(AnatomyCollision.clipTranslation(helper.getLevel(),hunter,anatomy,torsoTranslation)
+                    .distanceTo(torsoTranslation)<1.0e-8,
+                "Torso-only geometry must not shorten root movement.");
+            require(AnatomyPose.worldCollisionRegions().stream().noneMatch(region->
+                    region==AnatomyRegion.NECK||region==AnatomyRegion.TORSO||region==AnatomyRegion.WAIST),
+                "The world query must not add neck, torso or waist to the solid head assembly.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 280)
     public static void hunterWandersWithoutPrey(GameTestHelper helper) {
         // Give the surface planner a bounded, dark cave floor with head clearance.
