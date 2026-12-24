@@ -10,7 +10,7 @@ import org.joml.Vector3f;
 /**
  * Client-independent dimensions for every authored anatomical mesh.
  * Sizes are stored on the same 12-pixel-per-block grid used by the skin atlas.
- * Rendering UVs stay in Skin.Part; collision and server anatomy share these
+ * Rendering UVs stay in SkinMeshes.Part; collision and server anatomy share these
  * dimensions without loading any client renderer classes.
  */
 final class AnatomyGeometry {
