@@ -233,28 +233,28 @@ public final class MultipartProbeGameTests {
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 90)
     public static void cornerPeekRejectsBrokenOcclusionAndBlockedEyeGap(GameTestHelper helper) {
         helper.runAtTickTime(1,()->{
-            BlockPos feet=helper.absolutePos(new BlockPos(2,2,2));
+            BlockPos localFeet=new BlockPos(2,2,2);
+            BlockPos feet=helper.absolutePos(localFeet);
             net.minecraft.core.Direction front=net.minecraft.core.Direction.SOUTH;
             Corner corner=new Corner(feet,front,1);
+            BlockPos localWall=localFeet.relative(front,2);
             BlockPos wall=feet.relative(front,2);
-            BlockPos upper=wall.above();
-            BlockPos crown=wall.above(2);
 
-            helper.setBlock(feet.below(),Blocks.STONE.defaultBlockState());
-            helper.setBlock(upper,Blocks.STONE.defaultBlockState());
-            helper.setBlock(crown,Blocks.STONE.defaultBlockState());
+            helper.setBlock(localFeet.below(),Blocks.STONE.defaultBlockState());
+            helper.setBlock(localWall.above(),Blocks.STONE.defaultBlockState());
+            helper.setBlock(localWall.above(2),Blocks.STONE.defaultBlockState());
 
             Surface intactSurface=new Surface(helper.getLevel());
             require(corner.intact(intactSurface),
                 "a continuous two-block return wall with an open eye pocket must qualify as a hidden corner");
 
-            helper.setBlock(crown,Blocks.AIR.defaultBlockState());
+            helper.setBlock(localWall.above(2),Blocks.AIR.defaultBlockState());
             Surface brokenWall=new Surface(helper.getLevel());
             require(!corner.intact(brokenWall),
                 "a missing upper return-wall block must invalidate the hiding corner");
 
-            helper.setBlock(crown,Blocks.STONE.defaultBlockState());
-            helper.setBlock(wall.relative(corner.openSide()).above(),Blocks.STONE.defaultBlockState());
+            helper.setBlock(localWall.above(2),Blocks.STONE.defaultBlockState());
+            helper.setBlock(localWall.relative(corner.openSide()).above(),Blocks.STONE.defaultBlockState());
             Surface blockedEyes=new Surface(helper.getLevel());
             require(!corner.intact(blockedEyes),
                 "a blocked eye pocket must invalidate the hiding corner even when the torso wall remains intact");
