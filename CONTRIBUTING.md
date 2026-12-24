@@ -5,7 +5,7 @@ DWELLER-CAVE is being developed as an open, reusable Cave Dweller project. Contr
 ## Before changing code
 
 1. Read [the architecture audit](docs/ARCHITECTURE.md) and [the roadmap](docs/ROADMAP.md).
-2. Identify which layer owns the behavior: server AI, perception, navigation, locomotion, body simulation, hit regions, renderer, or audio.
+2. Identify which layer owns the behavior: server AI, perception, navigation, locomotion, body simulation, direct head-hit validation, renderer, or audio.
 3. Preserve working behavior unless the change explicitly replaces it.
 4. For a large change, describe the failure mode, intended design, and verification plan before editing central systems.
 
@@ -13,7 +13,7 @@ DWELLER-CAVE is being developed as an open, reusable Cave Dweller project. Contr
 
 - Gameplay decisions, movement, and damage are server-authoritative.
 - Client rendering may interpolate synchronized state; it must not become the source of gameplay truth.
-- World collision, body-part damage hit regions, and soft anatomical constraints are separate responsibilities.
+- World collision uses one composite head OBB; its root AABB is a broad-phase envelope. Soft anatomical constraints never become independent limb or torso hitboxes.
 - Keep obstacle jumping separate from attack pounce and elevated drop-leap behavior.
 - Prefer explicit state and deterministic failure handling over unexplained teleports, invulnerability, or hidden recovery shortcuts.
 - Avoid expanding the responsibilities of `Hunter` and `VoraxClient`. Extract cohesive systems when touching those areas.

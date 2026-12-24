@@ -66,7 +66,8 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 3. Refactor without losing the working creature
 
-- [ ] Extract behavior-phase orchestration from `Hunter`.
+- [x] Split the monolithic `customServerAiStep` dispatch into explicit priority-action, blocked-window, strike, flee, missing-prey, evidence, and phase handlers without changing decision ownership or order (CI #469).
+- [ ] Extract behavior-phase orchestration into a dedicated module outside `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
 - [x] Remove the obsolete Forge child-entity rig and the `MultipartProbe`; keep the production Hunter as a single entity with one composite head collider.
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
@@ -79,7 +80,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extract passage folding/unfolding, landing recovery, bracing posture, slope adaptation and work-load pose state into `SkinPosture`; it consumes the renderer's existing `Clearance` samples.
 - [ ] Split pose solving, model geometry, and visual clearance inside `Skin` into independently characterized modules.
 - [x] Extract sound playback, selected-clip envelope, jaw aperture, and shout timing into `VoiceCueScheduler`; keep gait phase and contact sampling in `Stride`.
-- [ ] Add characterization tests before changing algorithms.
+- [ ] Complete characterization coverage for the remaining perception, interaction, and renderer extraction paths before changing their algorithms.
 - [ ] Keep public behavior stable during extraction unless a change is explicitly part of the design.
 
 ## 4. Raymond body simulation
@@ -113,7 +114,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
 
-## 5. Collision and regional damage
+## 5. Single head collider and direct-hit validation
 
 - [x] Replace the body-sized / multipart collision scheme with one composite oriented head OBB enclosing skull, muzzle, bridge and lower jaw.
 - [x] Store only that OBB's AABB envelope in the root entity and disable vanilla full-body block collision; perform movement with the exact swept head OBB.
@@ -122,7 +123,7 @@ This roadmap distinguishes completed repository preparation from features that s
 The earlier multipart prototype was superseded and removed. Its former packet/part tests are no longer part of the active architecture. Current verification covers one root entity, one composite head OBB, one broad-phase envelope, and custom swept collision. Connected-client targeting and tracking remain open as listed above.
 
 - [ ] Validate client ray selection and the full networked `Player.attack` path on a real remote client.
-- [ ] Preserve normal entity targeting while allowing intended body regions to be selected.
+- [x] Keep one root damage entity and one composite head OBB; 19 logical anatomy regions remain pose data and never become independent body-part targets.
 - [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.
 - [ ] Test every posture, turn, wall contact, ceiling contact, and transition.
 

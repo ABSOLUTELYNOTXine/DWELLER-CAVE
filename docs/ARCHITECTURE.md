@@ -215,8 +215,9 @@ The target structure should separate responsibilities without replacing working 
 | Surface navigation | support graph and route decisions | attack damage |
 | Locomotion controller | movement, posture, jump execution | sound asset licensing |
 | Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
-| Collision model | world-blocking collider(s) | body-part damage selection |
-| Hit-region system | server-side head/neck/torso hit tests | world navigation |
+| Collision model | one composite head OBB and its root broad-phase AABB envelope | independent body-part colliders |
+| Direct-hit validation | server-side head OBB tests with block occlusion | per-limb / torso target volumes |
+| Soft anatomy constraints | non-blocking neck, torso and appendage pose constraints | world-blocking collision or damage targets |
 | Renderer | client interpolation and mesh presentation | authoritative AI or damage |
 | Audio director | cue selection, cooldowns, subtitles | gait phase calculation |
 
