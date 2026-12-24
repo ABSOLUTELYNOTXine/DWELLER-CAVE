@@ -740,11 +740,15 @@ public final class Hunter extends Monster {
         if(curious())socialMemory.rememberDoor(player,pos,gameTime);
     }
     public String report(){String target=prey!=null?prey.getScoreboardName():wildlifeTarget!=null?wildlifeTarget.getName().getString():"-";return temperament().displayName()+" | "+phase()+(roaming==null?"":action()==FEED?" feeding":" roaming")+" | "+side()+" | height "+getBbHeight()+" | "+target+" | sight lost "+lost+"t | "+searches+" routes | "+visited+" cells";}
+    boolean hasLocomotionGoal(BlockPos expected){return expected!=null&&expected.equals(goal);}
     String locomotionDebug(){
-        return "tick="+tickCount+" goal="+goal+" planned="+planned+" edge="+edge+
-            " next="+path.peekFirst()+" remainingSteps="+path.size()+" connected="+connected+
-            " intent="+intent+" stalls="+stalls+" blocked="+blockedRouteTicks+" noPrey="+noPrey+
-            " obstacleJumpAge="+obstacleJumpAge;
+        int support=goal==null?-1:new Surface(level()).support(goal);
+        return "tick="+tickCount+" body="+body()+" size="+getBbWidth()+"x"+getBbHeight()+
+            " goal="+goal+" targetSupport="+support+" targetFloor="+(goal!=null&&new Surface(level()).floor(goal))+
+            " planned="+planned+" edge="+edge+" next="+path.peekFirst()+
+            " remainingSteps="+path.size()+" connected="+connected+" visible="+visible+
+            " blockPos="+blockPosition()+" intent="+intent+" stalls="+stalls+
+            " blocked="+blockedRouteTicks+" noPrey="+noPrey+" obstacleJumpAge="+obstacleJumpAge;
     }
     protected EntityDimensions getDefaultDimensions(Pose pose){return SIZE[body()];}
     @Override public float getEyeHeight(Pose pose){return switch(body()){case BENT->1.48f;case LOW->.49f;case LOOM->3.42f;default->2.44f;};}
