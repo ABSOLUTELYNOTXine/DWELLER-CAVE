@@ -128,38 +128,39 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ## Important current gaps
 
-### 1. No independent authoritative head, neck, and torso hit volumes
+### 1. Root collision is not yet globally head-only
 
-The current server entity is represented by one entity bounding box whose dimensions vary with posture. `Hunter.getDefaultDimensions(...)` selects among TALL (0.90 × 2.94), BENT (0.76 × 1.79), LOW (0.76 × 0.82), and LOOM (0.98 × 3.95) block profiles. The custom `travel(...)` path checks and moves this entity-wide box. It is not a dedicated head collider. The renderer has more detailed oriented geometry, but that geometry is calculated in the client presentation path.
+The active Forge branch has 19 server-authored damage regions and 19 cached `HunterPart` children. `AnatomyPose` provides the oriented narrow-phase geometry, while `Hunter.travel(...)` uses a separate head sweep over SKULL / MUZZLE / BRIDGE for block clearance. These responsibilities are separated.
 
-The current `hurt(...)` method delegates ordinary damage to the parent entity and tracks player attackers; it does not identify a head, neck, or torso impact. There are no independent server-authoritative head, neck, or torso hitboxes in the current implementation. Part damage therefore requires deliberate server-side transforms and hit testing; reusing client-only `Rig.Box` directly would be incorrect. The Forge 1.20.x API audit confirms `IForgeEntity.isMultipartEntity()` / `getParts()`, `PartEntity`, server/client part maps, AABB query support, and a parent-directed player-attack path. The isolated Forge GameTest now round-trips real `ServerboundInteractPacket` instances and verifies `getTarget(ServerLevel)` resolves HEAD, NECK, and TORSO IDs to the exact child parts on Forge 47.4.28. A live client connection, packet-handler dispatch, client ray selection, and full `Player.attack` path remain open; see `docs/FORGE-MULTIPART-AUDIT.md`.
+The posture-sized vanilla root AABB still exists for other vanilla queries and systems. Its behavior has not been proven across fluids, entity pushing, chunk tracking, navigation, and dedicated-server multiplayer. Do not describe the complete entity as head-only-collision until those consumers have been checked in a live client/server world.
 
-The future design must keep three concepts independent:
+### 2. Body pose is coupled, but the full contact solver is unfinished
 
-- the physical collider that prevents movement through the world;
-- the selectable / damage volumes that determine which body region was hit;
-- the soft anatomical constraints that keep body segments connected without acting as rigid world blockers.
+The server advances head → neck → torso spring chains for both centers and root-relative rotations. The simulation is tick-driven, bounded, damped, rebased across support-face changes, and informed by movement, impacts and four hand/foot support samples. `VoraxClient` interpolates the synchronized centers and orientations around the same pivots.
 
-### 2. No complete head-to-neck-to-torso inertia chain
+This is not yet a complete planted-limb / support-contact solver. Limb constraints, tight-tunnel behavior, and calibration through attack, braking, jump, landing and floor/wall/ceiling transitions still need in-game validation.
 
-The current code has head smoothing, geometry fitting, and movement-derived body response. Those are useful ingredients, but they do not yet form one coherent multi-link system in which head motion leads, the neck follows with delay, and the torso responds more slowly with mass and damping.
+### 3. Obstacle jump exists; general traversal still needs live characterization
 
-The chain needs stable simulation state, sensible limits, and deterministic update ownership. It should not be advanced independently from the render frame rate.
+`ObstacleJump` is a grounded non-combat planner separate from `Pounce`. It validates a supported landing and the full swept tucked-body path. Forge GameTests cover a one-block rise and the intermediate collision segments. Diagonal obstacles and the actual launch / landing / recovery transitions still need a live client playtest.
 
-### 3. No general-purpose obstacle jump
+### 4. Regional damage has server coverage, not complete remote-client coverage
 
-The current pounce system covers attack lunges and certain elevated drops. It does not provide a general, grounded obstacle-clearing maneuver; that is now handled separately by `ObstacleJump`. Both `Pounce.spring(...)` and `Pounce.find(...)` validate the compact body sweep and extended head/neck clearance for every trajectory segment. Keep combat pounce, elevated drop-leap, and ordinary obstacle traversal as separate decisions.
+The production Hunter has 19 cached `PartEntity` children and 19 oriented regions from `AnatomyPose`. The server resolver selects the nearest region and checks block occlusion. GameTests cover production child registration, representative packet target resolution, region damage identity, and exactly-once parent damage.
 
-### 4. Collision responsibilities are split across incompatible layers
+A real connected remote client must still verify client tracking, render-time ray selection, packet dispatch and the complete `Player.attack` path. See `docs/FORGE-MULTIPART-AUDIT.md`.
 
-The server owns one entity collider and authoritative movement. The client has detailed model geometry and block-clearance fitting. `BodyFrame` now provides the same six-direction coordinate basis to shared code and the renderer. `BodyPose` derives posture-dependent torso, neck, and head anchors. `Hunter` advances bounded spring offsets on the server tick from root displacement, relative head yaw, and major action state, then synchronizes the local segment centers. The server pose now includes traveled-distance gait phase, body/head turning inertia, braking and impact response, a four-point support-balance input, support-frame rebase, and mass-weighted head-to-neck-to-torso chains for both centers and root-relative rotation vectors. All three segment orientations are synchronized as rotation vectors and convert to normalized quaternions. The renderer currently interpolates and blends server centers over its existing procedural gait/contact result; orientation interpolation and application to the rig are the next client-side step. Detailed planted-limb constraints, head/world collision, and final collision fitting remain future work. The next anatomy stage must move gameplay-relevant segment motion into a server-tick solver; client-only geometry cannot make gameplay decisions.
+### 5. Oversized central classes remain a refactoring target
 
-### 5. Oversized central classes
+`Hunter.java` still combines AI orchestration, perception, routing, movement, combat and world interaction. `VoraxClient.java` still combines renderer setup, procedural model construction, pose interpolation and geometry operations. Both require staged extraction with characterization tests; a mechanical rewrite would risk changing behavior.
 
-`Hunter.java` combines AI orchestration, perception decisions, routing, movement, combat, and interaction. `VoraxClient.java` combines renderer setup, procedural model construction, pose solving, and geometry operations. Both need staged extraction into cohesive subsystems.
+### 6. Audio presentation and redistribution are not release-ready
 
-Do not make a large mechanical split before tests exist. First preserve the current behavior with characterization checks, then move one responsibility at a time.
+The current sound bank has cue-to-emitter and playback responsibilities split between `Hunter`, `Stride`, `VoiceLevels` and `Tremor`. Runtime direction, overlap, latency and attenuation need client/multiplayer listening tests. Some bundled recordings have unresolved redistribution rights; see `ASSET-LICENSES.md`. A CI artifact is not a distributable release while those rights remain unresolved.
 
+### 7. Runtime identity migration is unresolved
+
+The project and creature design are named DWELLER-CAVE / Raymond, but runtime IDs, resource namespace, package names and config identifiers still use `vorax`. Changing them requires a tested world, saved-entity, config and resource migration plan.
 ## Recommended subsystem boundaries
 
 The target structure should separate responsibilities without replacing working algorithms:
