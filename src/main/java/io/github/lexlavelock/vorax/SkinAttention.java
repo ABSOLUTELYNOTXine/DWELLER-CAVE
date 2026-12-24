@@ -10,7 +10,7 @@ import org.joml.Matrix4f;
 final class SkinAttention {
     private SkinAttention(){}
 
-    private static void attention(Hunter h,SkinMotion m,float partial,float dt,float t){
+    static void advance(Hunter h,SkinMotion m,float partial,float dt,float t){
         float elapsed=t-m.actionStart;
         m.coil=Mth.lerp(Skin.damp(dt,.47f),m.coil,m.action==Hunter.COIL?.17f+.83f*Stride.ease(elapsed/6.8f):0);
         m.air=Mth.lerp(Skin.damp(dt,.59f),m.air,m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP?1:0);
@@ -119,7 +119,7 @@ final class SkinAttention {
     // A correction for the jaw or lintel can move the socket midpoint.
     // Re-aim from there using the SAME angular lag. Never integrate twice
     // just because a frame needed more contact iterations.
-    private static void face(SkinMotion m,Matrix4f head,float yaw,float down,boolean advance){
+    static void face(SkinMotion m,Matrix4f head,float yaw,float down,boolean advance){
         float x=head.m30(),y=head.m31(),z=head.m32();
         boolean tracking=m.sight!=null;
         if(tracking){
