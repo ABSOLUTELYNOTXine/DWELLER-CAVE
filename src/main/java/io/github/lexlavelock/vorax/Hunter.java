@@ -260,6 +260,9 @@ public final class Hunter extends Monster {
         entityData.set(PEEK,corner.side()*((1+front.ordinal())|(wrap?WRAP:0)));
     }
     private boolean waitingForSight;
+    private boolean flanking;
+    private Vec3 flankAnchor;
+    private int flankUntil,nextFlankAttempt;
     // Watch time counts down only while stalking. A stare cannot restart it.
     private int eyeTicks,lookAway,stareFor,nextStare,stares,creepUntil,orbit;
     // Radii of the tall hunter and player total .79. Reserve the next
@@ -578,6 +581,7 @@ public final class Hunter extends Monster {
         lastKnown=visible?p.position():Vec3.atBottomCenterOf(p.blockPosition().offset(random.nextInt(7)-3,0,random.nextInt(7)-3));
         drift=Vec3.ZERO;lost=0;noPrey=0;exit=null;nextLock=checkExit=breachUntil=openedUntil=0;
         nextChoice=nextPlan=unreachable=patience=dryTicks=0;goal=ambush=null;
+        flanking=false;flankAnchor=null;flankUntil=nextFlankAttempt=0;
         hasSeen=visible;closing=detourConsidered=false;lastEvidence=tickCount;clearPath();stopMining();
         heardAt=scentAt=-1;attention=null;nextSense=tickCount+26;
         if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
@@ -586,6 +590,7 @@ public final class Hunter extends Monster {
         if(phase()==phase)return;
         if(phase!=Phase.FLEE)gentleEscape=false;
         if(phase!=Phase.HUNT)openedUntil=0;
+        if(phase!=Phase.STALK){flanking=false;flankAnchor=null;flankUntil=0;}
         closing=false;
         if(roaming!=null)endRoam();
         if(phase!=Phase.STANDOFF)tuckAway();
@@ -1408,6 +1413,56 @@ public final class Hunter extends Monster {
         Vec3 chest=getBoundingBox().getCenter();
         return corner==null&&look.dot(chest.subtract(eye).normalize())>.966&&Encounter.clear(level(),chest,eye,this);
     }
+    private void clearFlank(){
+        flanking=false;flankAnchor=null;flankUntil=0;
+    }
+    private boolean startAggressiveFlank(double gap){
+        if(!aggressive()||flanking||!visible||prey==null||gap<=9||gap>=28||
+            !stable()||tickCount<nextFlankAttempt)return false;
+        nextFlankAttempt=tickCount+80;
+        shade(false);
+        if(!flanking)return false;
+        walk(.15);
+        return true;
+    }
+    private boolean continueAggressiveFlank(){
+        if(!aggressive()||!flanking)return false;
+        if(prey==null||!valid(prey)||tickCount>flankUntil||!visible&&lost>24){
+            clearFlank();clearPath();goal=null;
+            return false;
+        }
+        // A moving player invalidates the old bearing. Re-score from the
+        // latest confirmed position, but keep the original bounded deadline.
+        if(visible&&flankAnchor!=null&&prey.position().distanceToSqr(flankAnchor)>9){
+            flanking=false;clearPath();goal=null;
+            shade(false);
+            if(flanking){walk(.15);return true;}
+            clearFlank();
+            return false;
+        }
+        if(goal!=null&&position().distanceToSqr(Vec3.atBottomCenterOf(goal))>.13){
+            walk(.15);
+            return true;
+        }
+        if(visible){
+            Vec3 look=prey.getLookAngle();
+            double lookAngle=BehaviorRules.horizontalLookAngle(look.x,look.z,prey.getYRot());
+            double bearing=Math.atan2(getZ()-prey.getZ(),getX()-prey.getX());
+            if(BehaviorRules.isBehindPlayer(bearing,lookAngle)){
+                clearFlank();clearPath();goal=null;
+                challenge();
+                return true;
+            }
+            if(tickCount<flankUntil){
+                flanking=false;clearPath();goal=null;
+                shade(false);
+                if(flanking){walk(.15);return true;}
+            }
+        }
+        clearFlank();clearPath();goal=null;
+        return false;
+    }
+
     private void challenge(){
         waitingForSight=!visible;
         stage(visible?Phase.ROAR:Phase.HUNT);
@@ -1583,6 +1638,8 @@ public final class Hunter extends Monster {
     }
     private void stalk(ServerLevel level,double gap){
         if(glassPlan!=null){glassBreach(level);return;}
+        if(continueAggressiveFlank())return;
+        if(startAggressiveFlank(gap))return;
         if(curious()&&!provoked&&prey!=null){
             if(visible&&startledByApproach(gap)){
                 nextStartle=tickCount+100;
@@ -1863,11 +1920,13 @@ public final class Hunter extends Monster {
             goal=pick;cling=false;
             edge=null;path=selected.steps();planned=pick;connected=true;
             unreachable=0;blockedRouteTicks=0;nextPlan=tickCount+5;
+            if(flankUntil<=tickCount)flankUntil=tickCount+160;
+            flankAnchor=anchor;flanking=true;
         }else{
             goal=pick;cling=fleeing&&random.nextFloat()<.32f;
             nextPlan=0;
         }
-        if(!fleeing)hesitate=tickCount+(creeping?0:random.nextInt(26));
+        if(!fleeing)hesitate=tickCount+(aggressiveFlank||creeping?0:random.nextInt(26));
     }
     private BlockPos highRoute(){
         Surface s=new Surface(level());

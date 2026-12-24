@@ -44,6 +44,12 @@ final class BehaviorRules {
         return Math.atan2(Math.sin(angle),Math.cos(angle));
     }
 
+    /** True only inside a 120-degree cone centred on the player's rear hemisphere. */
+    static boolean isBehindPlayer(double hunterBearing,double playerLookAngle){
+        return Double.isFinite(hunterBearing)&&Double.isFinite(playerLookAngle)&&
+            Math.cos(hunterBearing-playerLookAngle)<=-.5;
+    }
+
     static double watchMultiplier(BehaviorProfile profile){
         return switch(profile){
             case CURIOUS -> 1.6;

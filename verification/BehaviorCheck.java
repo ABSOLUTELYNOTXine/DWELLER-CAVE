@@ -699,6 +699,15 @@ public final class BehaviorCheck {
         require(Math.abs(BehaviorRules.horizontalLookAngle(-1,0,90)-Math.PI)<1.0e-9&&
                 Math.abs(BehaviorRules.horizontalLookAngle(0,1,0)-Math.PI*.5)<1.0e-9,
             "a valid horizontal look vector must override yaw fallback");
+        require(BehaviorRules.isBehindPlayer(yaw+Math.PI,yaw)&&
+                !BehaviorRules.isBehindPlayer(yaw,yaw)&&
+                !BehaviorRules.isBehindPlayer(yaw+Math.PI*.5,yaw)&&
+                !BehaviorRules.isBehindPlayer(yaw-Math.PI*.5,yaw),
+            "the behind-player gate must accept only the rear hemisphere and reject forward / side bearings");
+        require(BehaviorRules.isBehindPlayer(yaw+Math.toRadians(120),yaw)&&
+                !BehaviorRules.isBehindPlayer(yaw+Math.toRadians(119),yaw)&&
+                !BehaviorRules.isBehindPlayer(Double.NaN,yaw),
+            "behind-player threshold must be exactly 120 degrees and reject invalid bearings");
         require(BehaviorRules.horizontalLookAngle(Double.NaN,Double.POSITIVE_INFINITY,Double.NaN)==0,
             "invalid look vectors and yaw must fail to a finite neutral angle");
         require(BehaviorRules.aggressiveFlankBonus(Double.NaN,yaw)==0&&
