@@ -979,6 +979,8 @@ public final class BehaviorCheck {
                 BehaviorRules.cornerPeekNoticeTicks(ordinary)==12&&
                 BehaviorRules.cornerPeekNoticeTicks(aggressive)==3,
             "aggressive micro appearances must react quickly to mutual eye contact");
+        require(BehaviorRules.aggressiveMicroPeekRetryDelay()==28,
+            "an unseen micro peek must allow the 24-tick withdrawal to finish before another flank attempt");
     }
 
     private static void checkMemoryThresholdsAndRoundTrip(){

@@ -68,6 +68,9 @@ final class BehaviorRules {
         return profile==BehaviorProfile.AGGRESSIVE?3:12;
     }
 
+    /** Allow the previous peek to retract fully before choosing another cover point. */
+    static int aggressiveMicroPeekRetryDelay(){return 28;}
+
     static double watchMultiplier(BehaviorProfile profile){
         return switch(profile){
             case CURIOUS -> 1.6;
