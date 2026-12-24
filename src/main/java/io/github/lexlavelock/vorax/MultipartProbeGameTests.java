@@ -591,6 +591,13 @@ public final class MultipartProbeGameTests {
     private static <T extends Mob> void verifyWildlifeHunt(GameTestHelper helper,
                                                                EntityType<T> preyType,
                                                                String species){
+        // The empty GameTest template only clears its own footprint. This room
+        // is larger than that template and may overlap natural underground stone.
+        // Carve the whole interior so the LOS assertions exercise the cave,
+        // not terrain left behind outside the template bounds.
+        for(int x=1;x<12;x++)for(int y=2;y<=6;y++)for(int z=1;z<12;z++)
+            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+
         for(int x=0;x<=12;x++)for(int z=0;z<=12;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
