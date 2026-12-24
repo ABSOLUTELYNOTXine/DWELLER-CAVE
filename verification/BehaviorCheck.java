@@ -89,6 +89,25 @@ public final class BehaviorCheck {
             "hand and foot geometry must retain their own mesh footprints");
         require(AnatomyGeometry.FRINGE.depthTexels()==0&&AnatomyGeometry.CLAW.depthTexels()==0,
             "decorative planes must remain zero-depth instead of gaining fake volume");
+
+        org.joml.Quaternionf diagonal=new org.joml.Quaternionf().rotationY((float)(Math.PI*.25));
+        net.minecraft.world.phys.AABB broadPhaseOnly=
+            new net.minecraft.world.phys.AABB(.32,-.03,-.38,.38,.03,-.32);
+        require(AnatomyGeometry.worldBounds(AnatomyGeometry.JAW,net.minecraft.world.phys.Vec3.ZERO,diagonal)
+                .intersects(broadPhaseOnly),
+            "the rotated jaw broad phase must include its world-axis projection");
+        require(!AnatomyGeometry.intersectsAabb(AnatomyGeometry.JAW,
+                net.minecraft.world.phys.Vec3.ZERO,diagonal,broadPhaseOnly),
+            "the OBB narrow phase must reject a block inside only the empty broad-phase corner");
+
+        net.minecraft.world.phys.AABB alongJaw=
+            new net.minecraft.world.phys.AABB(.07,-.03,-.13,.13,.03,-.07);
+        require(AnatomyGeometry.intersectsAabb(AnatomyGeometry.JAW,
+                net.minecraft.world.phys.Vec3.ZERO,diagonal,alongJaw),
+            "the OBB narrow phase must retain a block that intersects the rotated jaw itself");
+        require(!AnatomyGeometry.intersectsAabb(AnatomyGeometry.FRINGE,
+                net.minecraft.world.phys.Vec3.ZERO,diagonal,alongJaw),
+            "zero-depth decorative planes must not become solid world colliders");
         Rig.Box palmBox=new Rig.Box(AnatomyGeometry.PALM,new org.joml.Matrix4f(),
             AnatomyGeometry.PALM.width(),AnatomyGeometry.PALM.depth(),AnatomyGeometry.PALM.height());
         require(Math.abs(palmBox.width()-AnatomyGeometry.PALM.width())<1.0e-6&&
