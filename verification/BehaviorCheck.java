@@ -14,6 +14,7 @@ public final class BehaviorCheck {
     private BehaviorCheck(){}
 
     public static void main(String[] args){
+        checkSkinMotionCurves();
         checkStunModifierId();
         checkSurfaceAttachmentStates();
         checkAnatomyGeometry();
@@ -47,6 +48,51 @@ public final class BehaviorCheck {
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
         System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+    }
+
+    private static void checkSkinMotionCurves(){
+        require(SkinMotionCurves.pulse(0,20)==0&&
+                SkinMotionCurves.pulse(20,20)==0&&
+                SkinMotionCurves.pulse(10,20)==1,
+            "The extracted pulse curve must preserve its zero endpoints and unit midpoint.");
+        require(SkinMotionCurves.flinch(0)==0&&SkinMotionCurves.flinch(7)==0&&
+                SkinMotionCurves.flinch(-1)==0&&SkinMotionCurves.flinch(8)==0,
+            "The extracted flinch curve must remain zero outside its authored seven-tick window.");
+
+        for(int i=0;i<=1000;i++){
+            float phase=i/1000.0f;
+            float support=SkinMotionCurves.support(phase);
+            float contact=SkinMotionCurves.contact(phase);
+            require(Float.isFinite(support)&&support>=0&&support<=1,
+                "Support curve must remain finite and normalized at phase "+phase);
+            require(Float.isFinite(contact)&&contact>=0&&contact<=1,
+                "Contact curve must remain finite and normalized at phase "+phase);
+        }
+
+        for(int column=0;column<4;column++){
+            for(float phase=-2.0f;phase<=2.0f;phase+=.037f){
+                require(Math.abs(SkinMotionCurves.walk(column,phase)-
+                        SkinMotionCurves.walk(column,phase+1))<1.0e-4f,
+                    "Walking Catmull-Rom curve must repeat every cycle.");
+                require(Math.abs(SkinMotionCurves.chase(column,phase)-
+                        SkinMotionCurves.chase(column,phase+1))<1.0e-4f,
+                    "Chase Catmull-Rom curve must repeat every cycle.");
+                require(Math.abs(SkinMotionCurves.knuckle(column,phase)-
+                        SkinMotionCurves.knuckle(column,phase+1))<1.0e-4f,
+                    "Knuckle Catmull-Rom curve must repeat every cycle.");
+            }
+            require(Math.abs(SkinMotionCurves.walk(column,0)-
+                    SkinMotionCurves.walk(column,1))<1.0e-6f,
+                "Walking arc must close at its cycle seam.");
+            require(Math.abs(SkinMotionCurves.chase(column,0)-
+                    SkinMotionCurves.chase(column,1))<1.0e-6f,
+                "Chase arc must close at its cycle seam.");
+            require(Math.abs(SkinMotionCurves.knuckle(column,0)-
+                    SkinMotionCurves.knuckle(column,1))<1.0e-6f,
+                "Knuckle arc must close at its cycle seam.");
+        }
+        require(Math.abs(SkinMotionCurves.knuckle(1,0)-Hunter.PAD_LIFT)<1.0e-7f,
+            "The knuckle stance endpoint must retain the exact authored pad lift.");
     }
 
     private static void checkStunModifierId(){

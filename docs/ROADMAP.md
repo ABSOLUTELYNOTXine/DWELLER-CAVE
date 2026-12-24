@@ -68,6 +68,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extract the Forge `HunterPart` child into its own type while preserving the 19-region order, non-physical behavior and parent damage routing (Forge GameTest #449 / next CI).
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
 - [x] Extract per-Hunter client pose/interpolation state and temporary render buffers into `SkinMotion`, separate from model drawing.
+- [x] Extract the authored walk, chase, knuckle, support/contact, flinch and pulse curves into pure `SkinMotionCurves`; preserve the existing formulas and cyclic Catmull-Rom tables, with deterministic boundary and periodicity checks in `checkBehavior`.
 - [ ] Split pose solving, model geometry, and visual clearance inside `Skin` into independently characterized modules.
 - [x] Extract sound playback, selected-clip envelope, jaw aperture, and shout timing into `VoiceCueScheduler`; keep gait phase and contact sampling in `Stride`.
 - [ ] Add characterization tests before changing algorithms.
