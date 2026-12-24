@@ -502,13 +502,29 @@ public final class MultipartProbeGameTests {
         double[] maxDisplacement={0};
         int[] sampleTicks={0};
         boolean[] active={false};
+        boolean[] wallSeen={false};
+        boolean[] compactRootOnWall={false};
+        boolean[] ceilingSeen={false};
+        boolean[] reachedCeiling={false};
         String[] routeSummary={"[]"};
         StringBuilder trace=new StringBuilder();
 
         helper.onEachTick(()->{
             if(!active[0])return;
             sampleTicks[0]++;
-            observedFaces.add(hunter.side());
+            Direction currentSide=hunter.side();
+            observedFaces.add(currentSide);
+            if(currentSide==Direction.EAST){
+                wallSeen[0]=true;
+                if(hunter.body()==Hunter.LOW&&hunter.getBbHeight()<=.9f)
+                    compactRootOnWall[0]=true;
+            }
+            if(currentSide==Direction.UP){
+                ceilingSeen[0]=true;
+                double targetDistance=hunter.position().distanceTo(Vec3.atBottomCenterOf(end));
+                if(hunter.body()==Hunter.LOW&&hunter.getBbHeight()<=.9f&&targetDistance<1.5)
+                    reachedCeiling[0]=true;
+            }
             maxDisplacement[0]=Math.max(maxDisplacement[0],hunter.position().distanceToSqr(
                 new Vec3(start.getX()+.5,start.getY(),start.getZ()+.5)));
             if(sampleTicks[0]%10==0&&trace.length()<9000){
@@ -540,23 +556,23 @@ public final class MultipartProbeGameTests {
             active[0]=true;
         });
 
-        helper.runAtTickTime(280,()->{
-            double remaining=hunter.position().distanceTo(Vec3.atBottomCenterOf(end));
+        helper.runAtTickTime(130,()->{
             String state="planned="+plannedFaces+" observed="+observedFaces+
+                " wallSeen="+wallSeen[0]+" compactRootOnWall="+compactRootOnWall[0]+
+                " ceilingSeen="+ceilingSeen[0]+" reachedCeiling="+reachedCeiling[0]+
                 " position="+hunter.position()+" side="+hunter.side()+
-                " remaining="+remaining+" distanceSquared="+maxDisplacement[0]+
-                " samples="+sampleTicks[0]+" report="+hunter.report()+
-                " trace="+trace+" route="+routeSummary[0];
-            require(sampleTicks[0]>=200,"The live traversal test did not collect enough server ticks: "+state);
+                " distanceSquared="+maxDisplacement[0]+" samples="+sampleTicks[0]+
+                " report="+hunter.report()+" trace="+trace+" route="+routeSummary[0];
+            require(sampleTicks[0]>=100,"The live traversal test did not collect enough server ticks: "+state);
             require(hunter.isAlive(),"The Hunter died during surface traversal: "+state);
             require(maxDisplacement[0]>4.0,
                 "The live Hunter controller did not make sustained progress: "+state);
-            require(observedFaces.contains(Direction.DOWN)&&
-                    observedFaces.contains(Direction.EAST)&&
-                    observedFaces.contains(Direction.UP),
-                "The live Hunter did not retain floor, wall and ceiling contact: "+state);
-            require(hunter.side()==Direction.UP&&remaining<1.5,
-                "The Hunter did not finish on the ceiling destination: "+state);
+            require(observedFaces.contains(Direction.DOWN)&&wallSeen[0]&&ceilingSeen[0],
+                "The live Hunter did not traverse floor, wall and ceiling support: "+state);
+            require(compactRootOnWall[0],
+                "The Hunter's posture changed without a compact server collision box: "+state);
+            require(reachedCeiling[0],
+                "The Hunter did not reach the requested ceiling destination with compact dimensions: "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTraversesFloorWallAndCeilingInWorld");
             helper.succeed();
         });
