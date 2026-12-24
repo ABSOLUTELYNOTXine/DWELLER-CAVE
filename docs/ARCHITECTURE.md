@@ -37,7 +37,7 @@ This is the primary server-side entity and the largest logic concentration in th
 
 **Single physical head collider**
 
-The active Forge port keeps Raymond as one entity and exposes no `PartEntity` children. `AnatomyPose` retains all solved mesh regions for procedural rendering and spring constraints, but it combines the skull, muzzle, bridge, and jaw geometry into one oriented head OBB. The root entity's AABB is only that OBB's broad-phase envelope; exact block sweeps and head-hit rays use the oriented geometry. Neck, torso, arms, and legs do not create physical hitboxes or independent damage targets.
+The active Forge port keeps Raymond as one root entity and exposes no `PartEntity` children. `AnatomyPose` resolves 19 independent region OBBs for damage validation and arrow attachment. The root entity AABB is the broad-phase envelope around the full anatomy. Exact player melee/projectile queries use the nearest intersected region OBB; hard block sweeps use only the four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`). Neck, torso, waist, arms, and legs remain damage-only / soft pose regions and never block terrain.
 
 - encounter and behavior state;
 - target validation and target selection;
@@ -172,7 +172,7 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ### 1. Single head collider is implemented; live engine integration remains open
 
-The active Forge branch uses one normal Hunter entity with one composite oriented head OBB. Its AABB envelope is stored as the root's broad-phase bounds. The entity disables vanilla body-box collision and performs block movement through the head OBB's swept narrow-phase test. The other 19 anatomical transforms are procedural mesh and spring data only; there are no child entities or independent body damage targets.
+The active Forge branch uses one normal Hunter root entity with 19 independent anatomical damage OBBs and no child entities. Its root AABB is a broad-phase envelope around those regions. The entity disables vanilla body-box collision and performs block movement through the swept narrow-phase tests of the four separate head-region OBBs. Neck, torso, waist and limb OBBs remain valid damage targets but are excluded from hard world collision.
 
 The stored root AABB is now the world-space envelope of the head OBB rather than the posture-sized body box. Fluid checks and solid-block movement use the same head geometry. Live client/server verification is still required for player targeting, entity pushes, navigation, chunk tracking and multiplayer behavior.
 
@@ -184,11 +184,11 @@ This is not yet a complete planted-limb / support-contact solver. Limb constrain
 
 ### 3. Obstacle jump is landing-driven; live animation calibration remains open
 
-`ObstacleJump` is separate from combat `Pounce`. It accepts only low obstructions whose entry face is 2–9 blocks ahead, solves a ballistic trajectory and a supported landing, and validates every swept segment against the single composite head OBB. Flight has no fixed-duration exit. The throw action clears only after descending onto block support; the existing procedural throw pose is held until then and recovers afterward. Forge GameTests cover the candidate arc and controller landing transition; a live client playtest is still required for animation and feel.
+`ObstacleJump` is separate from combat `Pounce`. It accepts only low obstructions whose entry face is 2–9 blocks ahead, solves a ballistic trajectory and a supported landing, and validates every swept segment against the four separate head-region OBBs. Flight has no fixed-duration exit. The throw action clears only after descending onto block support; the existing procedural throw pose is held until then and recovers afterward. Forge GameTests cover the candidate arc and controller landing transition; a live client playtest is still required for animation and feel.
 
 ### 4. Physical collision uses one head OBB, not anatomy-part entities
 
-The production Hunter is one entity with one physical collider. `AnatomyPose` still carries 19 mesh-region transforms for procedural rendering, but only the combined skull/muzzle/bridge/jaw OBB participates in world collision and direct player/projectile hit validation. No body-region `PartEntity` children, multipart probe, or separate torso/limb hitboxes remain. The root AABB is a broad-phase envelope; movement uses the OBB narrow phase.
+The production Hunter is one root entity with 19 separate damage OBBs. Only the four head-region OBBs participate in hard world collision; all other regions are damage-only and cannot block movement. No `PartEntity` children or multipart probe are used. The root AABB is the broad-phase envelope around the complete rig.
 
 A real connected remote client must still verify the ordinary targeting and attack path against the single root entity, as well as tracking and collision behavior in a live world.
 
@@ -215,7 +215,7 @@ The target structure should separate responsibilities without replacing working 
 | Surface navigation | support graph and route decisions | attack damage |
 | Locomotion controller | movement, posture, jump execution | sound asset licensing |
 | Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
-| Collision model | one composite head OBB and its root broad-phase AABB envelope | independent body-part colliders |
+| Collision model | 19 region damage OBBs; four separate head OBBs for hard world collision | Forge multipart child entities or soft-body block blockers |
 | Direct-hit validation | server-side head OBB tests with block occlusion | per-limb / torso target volumes |
 | Soft anatomy constraints | non-blocking neck, torso and appendage pose constraints | world-blocking collision or damage targets |
 | Renderer | client interpolation and mesh presentation | authoritative AI or damage |

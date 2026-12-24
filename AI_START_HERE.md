@@ -8,7 +8,7 @@ Read this file before making changes to DWELLER-CAVE.
 2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
 3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
 4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-5. [Single head collider and jump audit](docs/SINGLE-HEAD-COLLIDER-AUDIT.md) — one root OBB, landing-driven obstacle jumps, and optional Simple Blood lower-jaw drips.
+5. [Anatomical hitboxes and head-only world collision audit](docs/SINGLE-HEAD-COLLIDER-AUDIT.md) — 19 damage regions, four solid head regions, landing-driven obstacle jumps, and native lower-jaw drips.
 6. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
 7. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
 8. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
@@ -39,13 +39,13 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine, perception, navigation and custom movement. It remains a large orchestration class and is an explicit staged-refactoring target.
-- The production Hunter is one entity with one physical head collider: a composite oriented OBB enclosing the solved skull, muzzle, bridge and jaw. The root AABB is only its broad-phase envelope; exact world collision and head hit rays use the OBB. The remaining 19 anatomy transforms are procedural mesh / spring data only. There are no Forge `PartEntity` children, no multipart probe, and no per-limb or torso hitboxes.
+- The production Hunter is one root entity with 19 independently oriented anatomical OBBs. Player melee and projectile hit validation resolve the nearest exact region OBB, and embedded arrows retain that region's local transform. Only four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`) collide with world blocks; neck, torso, waist and limbs are damage-only / soft pose regions and never block movement. The root AABB is the broad-phase envelope around all 19 regions. There are no Forge `PartEntity` children or multipart probe.
 - `Surface` provides the support-surface route graph for floors, walls and ceilings. Route state is keyed by both block position and attachment face.
 - `Pounce` handles combat lunges and selected elevated drops. `ObstacleJump` is a separate ballistic controller for low obstacles 2–9 blocks ahead. It validates a supported landing and full swept head OBB path, then holds the existing procedural throw pose until actual block contact on descent. Live animation feel remains unverified.
 - `GlassBreaching` plans posture-sized openings through tagged glass. Its impact progression has server GameTest coverage; visual alignment, diagonal approaches and full posture behavior still need live verification.
 - `Skin` coordinates the procedural model and remains a large pose / geometry / visual-clearance module. Extracted modules include `SkinMotion`, `SkinAttention`, `SkinPosture`, `SkinKinematics`, `SkinMeshes`, `SkinMeshRenderer`, and `SkinFaceRenderer`. Keep further extraction staged and behavior-preserving.
 - `BodyPose` advances bounded, damped server-side head → neck → torso center and angular spring chains in the shared six-direction `BodyFrame`. The client interpolates synchronized centers and quaternions using the same parent-pivot order. This is not yet a complete planted-limb contact solver; in-game calibration is still open.
-- The physical collider is one composite head OBB, with an AABB envelope for vanilla broad-phase queries and oriented narrow-phase checks for movement and direct hit validation. Soft neck, torso, arms and legs remain pose constraints only. A dedicated client/server playtest is still required for entity targeting, pushes, fluids and tracking.
+- World collision tests the four separate head-region OBBs only. Damage tests all 19 anatomical region OBBs independently. The root AABB covers the complete 19-region rig for vanilla broad-phase queries; soft neck, torso, waist and limbs do not veto movement. A dedicated client/server playtest is still required for entity targeting, pushes, fluids and tracking.
 - The aggressive rear micro-peek includes a six-tick mutual-gaze freeze, a separate positional throat-rattle cue, and a challenge transition. Live visibility and audio overlap still need client playtesting.
 - The sound bank contains 23 events and 35 clips. Eighteen recordings are identified as Schizo Cave Dweller material whose redistribution rights are unresolved; a successful test artifact is not automatically a distributable release.
 - The Windows / JDK 17 workflow runs deterministic checks and 16 required Forge GameTests. Always inspect the latest workflow run and its job log before claiming a revision passed. Server GameTests do not prove live client rendering, remote attack routing, multiplayer tracking, or audible balance.
@@ -56,7 +56,7 @@ Source inspection does not prove that a feature works in a live game. Record aut
 
 - Server owns AI, navigation, movement decisions, body simulation, and damage.
 - Client rendering may interpolate synchronized body state but may not decide authoritative gameplay.
-- The physical world collider is one composite head OBB. The rest of the anatomy remains procedural pose / soft-constraint data, not independent physical or damage hitboxes. Do not reintroduce Forge multipart children or per-limb collision entities.
+- Keep 19 independent anatomical OBBs for region damage and arrow attachment, but allow only the four individual head-region OBBs to collide with terrain. Soft body regions must never become block blockers. Do not reintroduce Forge multipart child entities or a multipart probe.
 - Obstacle-clearing jumps must be distinct from combat pounce and elevated drop-leap behavior.
 - Preserve the custom `Surface` graph unless tests demonstrate a replacement is correct.
 - Trace every sound cue before reducing the sound bank. Do not redistribute third-party media without a license that permits it.

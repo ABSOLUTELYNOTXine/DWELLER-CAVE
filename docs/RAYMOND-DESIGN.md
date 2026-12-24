@@ -8,7 +8,7 @@ Raymond is the working design codename for the Cave Dweller developed in DWELLER
 
 The model has a head assembly (skull, muzzle, bridge, jaw and mouth), neck, torso, waist, two arms and two legs. `AnatomyGeometry` stores the 23 authored mesh dimensions; `AnatomyRegion` defines 19 stable logical region keys and their parent relationships. `AnatomyPose` resolves those regions from the authoritative body pose.
 
-The 19 regions exist for procedural rendering, kinematics and pose constraints. They are not 19 physical colliders and are not 19 Forge child entities. Do not reintroduce per-limb hitboxes, torso hitboxes, `PartEntity` children or the old multipart probe.
+All 19 regions own independent OBBs for anatomical damage detection, arrow attachment and procedural pose tracking. They are not Forge child entities. Only the four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`) participate in hard world-block collision. Neck, torso, waist and limb OBBs are damage-only / soft pose geometry and must never block movement. Do not reintroduce `PartEntity` children or the old multipart probe.
 
 `BodyFrame` supplies the orthonormal support basis for all six attachment directions. `BodyPose` advances bounded head-to-neck-to-torso translation and angular response on the server, rebases spring state when the support face changes, and publishes solved transforms for client interpolation. The renderer applies those transforms through the same parent-pivot order and keeps visual fitting separate from authoritative gameplay.
 
@@ -16,9 +16,9 @@ The body simulation has bounded inertia and kinematic appendage poses. It is not
 
 ## Collision and damage contract
 
-Raymond is one `Hunter` entity with one physical world collider: a composite oriented box built from the solved skull, muzzle, bridge and jaw. The root AABB is only the broad-phase envelope used by vanilla entity queries. It is not the exact narrow-phase shape.
+Raymond is one `Hunter` root entity. `AnatomyPose` supplies 19 independent oriented region OBBs; direct player melee and projectile hit validation select the nearest intersected region and reject block-occluded hits. The root AABB is the broad-phase envelope around all 19 regions, not the exact hit shape.
 
-`AnatomyCollision` sweeps the head OBB against voxel collision shapes and resolves the longest safe movement prefix. The same head geometry is used for direct melee and projectile hit validation, including block occlusion. The neck, torso, waist, arms and legs remain soft pose geometry and cannot veto movement because of solid terrain.
+`AnatomyCollision` sweeps four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`) against voxel collision shapes and resolves the longest safe movement prefix. The other 15 region OBBs remain damage-only / soft pose geometry: they are valid hit targets but cannot veto movement because of solid terrain. No Forge multipart child entities are used.
 
 Vanilla arrows accepted by the head hit resolver are attached in the solved anatomy frame. `AnatomicalArrowAttachments` saves the arrow UUID, region key, local offset and local direction; the synchronized snapshot lets clients follow the current pose. Attached arrows are non-physical while embedded and are released when the parent is removed. This does not create independent body-part damage volumes.
 
@@ -32,7 +32,7 @@ The head leads gaze and environmental response. When perception is lost, `HeadSe
 
 ## Obstacle-clearing jump
 
-`ObstacleJump` is a grounded locomotion action, separate from combat `Pounce` and elevated drop behavior. It considers a finite low obstacle ahead, searches for a supported landing beyond it, solves a ballistic launch and validates the complete swept head OBB path against blocks and fluids.
+`ObstacleJump` is a grounded locomotion action, separate from combat `Pounce` and elevated drop behavior. It considers a finite low obstacle ahead, searches for a supported landing beyond it, solves a ballistic launch and validates the complete swept path of the four separate head-region OBBs against blocks and fluids.
 
 The head must be aligned with the jump direction before launch. The controller keeps the jump action and existing procedural throw pose active during unsupported flight. The flight does not end on a fixed timer or when the head collider happens to touch a wall. It ends only when the body anchor reaches the planned landing surface while descending; only then does the ordinary `LAND` recovery begin.
 
@@ -67,7 +67,7 @@ Third-party audio redistribution rights remain a separate release gate. A passin
 | AI decisions and phase transitions | Server |
 | Route planning and movement decisions | Server |
 | Body simulation and authoritative segment transforms | Server |
-| Single composite head collider and hit validation | Server |
+| 19-region damage hitboxes; four head-region world colliders | Server |
 | Rendering, interpolation and visual smoothing | Client |
 | Audio playback and mouth presentation | Client, driven by synchronized cue state |
 | Soft anatomical constraints | Body simulation |

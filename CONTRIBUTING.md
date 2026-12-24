@@ -13,7 +13,7 @@ DWELLER-CAVE is being developed as an open, reusable Cave Dweller project. Contr
 
 - Gameplay decisions, movement, and damage are server-authoritative.
 - Client rendering may interpolate synchronized state; it must not become the source of gameplay truth.
-- World collision uses one composite head OBB; its root AABB is a broad-phase envelope. Soft anatomical constraints never become independent limb or torso hitboxes.
+- Damage validation uses 19 independent anatomical region OBBs. Hard world collision uses only the four separate head-region OBBs; neck, torso, waist and limbs must not block terrain or alter locomotion. The root AABB is only the broad-phase envelope around the full rig.
 - Keep obstacle jumping separate from attack pounce and elevated drop-leap behavior.
 - Prefer explicit state and deterministic failure handling over unexplained teleports, invulnerability, or hidden recovery shortcuts.
 - Avoid expanding the responsibilities of `Hunter` and `VoraxClient`. Extract cohesive systems when touching those areas.

@@ -67,7 +67,7 @@ For a direct summon use `/summon vorax:vorax ~ ~ ~12`. Leave room for the creatu
 
 ## Anatomical regions and world collision
 
-`AnatomyPose` resolves 19 logical model regions from the server-authored body pose. They are procedural mesh and spring data, not independent Forge entities or damage hitboxes. The active Hunter is one root entity with one composite head OBB enclosing the skull, muzzle, bridge and jaw.
+`AnatomyPose` resolves 19 independently oriented region OBBs from the server-authored body pose. Each region participates in exact player-melee and projectile hit validation and can retain arrows in its local frame. Only the four separate head OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`) participate in hard block collision; the remaining regions are damage-only / soft pose geometry. The Hunter remains one root entity, with an AABB broad-phase envelope around all 19 regions and no Forge `PartEntity` children.
 
 The root AABB is the OBB's broad-phase envelope. `AnatomyCollision` uses the actual oriented geometry for voxel sweeps and safe-prefix movement; direct melee and projectile hits are refined against the same head OBB with block-occlusion checks. Neck, torso, waist, arms and legs remain soft pose geometry and do not block terrain.
 

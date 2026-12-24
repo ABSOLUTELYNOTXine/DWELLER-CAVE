@@ -13,7 +13,7 @@
 ## Implemented behavior and remaining verification
 
 - **Profile separation:** Calm (legacy ID 0), ordinary (ID 1), and aggressive (ID 2) keep the same renderer, texture and animation code. Profile selection is server-side policy only. Calm will not initiate attacks, including the close-range spring path, until provoked; ordinary retains its inherited close-range spring behavior; aggressive retains the explicit visible-target escalation gate (under 25 blocks after 10 phase ticks) and the earlier hunt gate (under 28 blocks after 10 phase ticks). `checkBehavior` covers the profile policies and threshold boundaries.
-- **Anatomy and collision:** `AnatomyPose` retains 19 server-authored logical mesh regions, but the production Hunter has no `PartEntity` children. One composite head OBB encloses the solved skull, muzzle, bridge and jaw; the root AABB is only its broad-phase envelope. Movement and direct player/projectile hit validation use the OBB. Neck, torso and appendages are not independent hitboxes. A connected multiplayer playtest for ordinary targeting, attack, fluids and tracking is still missing.
+- **Anatomy and collision:** `AnatomyPose` provides 19 independent server-authored region OBBs and the Hunter has no `PartEntity` children. Melee/projectile damage validation uses the nearest region OBB; hard block movement uses only four separate head-region OBBs. The root AABB envelopes all 19 regions. A connected multiplayer playtest for ordinary targeting, attack, fluids and tracking is still missing.
 
 ## Approved behavior still to implement
 
@@ -43,13 +43,13 @@ The no-prey fallback now pauses between reachable floor waypoints: most pauses r
 
 ### 5. Single head collider and embedded arrows
 
-The production Hunter is one root entity with one composite physical head OBB built from the solved skull, muzzle, bridge and jaw. The 19 `AnatomyPose` regions remain available for rendering and connected-body constraints only. Neck, torso, waist, arms and legs neither block terrain nor create independent damage targets. The root AABB is the broad-phase envelope; the exact movement sweep and direct melee/projectile hit checks use the OBB and reject block-occluded hits.
+The production Hunter is one root entity with 19 independent damage OBBs, one for each `AnatomyRegion`. Direct melee/projectile validation uses exact per-region OBB intersections and rejects block-occluded hits. Hard terrain collision and fluid movement checks use only the four separate head-region OBBs; neck, torso, waist, arms and legs never block terrain. The root AABB is the broad-phase envelope around all 19 regions.
 
 Accepted vanilla arrows are stored by UUID with a local region key, offset and direction, then reconstructed from the current anatomy pose on clients. NBT restoration, pose-following, direction preservation and release on parent removal have Forge GameTest coverage. Live client rendering, remote entity tracking and chunk-reload behavior still need a connected-world check.
 
 ### 6. Wall and ceiling movement
 
-The support-surface route graph and a server-side floor/wall/ceiling traversal scenario have GameTest coverage. The physical movement check uses the single composite head OBB. A real client playtest is still needed to verify visible body contact, corner transitions, fluids, tracking and ordinary entity interactions.
+The support-surface route graph and a server-side floor/wall/ceiling traversal scenario have GameTest coverage. Physical movement checks use the four separate head-region OBBs, while all 19 OBBs remain available to damage queries. A real client playtest is still needed to verify visible body contact, corner transitions, fluids, tracking and ordinary entity interactions.
 
 ## Verification boundaries
 
@@ -57,5 +57,5 @@ The support-surface route graph and a server-side floor/wall/ceiling traversal s
 - Forge GameTest `caveEchoTravelsAroundCornerButNotThroughWall` passed in CI #130. It carves a closed chamber, leaves one deliberate opening in the divider, confirms the flood reaches that opening and listener, and confirms the solid direct-path cell is excluded. The same test seals the opening and verifies the listener is no longer reachable.
 - The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
 - All three visual profiles must remain identical; only AI decisions may differ.
-- The 19 logical mesh-region transforms are covered by geometry and pose checks, but they are not individual hitboxes. The single head OBB has dedicated movement and direct-hit GameTests; connected remote-client targeting remains unverified.
+- All 19 region OBBs are covered by geometry and ray-query checks; dedicated damage-path coverage for every region and connected remote-client targeting remain open. The four head-region OBBs have dedicated movement tests, including proof that soft torso contact does not block locomotion.
 - Ragdollified, Ragdollified PR, and Ragdollified Amputation have partial reflective integrations. Simple Blood remains optional: when its API is absent or fails, the mod emits a sparse built-in lower-muzzle particle. The fallback is implemented, but its appearance and density still need live-client visual tuning.
