@@ -2822,7 +2822,10 @@ public final class Hunter extends Monster {
     }
     private Direction upcomingSupportFace(double maximumDistance){
         if(edge==null||maximumDistance<=0)return null;
-        Direction current=side();
+        // The entity side may already be pre-rotated for the upcoming
+        // corner. Route topology remains authoritative until the active edge
+        // itself changes support face.
+        Direction current=edge==null?side():edge.face();
         for(Surface.Step candidate:path){
             if(candidate.face()!=current){
                 double distance=Vec3.atBottomCenterOf(candidate.pos()).distanceTo(position());
