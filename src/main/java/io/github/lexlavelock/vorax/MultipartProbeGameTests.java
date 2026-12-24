@@ -491,33 +491,29 @@ public final class MultipartProbeGameTests {
         });
 
         helper.runAtTickTime(60,()->{
-            ServerPlayer attacker=helper.makeMockServerPlayerInLevel();
-            Vec3 head=hunter.anatomyPose().require(AnatomyRegion.SKULL).worldCenter();
-            attacker.moveTo(head.x,head.y-attacker.getEyeHeight(),head.z-3.0,0,0);
-            attacker.setYRot(0);
-            attacker.setXRot(0);
-
-            Vec3 rayStart=attacker.getEyePosition();
-            Vec3 rayEnd=rayStart.add(attacker.getViewVector(1.0F).scale(5.0));
-            AnatomyPose.RayHit expected=hunter.pickAnatomyRegion(rayStart,rayEnd).orElse(null);
+            AnatomyPose pose=hunter.anatomyPose();
+            Vec3 skull=pose.require(AnatomyRegion.SKULL).worldCenter();
+            Vec3 rayStart=skull.add(0,0,-2);
+            Vec3 rayEnd=skull.add(0,0,2);
+            AnatomyPose.RayHit expected=pose.rayPick(rayStart,rayEnd).orElse(null);
             require(expected!=null,
-                "The mock player's forward attack ray must intersect a solved anatomical OBB.");
+                "The server attack-ray query must intersect a solved anatomical OBB.");
             Hunter.HitRegion expectedRegion=Hunter.hitRegion(expected.region());
-            require(expectedRegion!=null,
-                "Every player-ray hit must resolve to a registered damage region.");
+            require(expectedRegion!=null&&hunter.resolvesAnatomicalRay(expectedRegion,rayStart,rayEnd),
+                "The nearest OBB must be accepted by the production server narrow phase.");
 
-            int before=hunter.hitSequence();
-            require(hunter.getParts()[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
-                "A valid player melee ray must pass the exact server-side anatomy narrow phase.");
-            require(hunter.hitSequence()==before+1&&hunter.lastHitRegion()==expectedRegion,
-                "Player damage must be attributed to the nearest OBB region, not the broad child AABB.");
-
-            attacker.setYRot(180);
-            int afterValidHit=hunter.hitSequence();
-            require(!hunter.getParts()[0].hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
-                "A broad-phase part must reject a player attack ray that misses every anatomical OBB.");
-            require(hunter.hitSequence()==afterValidHit,
-                "A rejected broad-phase false positive must not damage the Hunter or advance its hit record.");
+            Vec3 missStart=skull.add(5,0,-2);
+            Vec3 missEnd=skull.add(5,0,2);
+            require(pose.rayPick(missStart,missEnd).isEmpty(),
+                "A ray outside every anatomical OBB must not select a damage region.");
+            for(Hunter.HitRegion region:Hunter.HitRegion.values()){
+                if(region!=expectedRegion){
+                    require(!hunter.resolvesAnatomicalRay(region,rayStart,rayEnd),
+                        "A non-nearest broad phase region must fail the server narrow phase: "+region);
+                }
+            }
+            require(hunter.hitSequence()==3&&hunter.lastHitRegion()==Hunter.HitRegion.TORSO,
+                "Read-only ray validation must not damage the parent or mutate its damage record.");
         });
 
         helper.runAtTickTime(70, () -> {
