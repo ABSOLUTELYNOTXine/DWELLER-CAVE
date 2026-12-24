@@ -580,6 +580,13 @@ public final class MultipartProbeGameTests {
             hunter.setYHeadRot(0);
         });
         int acquisitionCheckTick=preyType==EntityType.VILLAGER?72:42;
+        // Idle wandering may turn the Hunter toward its current waypoint after the
+        // initial setup. Re-establish the test's intended clear forward view just
+        // before the acquisition window, rather than relying on a 30+ tick-old yaw.
+        helper.runAtTickTime(acquisitionCheckTick-1,()->{
+            hunter.setYRot(0);
+            hunter.setYHeadRot(0);
+        });
         helper.runAtTickTime(acquisitionCheckTick,()->{
             ServerLevel preyLevel=helper.getLevel();
             boolean baby=prey instanceof AgeableMob ageable&&ageable.isBaby();
@@ -595,8 +602,11 @@ public final class MultipartProbeGameTests {
                 " chunkLoaded="+preyLevel.hasChunkAt(prey.blockPosition());
             require(WildlifePrey.eligible(hunter,prey),
                 "The requested adult wildlife type must pass cave-prey eligibility: "+eligibilityState);
+            String acquisitionState=hunter.report()+" action="+hunter.action()+
+                " yaw="+hunter.getYRot()+" headYaw="+hunter.getYHeadRot()+
+                " pos="+hunter.position()+" gaze="+hunter.gazeId();
             require(hunter.wildlifeTarget()==prey,
-                "An ordinary Hunter must select and commit to the visible cave wildlife target.");
+                "An ordinary Hunter must select and commit to the visible cave wildlife target; "+acquisitionState);
             require(hunter.getTarget()==null,
                 "Wildlife pursuit must not be routed through the player-only Mob target field.");
             require(hunter.gazeId()==prey.getId(),
