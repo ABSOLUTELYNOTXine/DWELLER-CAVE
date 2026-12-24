@@ -75,6 +75,65 @@ final class AnatomyGeometry {
             center.x+ex,center.y+ey,center.z+ez);
     }
 
+    private static final double SAT_EPSILON=1.0e-8;
+
+    /**
+     * Exact oriented-box versus world AABB overlap. The world-axis bounds are
+     * only a broad-phase rejection; all fifteen separating axes determine the
+     * final result so rotated body parts do not collide with empty AABB corners.
+     */
+    static boolean intersectsAabb(Shape shape,Vec3 center,Quaternionf orientation,AABB other){
+        if(other==null||shape.depth()<=0)return false;
+        if(!finite(center))throw new IllegalArgumentException("Non-finite anatomy center");
+        Quaternionf rotation=normalized(orientation);
+        if(!worldBounds(shape,center,rotation).intersects(other))return false;
+
+        Vector3f x=rotation.transform(new Vector3f(1,0,0));
+        Vector3f y=rotation.transform(new Vector3f(0,1,0));
+        Vector3f z=rotation.transform(new Vector3f(0,0,1));
+        double[][] r={
+            {x.x,x.y,x.z},
+            {y.x,y.y,y.z},
+            {z.x,z.y,z.z}
+        };
+        double[][] absR=new double[3][3];
+        for(int i=0;i<3;i++)
+            for(int j=0;j<3;j++)absR[i][j]=Math.abs(r[i][j])+SAT_EPSILON;
+
+        double[] a={shape.width()*.5,shape.height()*.5,shape.depth()*.5};
+        double[] b={other.getXsize()*.5,other.getYsize()*.5,other.getZsize()*.5};
+        Vec3 boxCenter=other.getCenter();
+        double dx=boxCenter.x-center.x,dy=boxCenter.y-center.y,dz=boxCenter.z-center.z;
+        double[] t={
+            dx*r[0][0]+dy*r[0][1]+dz*r[0][2],
+            dx*r[1][0]+dy*r[1][1]+dz*r[1][2],
+            dx*r[2][0]+dy*r[2][1]+dz*r[2][2]
+        };
+
+        for(int i=0;i<3;i++){
+            double radiusB=b[0]*absR[i][0]+b[1]*absR[i][1]+b[2]*absR[i][2];
+            if(Math.abs(t[i])>a[i]+radiusB+SAT_EPSILON)return false;
+        }
+
+        for(int j=0;j<3;j++){
+            double projection=Math.abs(t[0]*r[0][j]+t[1]*r[1][j]+t[2]*r[2][j]);
+            double radiusA=a[0]*absR[0][j]+a[1]*absR[1][j]+a[2]*absR[2][j];
+            if(projection>radiusA+b[j]+SAT_EPSILON)return false;
+        }
+
+        for(int i=0;i<3;i++){
+            int i1=(i+1)%3,i2=(i+2)%3;
+            for(int j=0;j<3;j++){
+                int j1=(j+1)%3,j2=(j+2)%3;
+                double radiusA=a[i1]*absR[i2][j]+a[i2]*absR[i1][j];
+                double radiusB=b[j1]*absR[i][j2]+b[j2]*absR[i][j1];
+                double projection=Math.abs(t[i2]*r[i1][j]-t[i1]*r[i2][j]);
+                if(projection>radiusA+radiusB+SAT_EPSILON)return false;
+            }
+        }
+        return true;
+    }
+
     /** Exact point containment in the oriented local box, not its broad AABB. */
     static boolean contains(Shape shape,Vec3 center,Quaternionf orientation,Vec3 worldPoint){
         if(!finite(center)||!finite(worldPoint))return false;
