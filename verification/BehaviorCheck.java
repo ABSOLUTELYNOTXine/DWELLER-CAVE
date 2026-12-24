@@ -182,11 +182,16 @@ public final class BehaviorCheck {
             for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
                 BodyPose body=BodyPose.rest(frame,posture);
                 AnatomyPose anatomy=body.anatomy();
-                require(anatomy.regionCount()==3,
-                    "the first authoritative anatomy snapshot must expose exactly its three solved anchors");
+                require(anatomy.regionCount()==5,
+                    "the authoritative snapshot must expose torso, neck, skull, muzzle and bridge transforms");
+                require(AnatomyPose.worldCollisionRegions().equals(java.util.List.of(
+                        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,AnatomyRegion.BRIDGE)),
+                    "only skull, muzzle and bridge may participate in the hard world collider");
                 AnatomyPose.PartPose torso=anatomy.require(AnatomyRegion.TORSO);
                 AnatomyPose.PartPose neck=anatomy.require(AnatomyRegion.NECK);
                 AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
+                AnatomyPose.PartPose muzzle=anatomy.require(AnatomyRegion.MUZZLE);
+                AnatomyPose.PartPose bridge=anatomy.require(AnatomyRegion.BRIDGE);
 
                 require(torso.anchorLocalCenter().equals(body.torso().localCenter())&&
                         neck.anchorLocalCenter().equals(body.neck().localCenter())&&
@@ -201,7 +206,10 @@ public final class BehaviorCheck {
                         skull.worldCenter().distanceTo(body.headWorld())<1.0e-8,
                     "anatomy snapshot world centers must equal the synchronized support-frame centers");
 
-                for(AnatomyPose.PartPose part:new AnatomyPose.PartPose[]{torso,neck,skull}){
+                require(muzzle.anchorLocalCenter().distanceTo(body.headAnchorLocal())<1.0e-8&&
+                        bridge.anchorLocalCenter().distanceTo(body.headAnchorLocal())<1.0e-8,
+                    "facial collision regions must remain anchored to the resolved head pivot");
+                for(AnatomyPose.PartPose part:new AnatomyPose.PartPose[]{torso,neck,skull,muzzle,bridge}){
                     require(part.worldBounds().contains(part.worldCenter()),
                         "each authoritative anchor must lie inside its oriented geometry bounds");
                     require(part.contains(part.worldCenter()),
@@ -228,7 +236,8 @@ public final class BehaviorCheck {
                     skullForward.x*2,skullForward.y*2,skullForward.z*2);
                 AnatomyRegion expectedRegion=null;
                 double expectedFraction=Double.POSITIVE_INFINITY;
-                for(AnatomyPose.PartPose candidate:new AnatomyPose.PartPose[]{torso,neck,skull}){
+                for(AnatomyPose.PartPose candidate:new AnatomyPose.PartPose[]{
+                        torso,neck,skull,muzzle,bridge}){
                     java.util.OptionalDouble fraction=candidate.intersectionFraction(rayStart,rayEnd);
                     if(fraction.isPresent()&&fraction.getAsDouble()<expectedFraction){
                         expectedFraction=fraction.getAsDouble();
