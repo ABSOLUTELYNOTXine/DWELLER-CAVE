@@ -159,7 +159,7 @@ public final class LocomotionGameTests {
                 "Hunter must retain the requested jump-test route after initialization: "+hunter.locomotionDebug());
         });
 
-        for(int tick=30;tick<=240;tick+=10){
+        for(int tick=30;tick<=240;tick++){
             final int sampleTick=tick;
             helper.runAtTickTime(sampleTick,()->{
                 if(hunter.action()==Hunter.OBSTACLE_JUMP)sawJump[0]=true;
@@ -170,12 +170,13 @@ public final class LocomotionGameTests {
                     hunter.side()==Direction.DOWN&&hunter.position().x>5.2&&
                     new Surface(helper.getLevel()).floor(hunter.blockPosition()))
                     landedBeyondBarrier[0]=true;
-                if(sampleTick%20==0)movementTrace.append(" t=").append(sampleTick)
-                    .append(" pos=").append(hunter.position())
-                    .append(" side=").append(hunter.side())
-                    .append(" action=").append(hunter.action())
-                    .append(" {").append(hunter.locomotionDebug()).append("}")
-                    .append(" jump={").append(hunter.obstacleJumpDebug()).append("}");
+                if(sampleTick<=80&&sampleTick%2==0||hunter.action()==Hunter.OBSTACLE_JUMP)
+                    movementTrace.append(" t=").append(sampleTick)
+                        .append(" pos=").append(hunter.position())
+                        .append(" side=").append(hunter.side())
+                        .append(" action=").append(hunter.action())
+                        .append(" {").append(hunter.locomotionDebug()).append("}")
+                        .append(" jump={").append(hunter.obstacleJumpDebug()).append("}");
             });
         }
 
