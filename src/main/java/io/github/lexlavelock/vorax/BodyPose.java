@@ -169,7 +169,7 @@ final class BodyPose {
         return new BodyPose(frame,
             new Segment(torso,.47,Vec3.ZERO),
             new Segment(neck,.28,Vec3.ZERO),
-            new Segment(head,.39,Vec3.ZERO),Map.of());
+            new Segment(head,.39,Vec3.ZERO),Map.of(),.065);
     }
 
     AnatomyPose anatomy(){return AnatomyPose.fromBodyPose(this);}
