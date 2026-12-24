@@ -502,7 +502,7 @@ public final class Hunter extends Monster {
     String locomotionDebug(){
         int support=goal==null?-1:new Surface(level()).support(goal);
         return "tick="+tickCount+" body="+body()+" size="+getBbWidth()+"x"+getBbHeight()+
-            " goal="+goal+" targetSupport="+support+" planned="+planned+" edge="+edge+
+            " goal="+goal+" targetSupport="+support+" aim="+aim()+" planned="+planned+" edge="+edge+
             " next="+path.peekFirst()+" remainingSteps="+path.size()+" connected="+connected+
             " visible="+visible+" blockPos="+blockPosition()+" intent="+intent+
             " headRequested="+lastHeadRequested+" headAllowed="+lastHeadAllowed+
@@ -2298,6 +2298,18 @@ public final class Hunter extends Monster {
         return null;
     }
 
+    private int upcomingSupportPitch(Direction surface){
+        if(surface==null||!surface.getAxis().isHorizontal())return 0;
+        int originY=blockPosition().getY();
+        if(edge!=null&&edge.face()==surface&&edge.pos().getY()!=originY)
+            return edge.pos().getY()>originY?1:-1;
+        for(Surface.Step step:path){
+            if(step.face()!=surface)continue;
+            if(step.pos().getY()!=originY)return step.pos().getY()>originY?1:-1;
+        }
+        return 0;
+    }
+
     private void fit(Vec3 motion,Direction surface){
         // A leap has a tucked collision hull until it lands. Ground locomotion
         // only folds for genuine overhead clearance or a prepared entrance.
@@ -2369,6 +2381,10 @@ public final class Hunter extends Monster {
         if(entityData.get(RIM_INFO)>=0&&(!bracing()||surface!=Direction.DOWN||grade()!=0||
                 (rimAge()<=LET_GO+STAGGER&&(!sturdy(rimBlock(rimLead()),rimDirection())||!sturdy(rimBlock(-rimLead()),Direction.UP)||
                 intent.dot(Vec3.atLowerCornerOf(rimDirection().getNormal()))<-.001))))entityData.set(RIM_INFO,-1);
+        int supportPitch=surface.getAxis().isHorizontal()?upcomingSupportPitch(surface):0;
+        if(supportPitch==0&&surface.getAxis().isHorizontal())
+            supportPitch=intent.y>.01?1:intent.y<-.01?-1:0;
+        entityData.set(AIM,supportPitch);
         fit(intent,surface);
         boolean surge=phase()==Phase.HUNT&&action()==IDLE&&visible&&tickCount<untilBound&&
             body()==LOOM&&entry()==0&&!bracing()&&grade()==0&&surface==Direction.DOWN&&
@@ -2378,10 +2394,6 @@ public final class Hunter extends Monster {
         if(jump!=null||obstacleJump!=null||action()==LAND)uprightAfter=tickCount+12;
         else if(lowPosture())uprightAfter=tickCount+(body()==LOW?44:23);
         else if(bracing())uprightAfter=Math.max(uprightAfter,tickCount+12);
-        if(surface.getAxis().isHorizontal()){
-            int pitch=intent.y>.01?1:intent.y<-.01?-1:0;
-            entityData.set(AIM,pitch);
-        }else entityData.set(AIM,0);
         if(intent.lengthSqr()>0){
             Vec3 origin=position();
             Vec3 step=intent;
