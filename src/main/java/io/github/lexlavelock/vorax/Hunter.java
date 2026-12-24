@@ -333,6 +333,7 @@ public final class Hunter extends Monster {
     private int phaseAge,watchFor,attackAt,nextGrab,nextScan,nextPlan,nextChoice,lost,noPrey,patience,dryTicks;
     private int styleUntil,actionUntil,hesitate,heldTicks,stalls,noiseAt,unreachable;
     private Vec3 lastHeadRequested=Vec3.ZERO,lastHeadAllowed=Vec3.ZERO,lastHeadActual=Vec3.ZERO;
+    private AnatomyCollision.Contact lastHeadContact;
     private final SocialMemory socialMemory=new SocialMemory();
     private int nextStartle,nextCuriosityChoice,nextCuriosityVoice,nextGlassBreach;
     private boolean gentleRelease,gentleEscape,doorGentle;
@@ -497,7 +498,8 @@ public final class Hunter extends Monster {
             " next="+path.peekFirst()+" remainingSteps="+path.size()+" connected="+connected+
             " visible="+visible+" blockPos="+blockPosition()+" intent="+intent+
             " headRequested="+lastHeadRequested+" headAllowed="+lastHeadAllowed+
-            " headActual="+lastHeadActual+" stalls="+stalls+" blocked="+blockedRouteTicks+
+            " headActual="+lastHeadActual+" headContact="+lastHeadContact+
+            " stalls="+stalls+" blocked="+blockedRouteTicks+
             " noPrey="+noPrey+" obstacleJumpAge="+obstacleJumpAge;
     }
 
@@ -2394,10 +2396,12 @@ public final class Hunter extends Monster {
                 lastHeadRequested=movement.requested();
                 lastHeadAllowed=movement.allowed();
                 lastHeadActual=movement.actual();
+                lastHeadContact=movement.contact();
             }else{
                 lastHeadRequested=step;
                 lastHeadAllowed=Vec3.ZERO;
                 lastHeadActual=Vec3.ZERO;
+                lastHeadContact=null;
             }
             if(origin.distanceToSqr(position())<.00005){
                 nextPullMark=0;
