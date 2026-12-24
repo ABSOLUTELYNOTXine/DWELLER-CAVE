@@ -211,7 +211,9 @@ public final class LocomotionGameTests {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
         helper.runAtTickTime(2,()->{
             AnatomyPose anatomy=hunter.bodyPose().anatomy();
-            Vec3 translation=anatomy.frame().forward().scale(.8);
+            // Move far enough that the obstacle is beyond the entire initial
+            // muzzle / bridge assembly, then sweep through it during this tick.
+            Vec3 translation=anatomy.frame().forward().scale(2.0);
             Vec3 midpoint=anatomy.require(AnatomyRegion.SKULL).worldCenter()
                 .add(translation.scale(.5));
             BlockPos obstacle=BlockPos.containing(midpoint);
