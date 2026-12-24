@@ -5,6 +5,7 @@ import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
@@ -14,6 +15,8 @@ import org.joml.Matrix4f;
 
 /** Optional client integrations. Do not link either mod from a common class. */
 final class ClientEffects {
+    private static final DustParticleOptions BUILT_IN_BLOOD_DRIP =
+        new DustParticleOptions(new org.joml.Vector3f(.48f,.012f,.025f),.42f);
     static int drips, suppressed;
     private static Method handle,remove;
     private static final java.util.WeakHashMap<net.minecraft.world.entity.player.Player,Integer> recoveries=new java.util.WeakHashMap<>();
@@ -80,23 +83,35 @@ final class ClientEffects {
     // The supplied matrix already includes the hinge and all block-clearance
     // corrections. Tick gating prevents duplicate spawns in extra render passes.
     static void lip(Hunter h,Skin.Motion motion,Matrix4f jaw){
-        if(h.tickCount<motion.nextDrop||Drops.type==null)return;
+        if(h.tickCount<motion.nextDrop)return;
         int seed=h.getId()*373+h.tickCount*73;
         motion.nextDrop=h.tickCount+(h.action()==Hunter.ROARING?6:14)+Math.floorMod(seed,11);
         var game=Minecraft.getInstance();
         if(!h.isAlive()||game.isPaused()||game.level!=h.level()||
            game.gameRenderer.getMainCamera().getPosition().distanceToSqr(motion.pos)>28*28||
            game.options.particles().get()==net.minecraft.client.ParticleStatus.MINIMAL)return;
+        var tip=jaw.transformPosition(motion.look.set((seed%2==0?1:-1)*.137f,-.079f,.451f));
+        Vec3 at=motion.pos.add(tip.x,tip.y,tip.z);
+        if(Drops.type==null){
+            // A sparse, low-volume red particle keeps the lower-muzzle drip
+            // readable when Simple Blood is not installed on Forge.
+            game.level.addParticle(BUILT_IN_BLOOD_DRIP,at.x,at.y,at.z,0,-.035,0);
+            drips++;
+            return;
+        }
         try{
             Object cfg=Drops.config.invoke(null);
             if(cfg==null||!(boolean)Drops.enabled.invoke(cfg)||!(boolean)Drops.dripping.invoke(cfg))return;
             float amount=(float)Drops.amount.invoke(cfg);
             if(amount<=0)return;
             if(amount<1)motion.nextDrop+=Math.round(16*(1/Math.max(.08f,amount)-1));
-            var tip=jaw.transformPosition(motion.look.set((seed%2==0?1:-1)*.137f,-.079f,.451f));
-            Vec3 at=motion.pos.add(tip.x,tip.y,tip.z);
             Drops.emit.invoke(null,game.level,Drops.type,at.x,at.y,at.z,0.,-.026,0.);
             drips++;
-        }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){Drops.type=null;warn("Simple Blood",ex);}
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
+            Drops.type=null;
+            warn("Simple Blood",ex);
+            game.level.addParticle(BUILT_IN_BLOOD_DRIP,at.x,at.y,at.z,0,-.035,0);
+            drips++;
+        }
     }
 }
