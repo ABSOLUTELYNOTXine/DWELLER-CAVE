@@ -60,22 +60,22 @@ final class SkinMeshes {
     static final float EYE_RADIUS=TEXEL*.25f,SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
     static final float PAN=.5f*TEXEL,TILT=.125f*TEXEL;
 
-static final Part HEAD=new Part(0,0,AnatomyGeometry.HEAD),
-        MUZZLE=new Part(0,56,AnatomyGeometry.MUZZLE),
-        BRIDGE=new Part(22,55,AnatomyGeometry.BRIDGE),
-        JAW=new Part(0,17,AnatomyGeometry.JAW), MOUTH=new Part(22,48,AnatomyGeometry.MOUTH),
-        FRINGE=new Part(44,59,AnatomyGeometry.FRINGE), TUFT=new Part(55,59,AnatomyGeometry.TUFT),
-        WAIST=new Part(44,17,AnatomyGeometry.WAIST),
-        BODY=new Part(64,0,AnatomyGeometry.BODY), NECK=new Part(96,0,AnatomyGeometry.NECK),
-        THIGH=new Part(64,16,AnatomyGeometry.THIGH), SHIN=new Part(80,16,AnatomyGeometry.SHIN),
-        ARM=new Part(92,16,AnatomyGeometry.ARM), FOREARM=new Part(108,16,AnatomyGeometry.FOREARM),
-        PALM=new Part(0,48,AnatomyGeometry.PALM), FOOT=new Part(44,48,AnatomyGeometry.FOOT),
-        CLAW=new Part(55,40,AnatomyGeometry.CLAW), SHORT_CLAW=new Part(56,40,AnatomyGeometry.SHORT_CLAW),
-        INNER_TOOTH=new Part(97,40,AnatomyGeometry.INNER_TOOTH);
-    // SOUTH alone provides a two-sided cutout. Each strip covers the
-    // exact columns of its gum. The lower strips travel with the jaw hinge.
-    static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
-        UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
-        LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
-        LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
+    static final Part HEAD=new Part(0,0,AnatomyGeometry.HEAD),
+            MUZZLE=new Part(0,56,AnatomyGeometry.MUZZLE),
+            BRIDGE=new Part(22,55,AnatomyGeometry.BRIDGE),
+            JAW=new Part(0,17,AnatomyGeometry.JAW), MOUTH=new Part(22,48,AnatomyGeometry.MOUTH),
+            FRINGE=new Part(44,59,AnatomyGeometry.FRINGE), TUFT=new Part(55,59,AnatomyGeometry.TUFT),
+            WAIST=new Part(44,17,AnatomyGeometry.WAIST),
+            BODY=new Part(64,0,AnatomyGeometry.BODY), NECK=new Part(96,0,AnatomyGeometry.NECK),
+            THIGH=new Part(64,16,AnatomyGeometry.THIGH), SHIN=new Part(80,16,AnatomyGeometry.SHIN),
+            ARM=new Part(92,16,AnatomyGeometry.ARM), FOREARM=new Part(108,16,AnatomyGeometry.FOREARM),
+            PALM=new Part(0,48,AnatomyGeometry.PALM), FOOT=new Part(44,48,AnatomyGeometry.FOOT),
+            CLAW=new Part(55,40,AnatomyGeometry.CLAW), SHORT_CLAW=new Part(56,40,AnatomyGeometry.SHORT_CLAW),
+            INNER_TOOTH=new Part(97,40,AnatomyGeometry.INNER_TOOTH);
+        // SOUTH alone provides a two-sided cutout. Each strip covers the
+        // exact columns of its gum. The lower strips travel with the jaw hinge.
+        static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
+            UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
+            LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
+            LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
 }

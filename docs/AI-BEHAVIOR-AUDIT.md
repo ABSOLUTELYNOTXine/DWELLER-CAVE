@@ -56,4 +56,4 @@ Surface proves route topology, not full locomotion. The root still uses a postur
 - The acoustic flood is a bounded connected-air approximation, not a full reverberation simulator. Large chambers, water transmission, multiple simultaneous sources, and whether a player can reliably break an established trail need in-game testing.
 - All three visual profiles must remain identical; only AI decisions may differ.
 - The 19 production anatomical regions are server-authored and covered by geometry, packet-target and resolver tests; live remote-client attack selection remains unverified.
-- Ragdollified, Ragdollified PR, and Ragdollified Amputation have partial reflective integrations. Simple Blood still uses the external mod's client API rather than a self-contained Forge particle implementation.
+- Ragdollified, Ragdollified PR, and Ragdollified Amputation have partial reflective integrations. Simple Blood remains optional: when its API is absent or fails, the mod emits a sparse built-in lower-muzzle particle. The fallback is implemented, but its appearance and density still need live-client visual tuning.

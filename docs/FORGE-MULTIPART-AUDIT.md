@@ -2,7 +2,7 @@
 
 **Target:** Minecraft 1.20.1, Forge 47.4.28, Java 17.  
 **Active branch:** `port/forge-1.20.1`  
-**Latest passing verification:** [CI run #449](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51627655107), commit `790f650576eafadc5d4eac2721400c1ec1dd5437`. The Windows / JDK 17 workflow passed `gradlew build`, deterministic verification, all 16 required Forge GameTests, the JAR checksum step and artifact upload.
+**Latest passing verification:** [CI run #450](https://github.com/ABSOLUTELYNOTXine/DWELLER-CAVE/actions/runs/51628422760), commit `a386ff2c83d09a55cdbb8d49934be64ea4e4a971`. The Windows / JDK 17 workflow passed `gradlew build`, deterministic verification, all 16 required Forge GameTests, the JAR checksum step and artifact upload.
 
 This document describes the current tested boundary. A green server GameTest batch is not a substitute for a connected client/server playtest.
 
@@ -45,7 +45,7 @@ During `Hunter.travel`, `AnatomyCollision` sweeps the solved start/end head pose
 
 ## What CI actually verifies
 
-Run #449 passed these 16 required Forge GameTests:
+Run #450 passed these 16 required Forge GameTests:
 
 1. Connected-cave audio routing around a corner, but not through a sealed divider.
 2. Corner-peek occlusion and eye-gap clearance.

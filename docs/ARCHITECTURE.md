@@ -133,7 +133,7 @@ Support the planted-hand / tunnel-pull presentation and movement geometry. Their
 
 ### Audio and effects
 
-**`Vorax.java`, `sounds.json`, `Stride.java`, `VoiceLevels.java`, `Tremor.java`, and `jaw.py`**
+**`Vorax.java`, `sounds.json`, `VoiceCueScheduler.java`, `VoiceLevels.java`, `Tremor.java`, and `jaw.py`**
 
 The current sound bank defines 23 events and 35 OGG clips. The selected voice clip drives mouth/jaw opening through a precomputed amplitude envelope. Tremor and impact effects are presentation systems layered on top of gameplay events.
 
