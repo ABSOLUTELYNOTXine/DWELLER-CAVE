@@ -108,6 +108,28 @@ public final class BehaviorCheck {
         require(!AnatomyGeometry.intersectsAabb(AnatomyGeometry.FRINGE,
                 net.minecraft.world.phys.Vec3.ZERO,diagonal,alongJaw),
             "zero-depth decorative planes must not become solid world colliders");
+
+        net.minecraft.world.phys.AABB thinBarrier=
+            new net.minecraft.world.phys.AABB(-.02,-.08,-.05,.02,.08,.05);
+        net.minecraft.world.phys.Vec3 sweepStart=new net.minecraft.world.phys.Vec3(-1,0,0);
+        net.minecraft.world.phys.Vec3 sweepEnd=new net.minecraft.world.phys.Vec3(1,0,0);
+        require(!AnatomyGeometry.intersectsAabb(AnatomyGeometry.JAW,sweepStart,
+                new org.joml.Quaternionf(),thinBarrier)&&
+                !AnatomyGeometry.intersectsAabb(AnatomyGeometry.JAW,sweepEnd,
+                    new org.joml.Quaternionf(),thinBarrier),
+            "the thin barrier must be clear of both endpoint poses");
+        require(AnatomyGeometry.sweptIntersectsAabb(AnatomyGeometry.JAW,
+                sweepStart,sweepEnd,new org.joml.Quaternionf(),thinBarrier),
+            "the continuous OBB sweep must detect a thin barrier between endpoint poses");
+
+        net.minecraft.world.phys.AABB offsetBarrier=
+            new net.minecraft.world.phys.AABB(-.02,-.08,.70,.02,.08,.75);
+        require(!AnatomyGeometry.sweptIntersectsAabb(AnatomyGeometry.JAW,
+                sweepStart,sweepEnd,new org.joml.Quaternionf(),offsetBarrier),
+            "the continuous OBB sweep must preserve separation on the perpendicular axis");
+        require(!AnatomyGeometry.sweptIntersectsAabb(AnatomyGeometry.FRINGE,
+                sweepStart,sweepEnd,new org.joml.Quaternionf(),thinBarrier),
+            "zero-depth decorative planes must not participate in swept world collision");
         Rig.Box palmBox=new Rig.Box(AnatomyGeometry.PALM,new org.joml.Matrix4f(),
             AnatomyGeometry.PALM.width(),AnatomyGeometry.PALM.depth(),AnatomyGeometry.PALM.height());
         require(Math.abs(palmBox.width()-AnatomyGeometry.PALM.width())<1.0e-6&&
