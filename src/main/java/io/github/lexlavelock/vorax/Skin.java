@@ -37,11 +37,11 @@ final class Skin extends EntityRenderer<Hunter> {
     static Vec3 v(double x,double y,double z){return new Vec3(x,y,z);}
     // The nail planes share the wrist or ankle frame and the pad's texel grid.
     final float[] pitches=new float[4];
-    private void paw(Vec3 pos,int i,Rig.Box foot){
+    private void paw(SkinMotion m,Vec3 pos,int i,Rig.Box foot){
         matrix.pushPose();matrix.translate(pos.x,pos.y,pos.z);
         matrix.mulPose(Axis.XP.rotation(pitches[i]));
         var base=matrix.last().pose();
-        clearance.beginRigid();digits(i,true);
+        clearance.beginRigid();digits(m,i,true);
         clearance.fitRigid(base);foot.set(base);
         matrix.popPose();
     }
@@ -66,14 +66,14 @@ final class Skin extends EntityRenderer<Hunter> {
             base.rotationY((float)Math.atan2(m.gripFront.getStepX(),m.gripFront.getStepZ())-sign*curl*Mth.HALF_PI)
                 .rotateZ(-sign*Mth.HALF_PI).setTranslation((float)pin.x,(float)pin.y,(float)pin.z);
         }
-        clearance.beginRigid();digits(i+2,true);
+        clearance.beginRigid();digits(m,i+2,true);
         boolean ok=clearance.fitRigid(base);
         m.pad[i].set(base);
         if(!ok){
             // The unrolled hand and its claws fit in a single open cell.
             base.identity();
             base.setTranslation(m.pad[i].m30(),m.pad[i].m31(),m.pad[i].m32());
-            clearance.beginRigid();digits(i+2,true);
+            clearance.beginRigid();digits(m,i+2,true);
             ok=clearance.fitRigid(base);
             m.pad[i].set(base);
         }
@@ -86,24 +86,46 @@ final class Skin extends EntityRenderer<Hunter> {
         m.rotation.transformInverse(m.look);
         return v(m.look.x,m.look.y+.5,m.look.z);
     }
-    private void digits(int i,boolean measure){
-        boolean hand=i>=2;
-        // In the pad frame +Z points out of the fingertips and +Y away
-        // from the ground. The hand's -Y face is still the fingertip face.
-        if(hand){
+    private static String padModelId(int index){
+        return switch(index){
+            case 0 -> "left_foot";
+            case 1 -> "right_foot";
+            case 2 -> "left_palm";
+            case 3 -> "right_palm";
+            default -> throw new IllegalArgumentException("Invalid appendage pad index: "+index);
+        };
+    }
+
+    private void digits(SkinMotion motion,int index,boolean measure){
+        AnatomyPose anatomy=motion.anatomyPose;
+        if(anatomy==null)throw new IllegalStateException("Missing solved anatomy for appendage rendering");
+        String parentId=padModelId(index);
+        AnatomyPose.PartTransform parent=anatomy.part(parentId).orElseThrow(
+            ()->new IllegalStateException("Missing solved pad model part: "+parentId));
+        if(index>=2){
             matrix.pushPose();
             matrix.mulPose(Axis.XP.rotationDegrees(-90));
-            meshRenderer.fixed(PALM,measure);
+            meshRenderer.fixed(SkinMeshes.mesh(parentId),measure);
             matrix.popPose();
-        }else meshRenderer.fixed(FOOT,measure);
-        for(AnatomyMeshCatalog.AppendageComponent component:
-                AnatomyMeshCatalog.appendageNails()){
-            if(component.padIndex()!=i)continue;
-            Vec3 offset=component.offsetFromPad();
+        }else{
+            meshRenderer.fixed(SkinMeshes.mesh(parentId),measure);
+        }
+
+        Quaternionf inverseParent=new Quaternionf(parent.localOrientation()).invert();
+        for(AnatomyModelCatalog.Definition definition:AnatomyModelCatalog.children(parentId)){
+            AnatomyPose.PartTransform part=anatomy.part(definition.id()).orElseThrow(
+                ()->new IllegalStateException("Missing solved child model part: "+definition.id()));
+            Vec3 offset=part.resolvedLocalCenter().subtract(parent.resolvedLocalCenter());
+            org.joml.Vector3f relativeOffset=new org.joml.Vector3f(
+                (float)offset.x,(float)offset.y,(float)offset.z);
+            inverseParent.transform(relativeOffset);
+            Quaternionf relativeOrientation=new Quaternionf(inverseParent)
+                .mul(part.localOrientation()).normalize();
+
             matrix.pushPose();
-            matrix.translate(offset.x,offset.y,offset.z);
-            matrix.mulPose(component.orientationFromPad());
-            meshRenderer.fixed(SkinMeshes.mesh(component.geometry()),measure);
+            matrix.translate(relativeOffset.x,relativeOffset.y,relativeOffset.z);
+            matrix.mulPose(relativeOrientation);
+            meshRenderer.fixed(SkinMeshes.mesh(definition.id()),measure);
             matrix.popPose();
         }
     }
@@ -134,8 +156,8 @@ final class Skin extends EntityRenderer<Hunter> {
         matrix.pushPose();matrix.last().pose().set(bone.pose);
         meshRenderer.fixed(mesh(bone.part),false);matrix.popPose();
     }
-    private void drawPad(Rig.Box pad,int i){
-        matrix.pushPose();matrix.last().pose().set(pad.pose);digits(i,false);matrix.popPose();
+    private void drawPad(SkinMotion motion,Rig.Box pad,int index){
+        matrix.pushPose();matrix.last().pose().set(pad.pose);digits(motion,index,false);matrix.popPose();
     }
     static double length(Part p){return SkinKinematics.length(p);}
     static double length(AnatomyGeometry.Shape shape){return SkinKinematics.length(shape);}
@@ -238,6 +260,7 @@ final class Skin extends EntityRenderer<Hunter> {
         motion.poseJawHinge=(float)Math.max(0,Math.min(1.12,trackedBodyPose.jawHinge()));
         motion.poseFringeAngle=(float)Math.max(0,Math.min(1.55,trackedBodyPose.fringeAngle()));
         updateAppendageSnapshots(motion,trackedBodyPose.appendages(),hunter.tickCount,partial);
+        motion.anatomyPose=trackedBodyPose.withAppendages(motion.renderedAppendages).anatomy();
         motion.poseTorsoOrientation.set(trackedBodyPose.torso().localOrientation());
         motion.poseNeckOrientation.set(trackedBodyPose.neck().localOrientation());
         motion.poseHeadOrientation.set(trackedBodyPose.head().localOrientation());
@@ -775,7 +798,7 @@ final class Skin extends EntityRenderer<Hunter> {
             }
             limb(rig.thigh[i],knee,root,0);
             limb(rig.shin[i],foot,knee,0);
-            paw(foot,i,rig.foot[i]);
+            paw(m,foot,i,rig.foot[i]);
             arm(h,shoulder,sign,swing,m,t,wind,cut);
         }
         float through=h.cue==Hunter.BREACH_CUE&&m.action==Hunter.ROARING?scream:0;
@@ -805,7 +828,7 @@ final class Skin extends EntityRenderer<Hunter> {
             AnatomyMeshCatalog.face(gape,m.poseFringeAngle);
         outer.pushPose();
         outer.mulPoseMatrix(skullMatrix);
-        AnatomyPose anatomy=h.anatomyPose();
+        AnatomyPose anatomy=m.anatomyPose;
         faceRenderer.renderEyes(outer,anatomy,faceParts);
         outer.popPose();
         m.renderLevel=m.pos.y+skullMatrix.m31();
@@ -832,7 +855,7 @@ final class Skin extends EntityRenderer<Hunter> {
         }
         buffer=source.getBuffer(RenderType.entityCutoutNoCull(HIDE));
         for(int i=0;i<2;i++){
-            drawPad(rig.foot[i],i);drawPad(rig.palm[i],i+2);
+            drawPad(m,rig.foot[i],i);drawPad(m,rig.palm[i],i+2);
         }
         if(Rig.VERIFY){
             if(!drawn&&(Rig.missing<6||Rig.missing%50==0))System.out.println("VORAX MISSING "+m.pos+" body "+h.body()+" action "+h.action());
@@ -858,14 +881,14 @@ final class Skin extends EntityRenderer<Hunter> {
                 float x=target.m30(),y=target.m31(),z=target.m32();
                 m.look.set(0,0,(float)TEXEL).rotate(m.rotation);
                 target.setTranslation(x+m.look.x,y,z+m.look.z);
-                clearance.beginRigid();digits(index,true);
+                clearance.beginRigid();digits(m,index,true);
                 if(clearance.fitRigid(target)&&wristDistance(shaft,target)<.116){
                     pad.set(target);
                     if(m.rig.connected(limb,pad))break;
                 }
                 target.set(at).setTranslation(x,y,z);
             }
-            clearance.beginRigid();digits(index,true);
+            clearance.beginRigid();digits(m,index,true);
             if(clearance.fitRigid(target)){
                 pad.set(target);
                 if(index>=2?wristDistance(shaft,at)<.116:m.rig.connected(limb,pad))break;
@@ -927,7 +950,7 @@ final class Skin extends EntityRenderer<Hunter> {
                     float x=bone.m30(),y=bone.m31(),z=bone.m32();
                     together.set(pad).setTranslation(x-(float)half*bone.m10(),y-(float)half*bone.m11(),z-(float)half*bone.m12());
                     clearance.beginRigid();clearance.include(bone,FOREARM.w,FOREARM.h,FOREARM.d);
-                    digits(i+2,true);
+                    digits(m,i+2,true);
                     if(!clearance.fitRigid(bone))continue;
                     best.set(bone);
                     pad.set(together).translateLocal(bone.m30()-x,bone.m31()-y,bone.m32()-z);

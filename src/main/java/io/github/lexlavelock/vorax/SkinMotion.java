@@ -25,6 +25,7 @@ final class SkinMotion {
     final Matrix4f[] fore={new Matrix4f(),new Matrix4f()};
     final BodyPoseSnapshots appendageSnapshots=new BodyPoseSnapshots();
     final EnumMap<AnatomyRegion,BodyPose.MeshPose> renderedAppendages=new EnumMap<>(AnatomyRegion.class);
+    AnatomyPose anatomyPose;
     final Vec3[] loose=new Vec3[2];
     final boolean[] fitted=new boolean[2];
     final Rig rig=new Rig(fore,pad);

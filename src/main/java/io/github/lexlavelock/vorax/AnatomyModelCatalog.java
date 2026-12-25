@@ -34,6 +34,7 @@ final class AnatomyModelCatalog {
     private static final String ROOT="root";
     private static final List<Definition> DEFINITIONS=createDefinitions();
     private static final Map<String,Definition> BY_ID=indexById();
+    private static final Map<String,List<Definition>> BY_PARENT=indexByParent();
     private static final List<Definition> PRIMARY=DEFINITIONS.stream()
         .filter(Definition::primaryRegion).toList();
     private static final Map<AnatomyGeometry.Shape,Definition> BY_GEOMETRY=indexByGeometry();
@@ -144,6 +145,15 @@ final class AnatomyModelCatalog {
         return Collections.unmodifiableMap(result);
     }
 
+    private static Map<String,List<Definition>> indexByParent(){
+        LinkedHashMap<String,List<Definition>> mutable=new LinkedHashMap<>();
+        for(Definition definition:DEFINITIONS)
+            mutable.computeIfAbsent(definition.parentId(),ignored->new ArrayList<>()).add(definition);
+        LinkedHashMap<String,List<Definition>> immutable=new LinkedHashMap<>();
+        mutable.forEach((parent,children)->immutable.put(parent,List.copyOf(children)));
+        return Collections.unmodifiableMap(immutable);
+    }
+
     private static Map<AnatomyGeometry.Shape,Definition> indexByGeometry(){
         IdentityHashMap<AnatomyGeometry.Shape,Definition> result=new IdentityHashMap<>();
         for(Definition definition:DEFINITIONS){
@@ -159,6 +169,9 @@ final class AnatomyModelCatalog {
 
     static List<Definition> definitions(){return DEFINITIONS;}
     static List<Definition> primaryDefinitions(){return PRIMARY;}
+    static List<Definition> children(String parentId){
+        return BY_PARENT.getOrDefault(parentId,List.of());
+    }
 
     static Definition primary(String id){
         Definition definition=BY_ID.get(id);
