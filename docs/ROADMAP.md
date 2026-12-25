@@ -96,10 +96,10 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Share the muzzle, bridge and jaw mesh transforms between `SkinFaceRenderer` and `AnatomyPose`; verify the jaw hitbox follows the full hinge angle across multiple gape values.
 - [x] Add a server-authoritative procedural-part registry with parent transforms, register/update/remove, descendant cleanup, NBT encoding/decoding and synchronized pose snapshots.
 - [x] Verify anatomical arrow attachment persistence, updated-part pose following, direction preservation and release after part removal with a Forge GameTest.
-- [ ] Replace manually enumerated anatomy regions and duplicated shape/offset tables with a shared model-part geometry registry. Every rendered model part, including runtime-created procedural details, must automatically own exact geometry-derived hit geometry and follow the same hierarchical transforms.
+- [x] Merge primary regions, built-in rendered details, and runtime procedural parts into one immutable per-tick model-part graph. Ray picking, world bounds, swept anatomy, head-only sweeps and first-contact resolution use one part interface and parent traversal.
+- [ ] Replace explicit primary-region and mesh-catalogue declarations with a renderer-owned model-part lifecycle that automatically emits geometry, hierarchy, and collision policy for every created part.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add OBB narrow-phase math for current cuboid regions; verify rotated bounds and ray hits / misses.
-- [ ] Complete the generic renderer-owned model-part graph so every arbitrary rendered/runtime part automatically registers and unregisters geometry from its actual lifecycle. The current 19 primary regions, 15 facial components and 12 claws are covered by explicit catalogues; do not treat those catalogues as the final generic lifecycle.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
@@ -119,7 +119,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] In-game verify that head direction remains natural after sight breaks and during targetless autonomous wandering.
 - [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
 - [x] Add a server-authoritative `AnatomyPose` for the current 19 primary mesh regions; limb positions use shared deterministic two-bone IK and the jaw uses the synchronized hinge.
-- [ ] Make the authoritative pose a runtime model-part graph, not a fixed enum. Adding/removing a procedural part must register/unregister its own geometry and transform automatically.
+- [ ] Replace the fixed primary-region authoring enum and explicit face/claw catalogues with the renderer-owned lifecycle. Adding/removing a rendered or procedural part must register/unregister the exact geometry and transform in the authoritative graph automatically.
 - [x] Replace the 19-primary-region damage router with nearest-part anatomical ray resolution for direct player melee and projectiles; the root remains the sole damage entity.
 - [ ] In a live dedicated-server/client world verify ordinary entity targeting, actual `Player.attack` selection against the head OBB, tracking across chunk changes, and fluid / push behavior.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.

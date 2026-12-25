@@ -18,10 +18,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * while the neck, torso and appendages do not block locomotion.
  */
 final class AnatomyCollision {
-    private static final List<AnatomyRegion> SOLID_HEAD=List.of(
-        AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-        AnatomyRegion.BRIDGE,AnatomyRegion.JAW);
-
     private AnatomyCollision(){}
 
     static Vec3 clipTranslation(Level level,Entity entity,AnatomyPose pose,Vec3 proposed){
@@ -81,19 +77,13 @@ final class AnatomyCollision {
 
     private static Contact firstContact(AnatomyPose startPose,AnatomyPose endPose,
                                         List<AABB> obstacles){
-        for(AnatomyRegion region:SOLID_HEAD){
-            AnatomyPose.PartPose start=startPose.region(region).orElse(null);
-            AnatomyPose.PartPose end=endPose.region(region).orElse(null);
-            if(start==null||end==null)continue;
+        for(AnatomyPose.PartTransform start:startPose.parts()){
+            if(!start.worldCollidable())continue;
+            AnatomyPose.PartTransform end=endPose.part(start.id()).orElse(null);
+            if(end==null||!end.worldCollidable())continue;
             for(AABB obstacle:obstacles)
-                if(start.sweptIntersects(end,obstacle))return new Contact(region,region.key(),obstacle);
-        }
-        for(String id:startPose.proceduralPartIds()){
-            AnatomyPose.DynamicPartPose start=startPose.proceduralPart(id).orElse(null);
-            AnatomyPose.DynamicPartPose end=endPose.proceduralPart(id).orElse(null);
-            if(start==null||end==null||!start.worldCollidable()||!end.worldCollidable())continue;
-            for(AABB obstacle:obstacles)
-                if(start.sweptIntersects(end,obstacle))return new Contact(null,id,obstacle);
+                if(start.sweptIntersects(end,obstacle))
+                    return new Contact(AnatomyRegion.fromKey(start.id()),start.id(),obstacle);
         }
         return null;
     }

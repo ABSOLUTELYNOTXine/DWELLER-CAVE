@@ -25,6 +25,7 @@ public final class BehaviorCheck {
         checkAnatomyMeshCatalog();
         checkAnatomyShapeQueries();
         checkAnatomyPoseSnapshot();
+        checkUnifiedAnatomyPartGraph();
         checkBodyFrames();
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
@@ -973,6 +974,55 @@ public final class BehaviorCheck {
             "Removing a procedural parent must remove all child definitions with it.");
         require(base.withProceduralParts(registry).proceduralPartCount()==0,
             "A removed part must not remain in the next solved anatomy snapshot.");
+    }
+
+    private static void checkUnifiedAnatomyPartGraph(){
+        BodyFrame frame=BodyFrame.of(Vec3.ZERO,net.minecraft.core.Direction.DOWN,0,0);
+        AnatomyPose base=BodyPose.rest(frame,Hunter.TALL).anatomy();
+        AnatomyPartRegistry registry=new AnatomyPartRegistry();
+        AnatomyGeometry.Shape shape=new AnatomyGeometry.Shape(2,2,2);
+        registry.register(new AnatomyPartRegistry.Definition("graph_head_detail","skull",shape,
+            new Vec3(3,0,0),new org.joml.Quaternionf(),true,true,0,0));
+        registry.register(new AnatomyPartRegistry.Definition("graph_nested_detail","graph_head_detail",shape,
+            new Vec3(0,1,0),new org.joml.Quaternionf(),true,false,8,0));
+        AnatomyPose graph=base.withProceduralParts(registry);
+        java.util.Map<String,AnatomyPose.PartTransform> indexed=new java.util.LinkedHashMap<>();
+        for(AnatomyPose.PartTransform part:graph.parts()){
+            require(part.geometry()!=null&&part.worldCenter()!=null&&part.worldOrientation()!=null,
+                "Every rendered model part must enter the unified pose graph with geometry and transform: "+part.id());
+            require(indexed.putIfAbsent(part.id(),part)==null,
+                "A model-part ID must be unique across primary, built-in, and runtime anatomy: "+part.id());
+            require(part.parentId()!=null&&!part.parentId().isBlank(),
+                "Every model part must expose its parent in the unified graph: "+part.id());
+        }
+        for(AnatomyPose.PartTransform part:graph.parts()){
+            if(!AnatomyPartRegistry.ROOT.equals(part.parentId()))
+                require(indexed.containsKey(part.parentId()),
+                    "Every parent reference must resolve in the same solved graph: "+part.id()+" -> "+part.parentId());
+        }
+        require(graph.parts().size()==48,
+            "The solved graph must merge 19 primary regions, 15 face meshes, 12 claws, and two runtime details.");
+        require(graph.collisionPartCount()==graph.parts().size(),
+            "All graph nodes must use the common broad-phase anatomy bounds.");
+
+        long solidCount=graph.parts().stream().filter(AnatomyPose.PartTransform::worldCollidable).count();
+        require(solidCount==5,
+            "Only the four head regions and the registered skull descendant may block world movement.");
+        require(!graph.part("torso").orElseThrow().worldCollidable()&&
+                !graph.part("left_foot").orElseThrow().worldCollidable()&&
+                !graph.part("left_foot_claw_center").orElseThrow().worldCollidable(),
+            "Torso, feet, and claw meshes must remain soft despite being valid anatomical parts.");
+
+        AnatomyPose moved=base.translated(new Vec3(.5,0,.25));
+        require(base.sweptBounds(moved).isPresent()&&base.sweptHeadBounds(moved).isPresent(),
+            "General and head-only sweeps must query the same model-part graph.");
+        require(base.sweptHeadBounds(moved).orElseThrow().getXsize()<=
+                base.sweptBounds(moved).orElseThrow().getXsize()+1.0e-9,
+            "Head-only broad-phase bounds must remain contained by full-anatomy bounds.");
+        Vec3 nestedCenter=graph.part("graph_nested_detail").orElseThrow().worldCenter();
+        AnatomyPose.RayHit hit=graph.rayPick(nestedCenter.add(-1,0,0),nestedCenter.add(1,0,0)).orElseThrow();
+        require("graph_nested_detail".equals(hit.partId()),
+            "Unified ray selection must resolve the nearest nested runtime model part.");
     }
 
     private static void checkBodyPoseSimulation(){

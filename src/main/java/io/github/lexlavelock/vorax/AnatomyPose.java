@@ -22,6 +22,49 @@ final class AnatomyPose {
         Vec3 worldCenter();
         Quaternionf worldOrientation();
         AnatomyGeometry.Shape geometry();
+
+        default String parentId(){
+            AnatomyRegion region=AnatomyRegion.fromKey(id());
+            if(region==null||region.parent()==null)return AnatomyPartRegistry.ROOT;
+            return region.parent().key();
+        }
+
+        default boolean hittable(){return true;}
+
+        default boolean worldCollidable(){
+            AnatomyRegion region=AnatomyRegion.fromKey(id());
+            return region==AnatomyRegion.SKULL||
+                region!=null&&region.isDescendantOf(AnatomyRegion.SKULL);
+        }
+
+        default AABB worldBounds(){
+            return AnatomyGeometry.worldBounds(geometry(),worldCenter(),worldOrientation());
+        }
+
+        default OptionalDouble intersectionFraction(Vec3 start,Vec3 end){
+            return AnatomyGeometry.intersectionFraction(
+                geometry(),worldCenter(),worldOrientation(),start,end);
+        }
+
+        default AABB sweptBounds(PartTransform end){
+            if(end==null)throw new IllegalArgumentException("Missing end pose for "+id());
+            double radius=Math.sqrt(
+                Math.pow(geometry().width()*.5,2)+
+                Math.pow(geometry().height()*.5,2)+
+                Math.pow(geometry().depth()*.5,2));
+            Vec3 first=worldCenter(),second=end.worldCenter();
+            return new AABB(
+                Math.min(first.x,second.x)-radius,Math.min(first.y,second.y)-radius,
+                Math.min(first.z,second.z)-radius,
+                Math.max(first.x,second.x)+radius,Math.max(first.y,second.y)+radius,
+                Math.max(first.z,second.z)+radius);
+        }
+
+        default boolean sweptIntersects(PartTransform end,AABB obstacle){
+            return end!=null&&obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
+                geometry(),worldCenter(),end.worldCenter(),
+                worldOrientation(),end.worldOrientation(),obstacle);
+        }
     }
 
     record PartPose(
@@ -51,7 +94,7 @@ final class AnatomyPose {
 
         @Override public String id(){return region.key();}
 
-        AABB worldBounds(){
+        @Override public AABB worldBounds(){
             return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);
         }
 
@@ -59,7 +102,7 @@ final class AnatomyPose {
             return AnatomyGeometry.contains(geometry,worldCenter,worldOrientation,worldPoint);
         }
 
-        OptionalDouble intersectionFraction(Vec3 worldStart,Vec3 worldEnd){
+        @Override public OptionalDouble intersectionFraction(Vec3 worldStart,Vec3 worldEnd){
             return AnatomyGeometry.intersectionFraction(
                 geometry,worldCenter,worldOrientation,worldStart,worldEnd);
         }
@@ -114,8 +157,8 @@ final class AnatomyPose {
         }
         @Override public Quaternionf localOrientation(){return new Quaternionf(localOrientation);}
         @Override public Quaternionf worldOrientation(){return new Quaternionf(worldOrientation);}
-        AABB worldBounds(){return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);}
-        OptionalDouble intersectionFraction(Vec3 start,Vec3 end){
+        @Override public AABB worldBounds(){return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);}
+        @Override public OptionalDouble intersectionFraction(Vec3 start,Vec3 end){
             return AnatomyGeometry.intersectionFraction(geometry,worldCenter,worldOrientation,start,end);
         }
         AABB sweptBounds(DynamicPartPose end){
@@ -352,6 +395,15 @@ final class AnatomyPose {
 
     BodyFrame frame(){return frame;}
 
+    List<PartTransform> parts(){
+        ArrayList<PartTransform> result=new ArrayList<>(
+            regions.size()+modelParts.size()+proceduralParts.size());
+        result.addAll(regions.values());
+        result.addAll(modelParts.values());
+        result.addAll(proceduralParts.values());
+        return List.copyOf(result);
+    }
+
     List<PartPose> collisionParts(){
         List<PartPose> result=new ArrayList<>(regions.size());
         for(AnatomyRegion region:AnatomyRegion.all()){
@@ -377,13 +429,7 @@ final class AnatomyPose {
 
     AABB worldBounds(){
         AABB result=null;
-        for(PartPose part:collisionParts())
-            result=result==null?part.worldBounds():result.minmax(part.worldBounds());
-        for(DynamicPartPose part:modelParts.values()){
-            AABB bounds=part.worldBounds();
-            result=result==null?bounds:result.minmax(bounds);
-        }
-        for(DynamicPartPose part:proceduralParts.values()){
+        for(PartTransform part:parts()){
             AABB bounds=part.worldBounds();
             result=result==null?bounds:result.minmax(bounds);
         }
@@ -400,11 +446,9 @@ final class AnatomyPose {
 
     Optional<PartTransform> part(String id){
         if(id==null)return Optional.empty();
-        AnatomyRegion fixed=AnatomyRegion.fromKey(id);
-        if(fixed!=null)return Optional.ofNullable(regions.get(fixed));
-        DynamicPartPose detail=modelParts.get(id);
-        if(detail!=null)return Optional.of(detail);
-        return Optional.ofNullable(proceduralParts.get(id));
+        for(PartTransform candidate:parts())
+            if(candidate.id().equals(id))return Optional.of(candidate);
+        return Optional.empty();
     }
 
     AnatomyPose translated(Vec3 displacement){
@@ -496,33 +540,24 @@ final class AnatomyPose {
     Optional<AABB> sweptBounds(AnatomyPose endPose){
         if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
         AABB result=null;
-        for(AnatomyRegion region:AnatomyRegion.all()){
-            PartPose start=regions.get(region),end=endPose.regions.get(region);
-            AABB swept;
-            if(start!=null&&end!=null)swept=start.sweptBounds(end);
-            else if(start!=null)swept=start.worldBounds();
-            else if(end!=null)swept=end.worldBounds();
-            else continue;
+        for(PartTransform start:parts()){
+            PartTransform end=endPose.part(start.id()).orElse(null);
+            AABB swept=end==null?start.worldBounds():start.sweptBounds(end);
             result=result==null?swept:result.minmax(swept);
         }
-        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
-            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
-            AABB swept=start!=null&&end!=null?start.sweptBounds(end):
-                start!=null?start.worldBounds():end.worldBounds();
-            result=result==null?swept:result.minmax(swept);
+        for(PartTransform end:endPose.parts()){
+            if(part(end.id()).isPresent())continue;
+            AABB bounds=end.worldBounds();
+            result=result==null?bounds:result.minmax(bounds);
         }
         return Optional.ofNullable(result);
     }
 
     boolean sweptIntersects(AnatomyPose endPose,AABB obstacle){
         if(endPose==null||obstacle==null)return false;
-        for(AnatomyRegion region:AnatomyRegion.all()){
-            PartPose start=regions.get(region),end=endPose.regions.get(region);
-            if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
-        }
-        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
-            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
-            if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
+        for(PartTransform start:parts()){
+            PartTransform end=endPose.part(start.id()).orElse(null);
+            if(end!=null&&start.sweptIntersects(end,obstacle))return true;
         }
         return false;
     }
@@ -543,66 +578,40 @@ final class AnatomyPose {
         return anatomyPathClear(translated(translation),obstacles);
     }
 
-    private static java.util.Set<String> unionIds(Map<String,DynamicPartPose> first,
-                                                    Map<String,DynamicPartPose> second){
-        java.util.Set<String> ids=new java.util.LinkedHashSet<>(first.keySet());
-        ids.addAll(second.keySet());
-        return ids;
-    }
-
     Optional<AABB> sweptHeadBounds(Vec3 translation){
         if(translation==null||!Double.isFinite(translation.x)||
             !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
             throw new IllegalArgumentException("Non-finite head sweep translation");
-        AABB result=null;
-        for(AnatomyRegion region:List.of(
-                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-            PartPose part=regions.get(region);
-            if(part==null)continue;
-            AABB bounds=part.worldBounds().minmax(part.translated(translation).worldBounds());
-            result=result==null?bounds:result.minmax(bounds);
-        }
-        for(DynamicPartPose part:proceduralParts.values()){
-            if(!part.worldCollidable())continue;
-            AABB bounds=part.worldBounds().minmax(part.translated(translation).worldBounds());
-            result=result==null?bounds:result.minmax(bounds);
-        }
-        return Optional.ofNullable(result);
+        return sweptHeadBounds(translated(translation));
     }
 
     Optional<AABB> sweptHeadBounds(AnatomyPose endPose){
         if(endPose==null)throw new IllegalArgumentException("Missing end anatomy pose");
         AABB result=null;
-        for(AnatomyRegion region:List.of(
-                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-            PartPose start=regions.get(region),end=endPose.regions.get(region);
-            if(start==null||end==null)continue;
-            AABB swept=start.sweptBounds(end);
+        for(PartTransform start:parts()){
+            if(!start.worldCollidable())continue;
+            PartTransform end=endPose.part(start.id()).orElse(null);
+            AABB swept=end==null?start.worldBounds():start.sweptBounds(end);
             result=result==null?swept:result.minmax(swept);
         }
-        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
-            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
-            if(start==null||end==null||!start.worldCollidable()||!end.worldCollidable())continue;
-            AABB swept=start.sweptBounds(end);
-            result=result==null?swept:result.minmax(swept);
+        for(PartTransform end:endPose.parts()){
+            if(!end.worldCollidable()||part(end.id()).isPresent())continue;
+            AABB bounds=end.worldBounds();
+            result=result==null?bounds:result.minmax(bounds);
         }
         return Optional.ofNullable(result);
     }
 
     boolean sweptHeadIntersects(AnatomyPose endPose,AABB obstacle){
         if(endPose==null||obstacle==null)return false;
-        for(AnatomyRegion region:List.of(
-                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-            PartPose start=regions.get(region),end=endPose.regions.get(region);
-            if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
+        for(PartTransform start:parts()){
+            if(!start.worldCollidable())continue;
+            PartTransform end=endPose.part(start.id()).orElse(null);
+            if(end!=null&&end.worldCollidable()&&start.sweptIntersects(end,obstacle))return true;
         }
-        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
-            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
-            if(start!=null&&end!=null&&start.worldCollidable()&&end.worldCollidable()&&
-                start.sweptIntersects(end,obstacle))return true;
+        for(PartTransform end:endPose.parts()){
+            if(!end.worldCollidable()||part(end.id()).isPresent())continue;
+            if(end.worldBounds().intersects(obstacle))return true;
         }
         return false;
     }
@@ -622,41 +631,20 @@ final class AnatomyPose {
     }
 
     boolean sweptHeadIntersects(Vec3 translation,AABB obstacle){
-        if(obstacle==null)return false;
-        for(AnatomyRegion region:List.of(
-                AnatomyRegion.SKULL,AnatomyRegion.MUZZLE,
-                AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
-            PartPose part=regions.get(region);
-            if(part!=null&&part.sweptIntersects(part.translated(translation),obstacle))return true;
-        }
-        for(DynamicPartPose part:proceduralParts.values())
-            if(part.worldCollidable()&&part.sweptIntersects(part.translated(translation),obstacle))return true;
-        return false;
+        return obstacle!=null&&sweptHeadIntersects(translated(translation),obstacle);
     }
 
     private static final double RAY_TIE_EPSILON=1.0e-6;
 
     private boolean isPartDescendant(String childId,String ancestorId){
         if(childId==null||ancestorId==null||childId.equals(ancestorId))return false;
-        AnatomyRegion childRegion=AnatomyRegion.fromKey(childId);
-        if(childRegion!=null){
-            AnatomyRegion ancestor=AnatomyRegion.fromKey(ancestorId);
-            return ancestor!=null&&childRegion.isDescendantOf(ancestor);
-        }
-        DynamicPartPose child=modelParts.get(childId);
-        if(child==null)child=proceduralParts.get(childId);
+        PartTransform child=part(childId).orElse(null);
         if(child==null)return false;
         String parentId=child.parentId();
-        int remaining=modelParts.size()+proceduralParts.size()+AnatomyRegion.all().size()+1;
+        int remaining=parts().size()+1;
         while(parentId!=null&&remaining-->0){
             if(parentId.equals(ancestorId))return true;
-            AnatomyRegion parentRegion=AnatomyRegion.fromKey(parentId);
-            if(parentRegion!=null){
-                AnatomyRegion ancestor=AnatomyRegion.fromKey(ancestorId);
-                return ancestor!=null&&parentRegion.isDescendantOf(ancestor);
-            }
-            DynamicPartPose parent=modelParts.get(parentId);
-            if(parent==null)parent=proceduralParts.get(parentId);
+            PartTransform parent=part(parentId).orElse(null);
             if(parent==null)return false;
             parentId=parent.parentId();
         }
@@ -664,10 +652,8 @@ final class AnatomyPose {
     }
 
     private boolean isHeadAssemblyPart(String id){
-        AnatomyRegion region=AnatomyRegion.fromKey(id);
-        if(region==AnatomyRegion.SKULL||region==AnatomyRegion.MUZZLE||
-            region==AnatomyRegion.BRIDGE||region==AnatomyRegion.JAW)return true;
-        return modelParts.containsKey(id)&&AnatomyMeshCatalog.isFaceComponent(id);
+        return id!=null&&(id.equals(AnatomyRegion.SKULL.key())||
+            isPartDescendant(id,AnatomyRegion.SKULL.key()));
     }
 
     private boolean overlayCandidateWins(String candidateId,String currentId){
@@ -697,56 +683,24 @@ final class AnatomyPose {
     Optional<RayHit> rayPick(Vec3 worldStart,Vec3 worldEnd){
         if(worldStart==null||worldEnd==null)return Optional.empty();
         double nearest=Double.POSITIVE_INFINITY;
-        AnatomyRegion selectedRegion=null;
         String selectedId=null;
-        for(AnatomyRegion region:AnatomyRegion.all()){
-            PartPose part=regions.get(region);
-            if(part==null)continue;
-            OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
-            if(fraction.isPresent()){
-                double candidate=fraction.getAsDouble();
-                if(selectedId==null||overlayCandidateWins(region.key(),selectedId)||
-                    !overlayCandidateWins(selectedId,region.key())&&
-                        (candidate<nearest-RAY_TIE_EPSILON||
-                            Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
-                                preferRayCandidate(region.key(),selectedId))){
-                    nearest=candidate;
-                    selectedRegion=region;
-                    selectedId=region.key();
-                }
-            }
-        }
-        for(DynamicPartPose part:modelParts.values()){
-            if(!part.hittable())continue;
-            OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
-            if(fraction.isPresent()){
-                double candidate=fraction.getAsDouble();
-                if(selectedId==null||overlayCandidateWins(part.id(),selectedId)||
-                    !overlayCandidateWins(selectedId,part.id())&&
-                        (candidate<nearest-RAY_TIE_EPSILON||
-                            Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
-                                preferRayCandidate(part.id(),selectedId))){
-                    nearest=candidate;
-                    selectedRegion=null;
-                    selectedId=part.id();
-                }
-            }
-        }
-        for(DynamicPartPose part:proceduralParts.values()){
-            if(!part.hittable())continue;
-            OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
-            if(fraction.isPresent()){
-                double candidate=fraction.getAsDouble();
-                if(candidate<nearest-RAY_TIE_EPSILON||
-                    Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
-                        (selectedId==null||preferRayCandidate(part.id(),selectedId))){
-                    nearest=candidate;
-                    selectedRegion=null;
-                    selectedId=part.id();
-                }
+        for(PartTransform candidatePart:parts()){
+            if(!candidatePart.hittable())continue;
+            OptionalDouble fraction=candidatePart.intersectionFraction(worldStart,worldEnd);
+            if(fraction.isEmpty())continue;
+            double candidate=fraction.getAsDouble();
+            boolean wins=selectedId==null||overlayCandidateWins(candidatePart.id(),selectedId)||
+                !overlayCandidateWins(selectedId,candidatePart.id())&&
+                    (candidate<nearest-RAY_TIE_EPSILON||
+                        Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
+                            preferRayCandidate(candidatePart.id(),selectedId));
+            if(wins){
+                nearest=candidate;
+                selectedId=candidatePart.id();
             }
         }
         if(selectedId==null)return Optional.empty();
+        AnatomyRegion selectedRegion=AnatomyRegion.fromKey(selectedId);
         Vec3 point=worldStart.add(worldEnd.subtract(worldStart).scale(nearest));
         return Optional.of(new RayHit(selectedRegion,selectedId,nearest,point));
     }

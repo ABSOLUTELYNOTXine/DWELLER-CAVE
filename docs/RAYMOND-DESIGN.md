@@ -22,6 +22,8 @@ Raymond is one `Hunter` root entity. `AnatomyPose` supplies 19 primary oriented 
 
 `AnatomyCollision` must sweep actual head-part geometry against voxel collision shapes and resolve the longest safe movement prefix. Non-head primary OBBs, facial details and claws remain soft pose/damage geometry: they are valid hit targets but cannot veto movement because of solid terrain. Only explicitly registered procedural parts attached beneath the skull may opt into hard world collision. No Forge multipart child entities are used.
 
+`AnatomyPose.parts()` exposes one immutable per-tick model-part graph for primary regions, built-in face/claw meshes, and runtime procedural parts. Each node carries a stable ID, parent, exact cuboid geometry, solved transform, hit policy and world-collision policy. Ray picking, broad-phase bounds, swept queries and first-contact resolution all iterate this same graph rather than separate static/dynamic lists. The central graph is now unified, but the primary region and built-in mesh authoring catalogues remain explicit; a renderer-owned lifecycle that automatically emits future parts is still outstanding.
+
 Vanilla arrows accepted by the anatomical part hit resolver are attached in the solved part frame. `AnatomicalArrowAttachments` saves the arrow UUID, part ID, local offset and local direction; the synchronized snapshot lets clients follow the current pose. Attached arrows are non-physical while embedded and are released when the parent is removed. This does not create independent body-part damage volumes.
 
 The ordinary entity-targeting path, client tracking, fluid behavior and multiplayer interaction still need a connected client/server playtest. A successful server GameTest does not prove those vanilla engine paths.
