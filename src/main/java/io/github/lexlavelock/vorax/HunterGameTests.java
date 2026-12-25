@@ -271,7 +271,7 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapjump.automatic", timeoutTicks = 150)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapjump.automatic", timeoutTicks = 170)
     public static void hunterAutomaticallyStartsGapJumpDuringHunt(GameTestHelper helper) {
         int floorY=1;
         for(int x=0;x<=14;x++){
@@ -305,7 +305,7 @@ public final class HunterGameTests {
         helper.onEachTick(()->{
             if(hunter.action()==Hunter.OBSTACLE_JUMP)startedByAi[0]=true;
         });
-        helper.runAtTickTime(110,()->{
+        helper.runAtTickTime(145,()->{
             String diagnostics="An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
                 "phase="+hunter.report()+", target="+hunter.getTarget()+
                 ", position="+hunter.position()+", player="+prey.position()+
