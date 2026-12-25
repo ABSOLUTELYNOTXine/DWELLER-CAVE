@@ -242,6 +242,7 @@ final class Skin extends EntityRenderer<Hunter> {
         BodyPose trackedBodyPose=hunter.bodyPose();
         motion.poseAnchors=trackedBodyPose.articulatedAnchors();
         motion.poseJawHinge=(float)Math.max(0,Math.min(1.12,trackedBodyPose.jawHinge()));
+        motion.poseFringeAngle=(float)Math.max(0,Math.min(1.55,trackedBodyPose.fringeAngle()));
         updateAppendageSnapshots(motion,trackedBodyPose.appendages(),hunter.tickCount,partial);
         motion.poseTorsoOrientation.set(trackedBodyPose.torso().localOrientation());
         motion.poseNeckOrientation.set(trackedBodyPose.neck().localOrientation());
@@ -802,7 +803,7 @@ final class Skin extends EntityRenderer<Hunter> {
             gape=Mth.lerp(m.leaping,gape,.025f+1.13f*Stride.ease((fang+8)/4)*(1-close));
         }
         gape=m.poseJawHinge;
-        float fall=Mth.lerp(m.slot,.16f-.8f*gape+.095f*run+.045f*sin(t*.23f)+.91f*c,1.55f);
+        float fall=m.poseFringeAngle;
         var skullMatrix=matrix.last().pose();
         SkinAttention.face(m,skullMatrix);
         rig.skull.set(skullMatrix);

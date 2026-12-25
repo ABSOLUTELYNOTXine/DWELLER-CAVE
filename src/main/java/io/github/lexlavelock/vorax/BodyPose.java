@@ -60,17 +60,26 @@ final class BodyPose {
     private final Segment head;
     private final Map<AnatomyRegion,MeshPose> appendages;
     private final double jawHinge;
+    private final double fringeAngle;
 
     private BodyPose(BodyFrame frame,Segment torso,Segment neck,Segment head,
                      Map<AnatomyRegion,MeshPose> appendages,double jawHinge){
+        this(frame,torso,neck,head,appendages,jawHinge,.16);
+    }
+
+    private BodyPose(BodyFrame frame,Segment torso,Segment neck,Segment head,
+                     Map<AnatomyRegion,MeshPose> appendages,double jawHinge,double fringeAngle){
         if(!Double.isFinite(jawHinge)||jawHinge<0||jawHinge>1.2)
             throw new IllegalArgumentException("Invalid jaw hinge angle");
+        if(!Double.isFinite(fringeAngle)||fringeAngle<0||fringeAngle>1.55)
+            throw new IllegalArgumentException("Invalid fringe angle");
         this.frame=frame;
         this.torso=torso;
         this.neck=neck;
         this.head=head;
         this.appendages=Map.copyOf(appendages);
         this.jawHinge=jawHinge;
+        this.fringeAngle=fringeAngle;
     }
 
     static BodyPose fromLocal(BodyFrame frame,Vec3 torso,Vec3 neck,Vec3 head){
@@ -99,11 +108,15 @@ final class BodyPose {
     }
 
     BodyPose withAppendages(Map<AnatomyRegion,MeshPose> solved){
-        return new BodyPose(frame,torso,neck,head,solved,jawHinge);
+        return new BodyPose(frame,torso,neck,head,solved,jawHinge,fringeAngle);
     }
 
     BodyPose withJawHinge(double angle){
-        return new BodyPose(frame,torso,neck,head,appendages,angle);
+        return new BodyPose(frame,torso,neck,head,appendages,angle,fringeAngle);
+    }
+
+    BodyPose withFringeAngle(double angle){
+        return new BodyPose(frame,torso,neck,head,appendages,jawHinge,angle);
     }
 
     record LocalDisplacement(Vec3 torso,Vec3 neck,Vec3 head) {
@@ -126,7 +139,7 @@ final class BodyPose {
         if(center==null||!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))
             throw new IllegalArgumentException("Invalid solved head center");
         return new BodyPose(frame,torso,neck,
-            new Segment(center,head.radius(),head.localRotation()),appendages,jawHinge);
+            new Segment(center,head.radius(),head.localRotation()),appendages,jawHinge,fringeAngle);
     }
 
     BodyPose withHeadAim(double yaw,double pitch,double roll){
@@ -139,7 +152,7 @@ final class BodyPose {
         Quaternionf orientation=head.localOrientation().mul(aim).normalize();
         return new BodyPose(frame,torso,neck,
             new Segment(head.localCenter(),head.radius(),rotationVector(orientation)),
-            appendages,jawHinge);
+            appendages,jawHinge,fringeAngle);
     }
 
     private static Vec3 rotationVector(Quaternionf orientation){
@@ -153,6 +166,7 @@ final class BodyPose {
     }
 
     double jawHinge(){return jawHinge;}
+    double fringeAngle(){return fringeAngle;}
     Map<AnatomyRegion,MeshPose> appendages(){return appendages;}
 
     static Quaternionf interpolateOrientation(Quaternionf current,Quaternionf target,double amount){
@@ -640,6 +654,8 @@ final class BodyPose {
             double jawAcceleration=(jawTarget-jawHinge)*.42-jawVelocity*.62;
             jawVelocity=clamp(jawVelocity+jawAcceleration,-.12,.12);
             jawHinge=clamp(jawHinge+jawVelocity,0,1.12);
+            double fringeAngle=clamp(.16-.8*jawHinge+.095*travel+
+                .045*Math.sin(gaitPhase*.23)+(posture==Hunter.BENT?.91:0),0,1.55);
 
             previousMovement=localMovement;
             previousYaw=bodyYaw;
@@ -652,7 +668,8 @@ final class BodyPose {
                 base.torso.localCenter.add(torsoOffset),
                 base.neck.localCenter.add(neckOffset),
                 base.head.localCenter.add(headOffset),
-                torsoRotation,neckRotation,headRotation).withJawHinge(jawHinge);
+                torsoRotation,neckRotation,headRotation).withJawHinge(jawHinge)
+                    .withFringeAngle(fringeAngle);
             return solved.withAppendages(solveAppendages(
                 solved,gaitPhase,travel,posture,action,swingSide,actionAge,
                 gapFootSide,normalizedGapDirection,gapFootBlend));

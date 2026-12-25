@@ -88,6 +88,8 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<org.joml.Vector3f> POSE_HEAD_ROT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> POSE_JAW_HINGE=
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> POSE_FRINGE_ANGLE=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<CompoundTag> POSE_APPENDAGES=
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> EMBEDDED_ARROWS=
@@ -515,6 +517,7 @@ public final class Hunter extends Monster {
         entityData.define(POSE_NECK_ROT,new org.joml.Vector3f());
         entityData.define(POSE_HEAD_ROT,new org.joml.Vector3f());
         entityData.define(POSE_JAW_HINGE,.065f);
+        entityData.define(POSE_FRINGE_ANGLE,.16f);
         entityData.define(POSE_APPENDAGES,new CompoundTag());
         entityData.define(EMBEDDED_ARROWS,new CompoundTag());
         entityData.define(PROCEDURAL_ANATOMY,new CompoundTag());
@@ -546,7 +549,8 @@ public final class Hunter extends Monster {
         return BodyPose.fromLocal(frame,
             readPose(POSE_TORSO),readPose(POSE_NECK),readPose(POSE_HEAD),
             readPose(POSE_TORSO_ROT),readPose(POSE_NECK_ROT),readPose(POSE_HEAD_ROT),
-            readAppendagePoses(),entityData.get(POSE_JAW_HINGE));
+            readAppendagePoses(),entityData.get(POSE_JAW_HINGE))
+            .withFringeAngle(entityData.get(POSE_FRINGE_ANGLE));
     }
 
     private Map<AnatomyRegion,BodyPose.MeshPose> readAppendagePoses(){
@@ -605,6 +609,9 @@ public final class Hunter extends Monster {
         float jawHinge=(float)Math.max(0.0,Math.min(1.12,pose.jawHinge()));
         if(Math.abs(entityData.get(POSE_JAW_HINGE)-jawHinge)>.001f)
             entityData.set(POSE_JAW_HINGE,jawHinge);
+        float fringeAngle=(float)Math.max(0,Math.min(1.55,pose.fringeAngle()));
+        if(Math.abs(entityData.get(POSE_FRINGE_ANGLE)-fringeAngle)>.001f)
+            entityData.set(POSE_FRINGE_ANGLE,fringeAngle);
         if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
     }
 

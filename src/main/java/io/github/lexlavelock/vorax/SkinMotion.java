@@ -17,7 +17,7 @@ final class SkinMotion {
     Quaternionf poseTorsoOrientation=new Quaternionf();
     Quaternionf poseNeckOrientation=new Quaternionf();
     Quaternionf poseHeadOrientation=new Quaternionf();
-    float poseJawHinge=.065f;
+    float poseJawHinge=.065f,poseFringeAngle=.16f;
 
     final Matrix4f inverse=new Matrix4f();
     final Vector3f look=new Vector3f();
