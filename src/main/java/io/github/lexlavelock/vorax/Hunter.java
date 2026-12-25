@@ -2584,9 +2584,6 @@ public final class Hunter extends Monster {
     }
     private void walk(double speed){
         if(goal==null)return;
-        // A supported 2-9 block floor gap is considered before route refresh.
-        // The planner measures both support edges and validates the full landing arc.
-        if(tickCount>=nextObstacleJump&&startObstacleJump())return;
         if(edge!=null&&atNode(edge,Vec3.atBottomCenterOf(edge.pos()).subtract(position())))edge=null;
         // A stair has a transient, unsupported lip. Keep its landing
         // together with it when the target changes direction mid-stride.
@@ -2629,6 +2626,8 @@ public final class Hunter extends Monster {
             }
         }
         if(edge==null){
+            // Only try the ballistic gap action after ordinary Surface routing
+            // has failed repeatedly. A reachable detour must remain preferred.
             if(!connected&&blockedRouteTicks>=2&&tickCount>=nextObstacleJump&&startObstacleJump())return;
             if(phase()==Phase.HUNT&&connected&&planned!=null&&!planned.equals(goal))nextPlan=0;
             if(phase()==Phase.HUNT){
