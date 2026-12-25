@@ -37,8 +37,9 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
 - [x] Slow movement through obstructing cobwebs rather than destroying them.
 - [ ] In-game verify door momentum and upper/lower-half memory, remembered door persistence, curious door inspection, curious-phase trapdoor/gate/glass reactions, mechanism restrictions, cobweb movement, posture-sized glass depth, diagonal obstacle-jump geometry, and takeoff / landing / recovery.
-- [ ] Replace the old low-obstacle controller with a dedicated ballistic open-gap controller; measure the unsupported distance between actual support boundaries and accept only 2–9 blocks inclusive.
-- [ ] Reject gaps under 2 blocks, over 9 blocks, obstructed arcs, missing takeoff support and unsafe landing footprints; verify each boundary in Forge GameTests.
+- [x] Replace the old low-obstacle controller with a dedicated ballistic open-gap controller; measure the unsupported distance between actual support boundaries and accept only 2–9 blocks inclusive. Ordinary `Surface` routing is attempted first; a reachable detour takes priority over jumping.
+- [x] Reject gaps under 2 blocks, over 9 blocks, obstructed head arcs, missing takeoff support and unsafe landing footprints in the planner; test exact 1 / 2 / 9 / 10 boundaries and reject ordinary solid obstacles in Forge GameTests.
+- [ ] Add explicit negative GameTests for a landing platform smaller than the current body footprint, a blocked far-side landing, fluid/unloaded/world-border intervals and live AI selection through a normal chase.
 - [x] Keep the existing procedural throw pose active for the whole airborne interval; release it only after descending block contact.
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
 - [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #426).
@@ -85,7 +86,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 4. Raymond body simulation
 
-- [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
+- [x] Extract all 24 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
 - [x] Move UV-bearing `ModelPart.Cube` definitions, the shape-to-mesh registry, and eye/socket texel constants into `SkinMeshes`; keep `Skin` focused on pose and submission.
 - [x] Define the current 19 stable `AnatomyRegion` keys and acyclic parent chains through the shared server-authored `AnatomyPose`.
 - [x] Add 15 individually identified facial mesh hit shapes and 12 individually identified claw hit shapes from shared `AnatomyGeometry` / `AnatomyMeshCatalog` definitions; verify each component's geometry and pose in Forge GameTests.
@@ -136,13 +137,13 @@ The earlier multipart prototype was superseded and removed. Current verification
 
 ## 6. Open-gap jump
 
-- [ ] Detect an actual unsupported floor interval directly between Raymond and the committed destination.
-- [ ] Measure the physical gap from the takeoff support boundary to the opposite landing support boundary, not distance to an obstacle or the near edge.
-- [ ] Jump only when the measured open gap is 2–9 blocks wide inclusive and ordinary surface navigation cannot cross that same interval.
-- [ ] Never trigger this maneuver for a sub-2-block gap, a gap wider than 9 blocks, or an ordinary block / door / trapdoor / gate / cobweb / glass obstacle.
-- [ ] Require a supported takeoff, a body-sized landing footprint and a complete swept head-geometry path free of blocks, fluids, unloaded chunks and world-border violations.
-- [ ] Keep gap crossing separate from combat pounce, non-damaging, and landing-driven; retain the procedural throw pose until actual support contact.
-- [ ] Add Forge GameTests for invalid landing surfaces narrower than the current body footprint, ceilings, intermediate walls, unloaded/border/fluid rejection, and runtime AI selection. Existing GameTests cover widths 1, 2, 9 and 10, blocked head trajectories, and actual 2- and 9-block flights.
+- [x] Detect an actual unsupported floor interval directly between Raymond and the committed destination; binary-search the support boundaries along the intended travel line.
+- [x] Measure the physical gap from the takeoff support boundary to the opposite landing support boundary, not distance to an obstacle or the near edge.
+- [x] Jump only when the measured open gap is 2–9 blocks wide inclusive and ordinary surface navigation cannot cross that same interval. `Hunter.walk` attempts the jump only after ordinary `Surface` routing is disconnected and blocked for repeated planning attempts.
+- [x] Keep the maneuver separate from combat pounce and reject ordinary obstacles; verify 1 / 2 / 9 / 10 block widths and solid-obstacle rejection in Forge GameTests.
+- [x] Require supported takeoff, a landing footprint sampled across the current entity width, and a swept head-geometry path that rejects blocks, fluids, unloaded chunks and world-border violations. Runtime registered head colliders now participate in the same movement and ballistic clearance snapshot.
+- [x] Keep gap crossing non-damaging and landing-driven; retain the procedural throw pose until actual support contact.
+- [ ] Add explicit negative GameTests for undersized/blocked landing platforms, fluid/unloaded/world-border gaps, intermediate ceilings/walls, and automatic selection during an ordinary live chase. Existing GameTests cover widths 1, 2, 9 and 10, blocked head trajectories, solid obstacles, and actual 2- and 9-block flights.
 
 ## 7. Audio and presentation
 
