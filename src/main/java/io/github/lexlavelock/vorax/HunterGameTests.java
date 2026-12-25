@@ -228,10 +228,22 @@ public final class HunterGameTests {
         BlockPos destination=helper.absolutePos(new BlockPos(13,2,6));
 
         helper.runAtTickTime(1,()->{
-            ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
-            require(attempt.plan()==null,
-                "A gap whose head trajectory is physically blocked must not be jumpable: "+attempt.plan());
-            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits");
+            ObstacleJump.Result solidAttempt=ObstacleJump.findDetailed(hunter,destination);
+            require(solidAttempt.plan()==null,
+                "A gap whose head trajectory is physically blocked must not be jumpable: "+
+                    solidAttempt.plan());
+
+            for(int x=4;x<=6;x++)
+                for(int y=4;y<=5;y++)
+                    for(int z=2;z<=10;z++)
+                        helper.setBlock(new BlockPos(x,y,z),Blocks.WATER.defaultBlockState());
+            ObstacleJump.Result fluidAttempt=ObstacleJump.findDetailed(hunter,destination);
+            require(fluidAttempt.plan()==null&&
+                    fluidAttempt.rejection().contains("condition=fluid-border-or-unloaded"),
+                "A gap whose swept head geometry crosses water must reject every ballistic arc: "+
+                    fluidAttempt.rejection());
+
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsSolidAndLiquidObstacles");
             helper.succeed();
         });
     }
