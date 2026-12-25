@@ -44,6 +44,14 @@ final class AnatomyMeshCatalog {
     }
 
     private static final List<AppendageComponent> APPENDAGE_NAILS=createAppendageNails();
+    private static final java.util.Map<String,Boolean> FACE_LAYERS=createFaceLayers();
+
+    private static java.util.Map<String,Boolean> createFaceLayers(){
+        java.util.Map<String,Boolean> result=new java.util.LinkedHashMap<>();
+        for(Component component:face(.065,.16))
+            result.put(component.id(),component.cutout()||component.eye());
+        return java.util.Map.copyOf(result);
+    }
 
     private AnatomyMeshCatalog(){}
 
@@ -146,11 +154,12 @@ final class AnatomyMeshCatalog {
         return List.copyOf(result);
     }
 
+    static boolean isFaceComponent(String id){
+        return id!=null&&FACE_LAYERS.containsKey(id);
+    }
+
     static boolean isOverlay(String id){
-        if(id==null||id.isBlank())return false;
-        for(Component component:face(.065,.16))
-            if(component.id().equals(id))return component.cutout()||component.eye();
-        return false;
+        return id!=null&&Boolean.TRUE.equals(FACE_LAYERS.get(id));
     }
 
     static List<AppendageComponent> appendageNails(){
