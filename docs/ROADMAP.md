@@ -63,14 +63,14 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add the dedicated behind-player freeze response after mutual eye contact; the six-tick transition is policy-tested and emits the existing throat-rattle sound as a separate positional cue.
 - [ ] In-game verify the micro-appearance, freeze timing, throat-rattle playback and overlap with the following challenge in a live client.
 - [x] Give the current 19 `AnatomyRegion` values independent OBBs; only the four head regions may collide with blocks. This fixed list is not the approved final model-part registry.
-- [x] Restrict hard block collision to the four separate head-region OBBs; resolve direct player/projectile hits against all 19 per-region OBBs and attach arrows to the struck region's local frame.
+- [x] Restrict hard block collision to the four separate primary head-region OBBs and registered skull descendants; resolve direct player/projectile hits against all 19 primary regions, 15 facial components, 12 claws and registered procedural parts, and attach arrows to the struck part's local frame.
 
 ## 3. Refactor without losing the working creature
 
 - [x] Split the monolithic `customServerAiStep` dispatch into explicit priority-action, blocked-window, strike, flee, missing-prey, evidence, and phase handlers without changing decision ownership or order (CI #469).
 - [ ] Extract behavior-phase orchestration into a dedicated module outside `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
-- [x] Remove the obsolete Forge child-entity rig and the `MultipartProbe`; keep the production Hunter as one root entity with 19 damage OBBs and head-only hard world collision.
+- [x] Remove the obsolete Forge child-entity rig and the `MultipartProbe`; keep the production Hunter as one root entity with 19 primary region OBBs, 15 facial component hit shapes, 12 claw hit shapes and registered procedural parts, with head-only hard world collision.
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
 - [x] Extract solved mesh submission / clearance inclusion and eye-quad emission into `SkinMeshRenderer`; it consumes the current `Skin` matrix and buffer and owns no pose state.
 - [x] Extract rigid skull / muzzle / bridge / jaw / teeth / fringe assembly into `SkinFaceRenderer`; it consumes the solved face gape and fall pose without owning gaze, IK, or clearance state.
@@ -126,7 +126,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [x] Replace the body-sized / multipart world blocker with four independent head-region OBBs; keep 19 per-region damage OBBs on one root entity.
 - [x] Keep the vanilla root AABB as a non-authoritative service envelope, expand culling/pick bounds to include solved anatomy, and disable vanilla full-body block collision; perform terrain movement with swept head-region OBBs only.
-- [x] Validate direct player-melee and projectile hits against that same head OBB. Neck, torso, arms and legs are procedural pose data, not separate hitboxes.
+- [x] Validate direct player-melee and projectile hits against nearest registered anatomical part geometry with block occlusion. Neck, torso, arms and legs are valid soft damage targets but never hard world blockers.
 - [ ] Verify ordinary targeting, fluid behavior, entity pushes, tracking and multiplayer in a live dedicated client/server world.
 The earlier multipart prototype was superseded and removed. Current verification covers one root entity, 19 primary region OBBs, 15 facial components, 12 claws, dynamic procedural-part registration, head-only hard world collision, anatomy-aware culling/pick bounds, and custom swept collision. Connected-client targeting and tracking remain open as listed above.
 
