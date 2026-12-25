@@ -40,7 +40,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Replace the old low-obstacle controller with a dedicated ballistic open-gap controller; measure the unsupported distance between actual support boundaries and accept only 2–9 blocks inclusive. Ordinary `Surface` routing is attempted first; a reachable detour takes priority over jumping.
 - [x] Reject gaps under 2 blocks, over 9 blocks, obstructed head arcs, missing takeoff support and unsafe landing footprints in the planner; test exact 1 / 2 / 9 / 10 boundaries and reject ordinary solid obstacles in Forge GameTests.
 - [x] Add a negative Forge GameTest where the landing center has support but the actual collision shape is narrower than the Hunter's full footprint; the planner must reject the landing.
-- [ ] Add negative GameTests for a blocked far-side landing and fluid/unloaded/world-border intervals, plus a live test of automatic jump selection during an ordinary chase.
+- [x] Verify automatic obstacle-jump selection from ordinary HUNT ticks after repeated disconnected `Surface` routes (`hunterAutomaticallyStartsGapJumpDuringHunt`, isolated Forge server GameTest with a Survival mock player).
+- [ ] Add negative GameTests for a blocked far-side landing and unloaded/world-border intervals; verify the full chase, takeoff, landing and recovery with a connected client.
 - [x] Keep the existing procedural throw pose active for the whole airborne interval; release it only after descending block contact.
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
 - [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #426).
@@ -145,7 +146,8 @@ The earlier multipart prototype was superseded and removed. Current verification
 - [x] Require supported takeoff, a landing footprint sampled across the current entity width, and a swept head-geometry path that rejects blocks, fluids, unloaded chunks and world-border violations. Runtime registered head colliders now participate in the same movement and ballistic clearance snapshot.
 - [x] Keep gap crossing non-damaging and landing-driven; retain the procedural throw pose until actual support contact.
 - [x] Reject a landing platform whose center is supported but whose real collision shape does not cover the full Hunter footprint; Forge GameTest verifies the undersized cactus surface is rejected.
-- [ ] Add negative GameTests for a blocked far-side landing and fluid/unloaded/world-border intervals, and verify automatic selection during an ordinary live chase. Existing GameTests cover widths 1, 2, 9 and 10, blocked head trajectories/overhangs, ordinary solid obstacles, and actual 2- and 9-block flights.
+- [x] Verify automatic ballistic jump selection during ordinary HUNT navigation after repeated `Surface` route failures (`hunterAutomaticallyStartsGapJumpDuringHunt`, Survival mock player, isolated server GameTest batch). This proves the server AI transition, not a connected-client chase.
+- [ ] Add negative GameTests for a blocked far-side landing and unloaded/world-border intervals, then verify the complete chase and movement feel in a connected client. Existing GameTests cover widths 1, 2, 9 and 10, blocked head trajectories including water, ordinary solid obstacles, and actual 2- and 9-block flights.
 
 ## 7. Audio and presentation
 
