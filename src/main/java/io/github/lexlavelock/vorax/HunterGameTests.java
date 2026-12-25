@@ -197,6 +197,9 @@ public final class HunterGameTests {
         helper.onEachTick(()->{
             if(!started[0]){
                 if(hunter.tickCount>=2){
+                    hunter.setNoAi(false);
+                    hunter.setYRot(-90);
+                    hunter.setYHeadRot(-90);
                     hunter.setOnGround(true);
                     if(startDiagnostics.length()==0){
                         boolean supported=hunter.hasSupportAtAnchor();
@@ -235,6 +238,8 @@ public final class HunterGameTests {
 
         helper.runAtTickTime(2,()->{
             hunter.stage(Hunter.Phase.HUNT);
+            hunter.setYRot(-90);
+            hunter.setYHeadRot(-90);
             hunter.setOnGround(true);
         });
 

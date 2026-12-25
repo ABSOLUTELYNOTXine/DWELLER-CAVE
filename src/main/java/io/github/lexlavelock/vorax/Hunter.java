@@ -2669,6 +2669,8 @@ public final class Hunter extends Monster {
         goal=destination;
         Vec3 jumpAim=Vec3.atCenterOf(destination);
         face(jumpAim);
+        bodyPoseUpdateTick=Integer.MIN_VALUE;
+        updateBodyPose(Vec3.ZERO);
         if(!headAlignedForJump(jumpAim))return false;
         ObstacleJump plan=ObstacleJump.find(this,destination);
         if(plan==null){nextObstacleJump=tickCount+5;return false;}
