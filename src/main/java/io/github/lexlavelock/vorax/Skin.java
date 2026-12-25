@@ -808,30 +808,16 @@ final class Skin extends EntityRenderer<Hunter> {
         SkinAttention.face(m,skullMatrix);
         rig.skull.set(skullMatrix);
         rig.mouth(skullMatrix,gape);
-        float gazeX=0,gazeY=0;
-        var player=h.gazeId()<0?null:h.level().getEntity(h.gazeId());
-        if(player instanceof net.minecraft.world.entity.player.Player&&player.isAlive()){
-            Vec3 ray=m.sight!=null?m.sight:player.getEyePosition(partial).subtract(m.pos);
-            var gaze=m.inverse.set(skullMatrix).invert()
-                .transformPosition(m.look.set((float)ray.x,(float)ray.y,(float)ray.z));
-            float forward=Math.max(.12f,gaze.z-.3333f);
-            float distance=(float)Math.hypot(gaze.y-SOCKET_Y,forward);
-            if(m.sight!=null)m.aimError=(float)Math.toDegrees(
-                Math.atan2(Math.hypot(gaze.x,gaze.y-SOCKET_Y),gaze.z-.3343f));
-            gazeX=Mth.clamp(gaze.x/distance*.072f,-PAN,PAN);
-            gazeY=Mth.clamp((float)Math.atan2(gaze.y-SOCKET_Y,forward)*.082f,-TILT,TILT);
-        }
-        float eyeFollow=damp(dt,m.sight!=null?2.26f:1.3f);
-        m.gazeX=Mth.lerp(eyeFollow,m.gazeX,gazeX);
-        m.gazeY=Mth.lerp(eyeFollow,m.gazeY,gazeY);
+        List<AnatomyMeshCatalog.Component> faceParts=
+            AnatomyMeshCatalog.face(gape,m.poseFringeAngle);
         outer.pushPose();
         outer.mulPoseMatrix(skullMatrix);
-        for(int side:SIDES)meshRenderer.eye(outer.last(),side*SOCKET_X+m.gazeX,SOCKET_Y+m.gazeY);
+        faceRenderer.renderEyes(outer,faceParts);
         outer.popPose();
         m.renderLevel=m.pos.y+skullMatrix.m31();
         if(hold)GripView.eyes(h,skullMatrix.m31()+SOCKET_Y*skullMatrix.m11()+.3343*skullMatrix.m21());
         m.jaw=gape;
-        faceRenderer.render(gape,fall,source,h,m);
+        faceRenderer.render(gape,fall,source,h,m,faceParts);
         drawn=true;
         matrix.popPose();
         limbExact(rig.neck,neck,anchors.head());

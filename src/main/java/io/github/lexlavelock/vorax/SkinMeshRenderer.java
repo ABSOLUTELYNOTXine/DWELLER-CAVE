@@ -29,16 +29,16 @@ final class SkinMeshRenderer {
 
     // One opaque quad per eye, flush to the same constrained face. A tiny
     // depth bias avoids coplanar flicker. There are no side faces or halos.
-    void eye(PoseStack.Pose pose,float x,float y){
+    void eyeCentered(PoseStack.Pose pose){
         final float radius=EYE_RADIUS;
-        eyeCorner(pose,x-radius,y-radius);
-        eyeCorner(pose,x+radius,y-radius);
-        eyeCorner(pose,x+radius,y+radius);
-        eyeCorner(pose,x-radius,y+radius);
+        eyeCorner(pose,-radius,-radius);
+        eyeCorner(pose,radius,-radius);
+        eyeCorner(pose,radius,radius);
+        eyeCorner(pose,-radius,radius);
     }
 
     private void eyeCorner(PoseStack.Pose pose,float x,float y){
-        skin.buffer.vertex(pose.pose(),x,y,.3343f).color(255,255,255,255)
+        skin.buffer.vertex(pose.pose(),x,y,0).color(255,255,255,255)
             .uv(37.5f/128f,49.5f/64f)
             .overlayCoords(OverlayTexture.NO_OVERLAY)
             .uv2(LightTexture.FULL_BRIGHT)
