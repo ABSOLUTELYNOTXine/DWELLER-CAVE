@@ -117,8 +117,8 @@ public final class HunterGameTests {
                 for(int y=floorY+1;y<=floorY+7;y++)
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         }
-        helper.setBlock(new BlockPos(7,floorY,narrowLandingLane),
-            Blocks.SCAFFOLDING.defaultBlockState());
+        helper.setBlock(new BlockPos(6,floorY,narrowLandingLane),
+            Blocks.IRON_BARS.defaultBlockState());
 
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
@@ -181,7 +181,7 @@ public final class HunterGameTests {
             narrowLanding.setYHeadRot(-90.0F);
             narrowLanding.setOnGround(true);
             BlockPos narrowCenter=helper.absolutePos(
-                new BlockPos(7,floorY+1,narrowLandingLane));
+                new BlockPos(6,floorY+1,narrowLandingLane));
             double centerSupport=narrowLanding.supportingSurfaceY(
                 narrowCenter.getX()+.55,narrowCenter.getZ()+.5,narrowLanding.getY());
             require(Double.isFinite(centerSupport)&&
