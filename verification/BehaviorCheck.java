@@ -57,7 +57,7 @@ public final class BehaviorCheck {
         checkCornerPeekPolicies();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, oriented pad-surface support probes, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, oriented pad-surface support probes, support-balance masks, six-pass inverse-mass torso/neck/head joint-distance and radial-velocity projection, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSkinKinematics(){
@@ -1422,6 +1422,41 @@ public final class BehaviorCheck {
         require(lowSettled.head().localCenter().distanceTo(lowRest.head().localCenter())<.03,
             "head posture anchor must settle into the low rest pose");
 
+        BodyPose.Simulation coupledSimulation=new BodyPose.Simulation();
+        net.minecraft.core.Direction[] supportFaces={
+            net.minecraft.core.Direction.DOWN,
+            net.minecraft.core.Direction.WEST,
+            net.minecraft.core.Direction.UP,
+            net.minecraft.core.Direction.SOUTH
+        };
+        for(int tick=0;tick<96;tick++){
+            net.minecraft.core.Direction supportFace=supportFaces[(tick/24)%supportFaces.length];
+            BodyFrame supportFrame=BodyFrame.of(origin,supportFace,
+                (tick*17)%360,(float)Math.sin(tick*.11)*.18f);
+            int action=tick<24?Hunter.HAMMER:
+                tick<48?Hunter.OBSTACLE_JUMP:tick<72?Hunter.LAND:Hunter.IDLE;
+            net.minecraft.world.phys.Vec3 movement=new net.minecraft.world.phys.Vec3(
+                Math.sin(tick*.31)*.52,0,tick<48?.34:Math.cos(tick*.23)*.28);
+            int supportMask=tick%4==0?0b0011:tick%4==2?0b1100:0;
+            BodyPose coupled=coupledSimulation.advance(supportFrame,Hunter.TALL,movement,
+                (float)Math.sin(tick*.17)*62,(float)((tick*13)%360),action,supportMask);
+            BodyPose neutral=BodyPose.rest(supportFrame,Hunter.TALL);
+            double expectedTorsoNeck=neutral.torso().localCenter()
+                .distanceTo(neutral.neck().localCenter());
+            double expectedNeckHead=neutral.neck().localCenter()
+                .distanceTo(neutral.head().localCenter());
+            double actualTorsoNeck=coupled.torso().localCenter()
+                .distanceTo(coupled.neck().localCenter());
+            double actualNeckHead=coupled.neck().localCenter()
+                .distanceTo(coupled.head().localCenter());
+            require(Math.abs(actualTorsoNeck-expectedTorsoNeck)<1.0e-6&&
+                    Math.abs(actualNeckHead-expectedNeckHead)<1.0e-6,
+                "The coupled solver must preserve both authored joint lengths through movement, impacts and support-face changes.");
+            require(Math.abs(coupled.torso().localOrientation().lengthSquared()-1)<1.0e-5&&
+                    Math.abs(coupled.neck().localOrientation().lengthSquared()-1)<1.0e-5&&
+                    Math.abs(coupled.head().localOrientation().lengthSquared()-1)<1.0e-5,
+                "Coupled positional projection must not corrupt the independently solved joint orientations.");
+        }
         BodyPose.Simulation boundedSimulation=new BodyPose.Simulation();
         for(int tick=0;tick<80;tick++){
             BodyPose stressed=boundedSimulation.advance(frame,Hunter.TALL,

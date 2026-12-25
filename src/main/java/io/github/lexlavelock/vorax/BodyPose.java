@@ -452,8 +452,10 @@ final class BodyPose {
     /**
      * Server-tick, mass-weighted springs over the neutral posture anchors.
      * Advances gait phase, independent turning, braking, impact response and
-     * bounded support-contact translation/angular loading. This remains a
-     * kinematic pose driver, not a complete deformable-body or root-collision solver.
+     * bounded support-contact translation/angular loading. A six-pass inverse-mass
+     * projection preserves torso-neck and neck-head joint lengths and removes
+     * radial joint velocity. This remains a constrained kinematic rig, not a
+     * deformable-body or root-collision solver.
      */
     static final class Simulation {
         private static final double HEAD_MASS=1.0,NECK_MASS=1.7,TORSO_MASS=3.4;
@@ -634,6 +636,8 @@ final class BodyPose {
             Spring torso=spring(torsoOffset,torsoVelocity,torsoTarget.add(neckLoad),.20,.76,.06,.14);
             torsoOffset=torso.position;torsoVelocity=torso.velocity;
 
+            solveCoupledChain(base);
+
             // Root-relative angular state uses the same distal-to-proximal
             // mass chain as segment centers, but has tighter angular limits.
             Vec3 headRotationTarget=new Vec3(
@@ -734,6 +738,63 @@ final class BodyPose {
             return Math.max(min,Math.min(max,value));
         }
 
+        private record JointState(Vec3 position,Vec3 velocity){}
+        private record JointPair(JointState proximal,JointState distal){}
+
+        private static JointPair projectJointDistance(JointState proximal,JointState distal,
+                                                       double restLength,
+                                                       double proximalMass,double distalMass,
+                                                       Vec3 restDirection){
+            Vec3 delta=distal.position().subtract(proximal.position());
+            double distance=delta.length();
+            Vec3 direction=distance>1.0e-9?delta.scale(1.0/distance):
+                restDirection.lengthSqr()>1.0e-12?restDirection.normalize():new Vec3(0,1,0);
+            double error=distance-restLength;
+            double proximalInverseMass=1.0/proximalMass;
+            double distalInverseMass=1.0/distalMass;
+            double inverseMassSum=proximalInverseMass+distalInverseMass;
+
+            Vec3 proximalPosition=proximal.position().add(
+                direction.scale(error*proximalInverseMass/inverseMassSum));
+            Vec3 distalPosition=distal.position().subtract(
+                direction.scale(error*distalInverseMass/inverseMassSum));
+
+            double radialVelocity=distal.velocity().subtract(proximal.velocity()).dot(direction);
+            Vec3 proximalVelocity=proximal.velocity().add(
+                direction.scale(radialVelocity*proximalInverseMass/inverseMassSum));
+            Vec3 distalVelocity=distal.velocity().subtract(
+                direction.scale(radialVelocity*distalInverseMass/inverseMassSum));
+            return new JointPair(new JointState(proximalPosition,proximalVelocity),
+                new JointState(distalPosition,distalVelocity));
+        }
+
+        private void solveCoupledChain(BodyPose rest){
+            JointState torso=new JointState(rest.torso.localCenter.add(torsoOffset),torsoVelocity);
+            JointState neck=new JointState(rest.neck.localCenter.add(neckOffset),neckVelocity);
+            JointState head=new JointState(rest.head.localCenter.add(headOffset),headVelocity);
+            double torsoNeckLength=rest.torso.localCenter.distanceTo(rest.neck.localCenter);
+            double neckHeadLength=rest.neck.localCenter.distanceTo(rest.head.localCenter);
+            Vec3 torsoNeckDirection=rest.neck.localCenter.subtract(rest.torso.localCenter);
+            Vec3 neckHeadDirection=rest.head.localCenter.subtract(rest.neck.localCenter);
+
+            for(int iteration=0;iteration<6;iteration++){
+                JointPair torsoNeck=projectJointDistance(torso,neck,torsoNeckLength,
+                    TORSO_MASS,NECK_MASS,torsoNeckDirection);
+                torso=torsoNeck.proximal();
+                neck=torsoNeck.distal();
+                JointPair neckHead=projectJointDistance(neck,head,neckHeadLength,
+                    NECK_MASS,HEAD_MASS,neckHeadDirection);
+                neck=neckHead.proximal();
+                head=neckHead.distal();
+            }
+
+            torsoOffset=torso.position().subtract(rest.torso.localCenter);
+            neckOffset=neck.position().subtract(rest.neck.localCenter);
+            headOffset=head.position().subtract(rest.head.localCenter);
+            torsoVelocity=torso.velocity();
+            neckVelocity=neck.velocity();
+            headVelocity=head.velocity();
+        }
         private static Vec3 approach(Vec3 current,Vec3 target,double maximumStep){
             Vec3 delta=target.subtract(current);
             double distance=delta.length();
