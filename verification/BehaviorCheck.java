@@ -22,6 +22,7 @@ public final class BehaviorCheck {
         checkAnatomyGeometry();
         checkAnatomyKinematics();
         checkAnatomyRegions();
+        checkAnatomyModelCatalog();
         checkAnatomyMeshCatalog();
         checkAnatomyShapeQueries();
         checkAnatomyPoseSnapshot();
@@ -276,6 +277,46 @@ public final class BehaviorCheck {
             "unknown persisted region keys must not resolve to an arbitrary body part");
     }
 
+    private static void checkAnatomyModelCatalog(){
+        java.util.List<AnatomyModelCatalog.Definition> all=AnatomyModelCatalog.definitions();
+        java.util.List<AnatomyModelCatalog.Definition> primary=AnatomyModelCatalog.primaryDefinitions();
+        require(primary.size()==19,
+            "The canonical model catalogue must expose all nineteen primary model parts.");
+        require(all.size()==46,
+            "The canonical model catalogue must cover nineteen primary parts, fifteen face details and twelve claws.");
+        java.util.HashSet<String> ids=new java.util.HashSet<>();
+        for(AnatomyModelCatalog.Definition definition:all){
+            require(ids.add(definition.id()),
+                "Every rendered part must have one canonical stable ID: "+definition.id());
+            require(AnatomyModelCatalog.mesh(definition.id())==definition,
+                "Every model-part ID must round-trip to its canonical definition: "+definition.id());
+            if(definition.renderKind()==AnatomyModelCatalog.RenderKind.CUBOID){
+                SkinMeshes.Part mesh=SkinMeshes.mesh(definition.id());
+                require(mesh.id.equals(definition.id())&&
+                        mesh.textureU==definition.textureU()&&mesh.textureV==definition.textureV(),
+                    "Client mesh UVs and identity must come directly from the shared model definition: "+definition.id());
+                require(Math.abs(mesh.w-definition.geometry().width())<1.0e-12&&
+                        Math.abs(mesh.h-definition.geometry().height())<1.0e-12&&
+                        Math.abs(mesh.d-definition.geometry().depth())<1.0e-12,
+                    "Client mesh dimensions must match the shared server hit geometry: "+definition.id());
+                AnatomyModelCatalog.Definition byShape=AnatomyModelCatalog.meshForGeometry(definition.geometry());
+                require(byShape.geometry()==definition.geometry()&&
+                        byShape.textureU()==definition.textureU()&&byShape.textureV()==definition.textureV(),
+                    "Shared geometry lookup must preserve one unambiguous UV definition: "+definition.id());
+            }else{
+                require(definition.renderKind()==AnatomyModelCatalog.RenderKind.EYE_QUAD&&
+                        definition.geometry()==AnatomyGeometry.EYE,
+                    "Only the two planar eye parts may bypass cuboid mesh compilation.");
+            }
+        }
+        for(AnatomyRegion anatomyRegion:AnatomyRegion.all()){
+            AnatomyModelCatalog.Definition definition=AnatomyModelCatalog.primary(anatomyRegion.key());
+            String parent=anatomyRegion.parent()==null?"root":anatomyRegion.parent().key();
+            require(definition.geometry()==anatomyRegion.geometry()&&definition.parentId().equals(parent),
+                "The logical anatomy enum must be a view of the same geometry and parent definition: "+anatomyRegion.key());
+        }
+    }
+
     private static void checkAnatomyMeshCatalog(){
         java.util.List<AnatomyMeshCatalog.Component> closed=AnatomyMeshCatalog.face(.065,.16);
         java.util.List<AnatomyMeshCatalog.Component> articulated=AnatomyMeshCatalog.face(.92,1.08);
@@ -286,6 +327,12 @@ public final class BehaviorCheck {
             require(ids.add(part.id()),"Every face mesh must have its own stable hitbox identifier.");
             require(part.parentId()!=null&&!part.parentId().isBlank(),
                 "Every face mesh must declare its parent articulation.");
+            AnatomyModelCatalog.Definition definition=AnatomyModelCatalog.mesh(part.id());
+            require(definition.parentId().equals(part.parentId())&&definition.geometry()==part.geometry(),
+                "Face transforms must use the canonical parent and geometry definition: "+part.id());
+            require(definition.renderKind()==(part.eye()?AnatomyModelCatalog.RenderKind.EYE_QUAD:
+                    AnatomyModelCatalog.RenderKind.CUBOID),
+                "Face render kind must match the canonical mesh definition: "+part.id());
             require(part.geometry()!=null&&part.geometry().width()>0&&part.geometry().height()>0,
                 "Every facial mesh must have explicit geometry.");
             require(AnatomyMeshCatalog.isReserved(part.id()),
@@ -323,6 +370,9 @@ public final class BehaviorCheck {
         int[] nailsPerPad=new int[4];
         for(AnatomyMeshCatalog.AppendageComponent nail:nails){
             require(nailIds.add(nail.id()),"Each nail must have a unique anatomical ID.");
+            AnatomyModelCatalog.Definition definition=AnatomyModelCatalog.mesh(nail.id());
+            require(definition.parentId().equals(nail.parentId())&&definition.geometry()==nail.geometry(),
+                "Claw transforms must use the canonical parent and geometry definition: "+nail.id());
             require(AnatomyRegion.fromKey(nail.parentId())!=null,
                 "Every claw hitbox must be parented to a solved hand or foot mesh.");
             require(nail.geometry().equals(

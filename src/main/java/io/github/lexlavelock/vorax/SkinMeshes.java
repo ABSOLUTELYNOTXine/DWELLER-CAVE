@@ -1,83 +1,79 @@
 package io.github.lexlavelock.vorax;
 
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
 
-/** UV-bearing client meshes mapped to the shared anatomy dimensions. */
+/** Client mesh objects instantiated from the shared model-part catalogue. */
 final class SkinMeshes {
     private SkinMeshes(){}
 
     static final class Part {
+        final String id;
         final ModelPart.Cube mesh;
         final double w,h,d;
+        final int textureU,textureV;
 
-        Part(ModelPart.Cube mesh,double w,double h,double d){
-            this.mesh=mesh;
-            this.w=w;
-            this.h=h;
-            this.d=d;
+        Part(AnatomyModelCatalog.Definition definition){
+            if(definition.renderKind()!=AnatomyModelCatalog.RenderKind.CUBOID)
+                throw new IllegalArgumentException("Model part is not a cuboid mesh: "+definition.id());
+            id=definition.id();
+            textureU=definition.textureU();
+            textureV=definition.textureV();
+            AnatomyGeometry.Shape shape=definition.geometry();
+            mesh=new ModelPart.Cube(textureU,textureV,
+                (float)(-shape.widthTexels()/2),(float)(-shape.heightTexels()/2),(float)(-shape.depthTexels()/2),
+                (float)shape.widthTexels(),(float)shape.heightTexels(),(float)shape.depthTexels(),
+                0,0,0,false,128,64,
+                shape.depthTexels()==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class));
+            w=shape.width();h=shape.height();d=shape.depth();
         }
 
         Part(int u,int v,AnatomyGeometry.Shape shape){
-            this(new ModelPart.Cube(u,v,
+            id=null;textureU=u;textureV=v;
+            mesh=new ModelPart.Cube(u,v,
                 (float)(-shape.widthTexels()/2),(float)(-shape.heightTexels()/2),(float)(-shape.depthTexels()/2),
-                (float)shape.widthTexels(),(float)shape.heightTexels(),(float)shape.depthTexels(),0,0,0,false,128,64,
-                shape.depthTexels()==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class)),
-                shape.width(),shape.height(),shape.depth());
+                (float)shape.widthTexels(),(float)shape.heightTexels(),(float)shape.depthTexels(),
+                0,0,0,false,128,64,
+                shape.depthTexels()==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class));
+            w=shape.width();h=shape.height();d=shape.depth();
         }
     }
 
-    static Part mesh(AnatomyGeometry.Shape shape){
-        if(shape==AnatomyGeometry.HEAD)return HEAD;
-        if(shape==AnatomyGeometry.MUZZLE)return MUZZLE;
-        if(shape==AnatomyGeometry.BRIDGE)return BRIDGE;
-        if(shape==AnatomyGeometry.JAW)return JAW;
-        if(shape==AnatomyGeometry.MOUTH)return MOUTH;
-        if(shape==AnatomyGeometry.FRINGE)return FRINGE;
-        if(shape==AnatomyGeometry.TUFT)return TUFT;
-        if(shape==AnatomyGeometry.WAIST)return WAIST;
-        if(shape==AnatomyGeometry.BODY)return BODY;
-        if(shape==AnatomyGeometry.NECK)return NECK;
-        if(shape==AnatomyGeometry.THIGH)return THIGH;
-        if(shape==AnatomyGeometry.SHIN)return SHIN;
-        if(shape==AnatomyGeometry.ARM)return ARM;
-        if(shape==AnatomyGeometry.FOREARM)return FOREARM;
-        if(shape==AnatomyGeometry.PALM)return PALM;
-        if(shape==AnatomyGeometry.FOOT)return FOOT;
-        if(shape==AnatomyGeometry.CLAW)return CLAW;
-        if(shape==AnatomyGeometry.SHORT_CLAW)return SHORT_CLAW;
-        if(shape==AnatomyGeometry.INNER_TOOTH)return INNER_TOOTH;
-        if(shape==AnatomyGeometry.EYE)
-            throw new IllegalArgumentException("Eye geometry is rendered as a dedicated quad");
-        if(shape==AnatomyGeometry.UPPER_FRONT)return UPPER_FRONT;
-        if(shape==AnatomyGeometry.UPPER_SIDE)return UPPER_SIDE;
-        if(shape==AnatomyGeometry.LOWER_FRONT)return LOWER_FRONT;
-        if(shape==AnatomyGeometry.LOWER_SIDE)return LOWER_SIDE;
-        throw new IllegalArgumentException("Unknown anatomy geometry shape");
+    private static final Map<String,Part> BY_ID=createMeshes();
+
+    private static Map<String,Part> createMeshes(){
+        LinkedHashMap<String,Part> result=new LinkedHashMap<>();
+        for(AnatomyModelCatalog.Definition definition:AnatomyModelCatalog.definitions()){
+            if(definition.renderKind()==AnatomyModelCatalog.RenderKind.CUBOID)
+                result.put(definition.id(),new Part(definition));
+        }
+        return Map.copyOf(result);
     }
 
-    // Socket dimensions remain on the same texel grid as the atlas geometry.
+    static Part mesh(String id){
+        Part part=BY_ID.get(id);
+        if(part==null)throw new IllegalArgumentException("No cuboid renderer mesh for model part: "+id);
+        return part;
+    }
+
+    static Part mesh(AnatomyGeometry.Shape shape){
+        return mesh(AnatomyModelCatalog.meshForGeometry(shape).id());
+    }
+
     static final float TEXEL=AnatomyGeometry.TEXEL,PLANT=Hunter.PAD_LIFT;
-    static final float EYE_RADIUS=TEXEL*.25f,SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
+    static final float EYE_RADIUS=AnatomyGeometry.EYE.width()*.5f;
+    static final float SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
     static final float PAN=.5f*TEXEL,TILT=.125f*TEXEL;
 
-    static final Part HEAD=new Part(0,0,AnatomyGeometry.HEAD),
-            MUZZLE=new Part(0,56,AnatomyGeometry.MUZZLE),
-            BRIDGE=new Part(22,55,AnatomyGeometry.BRIDGE),
-            JAW=new Part(0,17,AnatomyGeometry.JAW), MOUTH=new Part(22,48,AnatomyGeometry.MOUTH),
-            FRINGE=new Part(44,59,AnatomyGeometry.FRINGE), TUFT=new Part(55,59,AnatomyGeometry.TUFT),
-            WAIST=new Part(44,17,AnatomyGeometry.WAIST),
-            BODY=new Part(64,0,AnatomyGeometry.BODY), NECK=new Part(96,0,AnatomyGeometry.NECK),
-            THIGH=new Part(64,16,AnatomyGeometry.THIGH), SHIN=new Part(80,16,AnatomyGeometry.SHIN),
-            ARM=new Part(92,16,AnatomyGeometry.ARM), FOREARM=new Part(108,16,AnatomyGeometry.FOREARM),
-            PALM=new Part(0,48,AnatomyGeometry.PALM), FOOT=new Part(44,48,AnatomyGeometry.FOOT),
-            CLAW=new Part(55,40,AnatomyGeometry.CLAW), SHORT_CLAW=new Part(56,40,AnatomyGeometry.SHORT_CLAW),
-            INNER_TOOTH=new Part(97,40,AnatomyGeometry.INNER_TOOTH);
-    // SOUTH alone provides a two-sided cutout. Each strip covers the
-    // exact columns of its gum. The lower strips travel with the jaw hinge.
-    static final Part UPPER_FRONT=new Part(59,41,AnatomyGeometry.UPPER_FRONT),
-        UPPER_SIDE=new Part(64,41,AnatomyGeometry.UPPER_SIDE),
-        LOWER_FRONT=new Part(72,40,AnatomyGeometry.LOWER_FRONT),
-        LOWER_SIDE=new Part(72,40,AnatomyGeometry.LOWER_SIDE);
+    static final Part HEAD=mesh("skull"),MUZZLE=mesh("muzzle"),BRIDGE=mesh("bridge"),JAW=mesh("jaw"),
+        MOUTH=mesh("mouth"),FRINGE=mesh("fringe"),TUFT=mesh("tuft"),WAIST=mesh("waist"),
+        BODY=mesh("torso"),NECK=mesh("neck"),THIGH=mesh("left_thigh"),SHIN=mesh("left_shin"),
+        ARM=mesh("left_upper_arm"),FOREARM=mesh("left_forearm"),PALM=mesh("left_palm"),
+        FOOT=mesh("left_foot"),CLAW=mesh("left_foot_claw_center"),
+        SHORT_CLAW=mesh("left_foot_claw_left"),INNER_TOOTH=mesh("throat_tooth_0"),
+        UPPER_FRONT=mesh("upper_front_teeth"),UPPER_SIDE=mesh("upper_left_side_teeth"),
+        LOWER_FRONT=mesh("lower_front_teeth"),LOWER_SIDE=mesh("lower_left_side_teeth");
 }

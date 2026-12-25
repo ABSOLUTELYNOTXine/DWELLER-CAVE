@@ -90,14 +90,15 @@ This roadmap distinguishes completed repository preparation from features that s
 ## 4. Raymond body simulation
 
 - [x] Extract all 24 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
-- [x] Move UV-bearing `ModelPart.Cube` definitions, the shape-to-mesh registry, and eye/socket texel constants into `SkinMeshes`; keep `Skin` focused on pose and submission.
+- [x] Generate client `ModelPart.Cube` meshes and shape lookup from the shared `AnatomyModelCatalog`; retain eye quads as an explicit non-cuboid render kind.
 - [x] Define the current 19 stable `AnatomyRegion` keys and acyclic parent chains through the shared server-authored `AnatomyPose`.
 - [x] Add 15 individually identified facial mesh hit shapes and 12 individually identified claw hit shapes from shared `AnatomyGeometry` / `AnatomyMeshCatalog` definitions; verify each component's geometry and pose in Forge GameTests.
 - [x] Share the muzzle, bridge and jaw mesh transforms between `SkinFaceRenderer` and `AnatomyPose`; verify the jaw hitbox follows the full hinge angle across multiple gape values.
 - [x] Add a server-authoritative procedural-part registry with parent transforms, register/update/remove, descendant cleanup, NBT encoding/decoding and synchronized pose snapshots.
 - [x] Verify anatomical arrow attachment persistence, updated-part pose following, direction preservation and release after part removal with a Forge GameTest.
 - [x] Merge primary regions, built-in rendered details, and runtime procedural parts into one immutable per-tick model-part graph. Ray picking, world bounds, swept anatomy, head-only sweeps and first-contact resolution use one part interface and parent traversal.
-- [ ] Replace explicit primary-region and mesh-catalogue declarations with a renderer-owned model-part lifecycle that automatically emits geometry, hierarchy, and collision policy for every created part.
+- [x] Centralize stable IDs, the nineteen primary region geometries and parent keys, all built-in detail geometries, and atlas UV origins in one client-independent `AnatomyModelCatalog`; make `AnatomyRegion`, `SkinMeshes`, and face/claw definitions consume those definitions.
+- [ ] Replace explicit primary-region and mesh-catalogue declarations with a renderer-owned lifecycle that automatically emits geometry, hierarchy, and collision policy for every created part.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add OBB narrow-phase math for current cuboid regions; verify rotated bounds and ray hits / misses.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.

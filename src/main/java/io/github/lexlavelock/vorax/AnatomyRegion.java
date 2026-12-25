@@ -2,71 +2,44 @@ package io.github.lexlavelock.vorax;
 
 import java.util.List;
 
-/**
- * Stable logical identity and parent hierarchy for independently rendered
- * anatomical regions. AnatomyPose resolves each region from shared server-side
- * body and appendage transforms.
- */
+/** Stable logical identities for the nineteen primary model parts. */
 enum AnatomyRegion {
-    TORSO("torso",AnatomyGeometry.BODY,null),
-    WAIST("waist",AnatomyGeometry.WAIST,TORSO),
-    NECK("neck",AnatomyGeometry.NECK,TORSO),
-    SKULL("skull",AnatomyGeometry.HEAD,NECK),
-    MUZZLE("muzzle",AnatomyGeometry.MUZZLE,SKULL),
-    BRIDGE("bridge",AnatomyGeometry.BRIDGE,SKULL),
-    JAW("jaw",AnatomyGeometry.JAW,SKULL),
-
-    LEFT_UPPER_ARM("left_upper_arm",AnatomyGeometry.ARM,TORSO),
-    LEFT_FOREARM("left_forearm",AnatomyGeometry.FOREARM,LEFT_UPPER_ARM),
-    LEFT_PALM("left_palm",AnatomyGeometry.PALM,LEFT_FOREARM),
-    RIGHT_UPPER_ARM("right_upper_arm",AnatomyGeometry.ARM,TORSO),
-    RIGHT_FOREARM("right_forearm",AnatomyGeometry.FOREARM,RIGHT_UPPER_ARM),
-    RIGHT_PALM("right_palm",AnatomyGeometry.PALM,RIGHT_FOREARM),
-
-    LEFT_THIGH("left_thigh",AnatomyGeometry.THIGH,WAIST),
-    LEFT_SHIN("left_shin",AnatomyGeometry.SHIN,LEFT_THIGH),
-    LEFT_FOOT("left_foot",AnatomyGeometry.FOOT,LEFT_SHIN),
-    RIGHT_THIGH("right_thigh",AnatomyGeometry.THIGH,WAIST),
-    RIGHT_SHIN("right_shin",AnatomyGeometry.SHIN,RIGHT_THIGH),
-    RIGHT_FOOT("right_foot",AnatomyGeometry.FOOT,RIGHT_SHIN);
+    TORSO("torso"), WAIST("waist"), NECK("neck"), SKULL("skull"),
+    MUZZLE("muzzle"), BRIDGE("bridge"), JAW("jaw"),
+    LEFT_UPPER_ARM("left_upper_arm"), LEFT_FOREARM("left_forearm"), LEFT_PALM("left_palm"),
+    RIGHT_UPPER_ARM("right_upper_arm"), RIGHT_FOREARM("right_forearm"), RIGHT_PALM("right_palm"),
+    LEFT_THIGH("left_thigh"), LEFT_SHIN("left_shin"), LEFT_FOOT("left_foot"),
+    RIGHT_THIGH("right_thigh"), RIGHT_SHIN("right_shin"), RIGHT_FOOT("right_foot");
 
     private static final List<AnatomyRegion> ALL=List.of(values());
+    private final AnatomyModelCatalog.Definition definition;
 
-    private final String key;
-    private final AnatomyGeometry.Shape geometry;
-    private final AnatomyRegion parent;
-
-    AnatomyRegion(String key,AnatomyGeometry.Shape geometry,AnatomyRegion parent){
-        this.key=key;
-        this.geometry=geometry;
-        this.parent=parent;
-    }
-
-    String key(){return key;}
-    AnatomyGeometry.Shape geometry(){return geometry;}
-    AnatomyRegion parent(){return parent;}
+    AnatomyRegion(String key){definition=AnatomyModelCatalog.primary(key);}
+    String key(){return definition.id();}
+    AnatomyGeometry.Shape geometry(){return definition.geometry();}
+    AnatomyRegion parent(){return fromKey(definition.parentId());}
 
     boolean isDescendantOf(AnatomyRegion ancestor){
         if(ancestor==null)return false;
-        AnatomyRegion current=parent;
+        AnatomyRegion current=parent();
         int remaining=ALL.size();
         while(current!=null&&remaining-->0){
             if(current==ancestor)return true;
-            current=current.parent;
+            current=current.parent();
         }
         return false;
     }
 
     int depth(){
         int result=0,remaining=ALL.size();
-        for(AnatomyRegion current=parent;current!=null&&remaining-->0;current=current.parent)
+        for(AnatomyRegion current=parent();current!=null&&remaining-->0;current=current.parent())
             result++;
         return result;
     }
 
     static AnatomyRegion fromKey(String key){
         if(key==null)return null;
-        for(AnatomyRegion region:ALL)if(region.key.equals(key))return region;
+        for(AnatomyRegion candidate:ALL)if(candidate.key().equals(key))return candidate;
         return null;
     }
 
