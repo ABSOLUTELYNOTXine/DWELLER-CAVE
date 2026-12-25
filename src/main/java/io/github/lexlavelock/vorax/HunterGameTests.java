@@ -243,7 +243,8 @@ public final class HunterGameTests {
                 "A gap whose swept head geometry crosses water must reject every ballistic arc: "+
                     fluidAttempt.rejection());
 
-            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsSolidAndLiquidObstacles");
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsFluidFilledHeadTrajectory");
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits");
             helper.succeed();
         });
     }
