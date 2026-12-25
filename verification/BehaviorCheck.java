@@ -284,8 +284,18 @@ public final class BehaviorCheck {
             "The canonical model catalogue must expose all nineteen primary model parts.");
         require(all.size()==46,
             "The canonical model catalogue must cover nineteen primary parts, fifteen face details and twelve claws.");
+        java.util.Set<String> solidIds=all.stream()
+            .filter(AnatomyModelCatalog.Definition::worldCollidable)
+            .map(AnatomyModelCatalog.Definition::id)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        require(solidIds.equals(java.util.Set.of("skull","muzzle","bridge","jaw")),
+            "The canonical model catalogue must own exactly four built-in head colliders.");
         java.util.HashSet<String> ids=new java.util.HashSet<>();
         for(AnatomyModelCatalog.Definition definition:all){
+            require(definition.hittable(),
+                "Every visible built-in anatomy component remains an independently hittable part: "+definition.id());
+            require(!definition.worldCollidable()||definition.primaryRegion(),
+                "Only primary head-region definitions can be built-in hard world colliders: "+definition.id());
             require(ids.add(definition.id()),
                 "Every rendered part must have one canonical stable ID: "+definition.id());
             require(AnatomyModelCatalog.mesh(definition.id())==definition,
@@ -997,11 +1007,39 @@ public final class BehaviorCheck {
             new Vec3(4,0,0),new org.joml.Quaternionf(),true,true,0,0));
         registry.register(new AnatomyPartRegistry.Definition("addon_child","addon_root",shape,
             new Vec3(0,1,0),new org.joml.Quaternionf(),true,false,8,0));
+        registry.register(new AnatomyPartRegistry.Definition("addon_mouth_detail","mouth",shape,
+            new Vec3(.25,0,0),new org.joml.Quaternionf(),true,true,16,0));
+        boolean reservedIdRejected=false;
+        try{
+            new AnatomyPartRegistry.Definition("mouth","skull",shape,Vec3.ZERO,
+                new org.joml.Quaternionf(),true,false,24,0);
+        }catch(IllegalArgumentException expected){
+            reservedIdRejected=true;
+        }
+        require(reservedIdRejected,
+            "Runtime anatomy must not reuse an ID owned by the canonical model catalogue.");
+        boolean softLimbColliderRejected=false;
+        try{
+            registry.register(new AnatomyPartRegistry.Definition("illegal_foot_collider","left_foot",shape,
+                Vec3.ZERO,new org.joml.Quaternionf(),true,true,24,0));
+        }catch(IllegalArgumentException expected){
+            softLimbColliderRejected=true;
+        }
+        require(softLimbColliderRejected,
+            "A world-collidable runtime detail must not be attached beneath a soft limb.");
         AnatomyPose extended=base.withProceduralParts(registry);
         AnatomyPose.DynamicPartPose root=extended.proceduralPart("addon_root").orElseThrow();
         AnatomyPose.DynamicPartPose child=extended.proceduralPart("addon_child").orElseThrow();
-        require(extended.proceduralPartCount()==2,
+        AnatomyPose.DynamicPartPose mouthDetail=extended.proceduralPart("addon_mouth_detail").orElseThrow();
+        AnatomyPose.DynamicPartPose mouth=extended.modelPart("mouth").orElseThrow();
+        require(extended.proceduralPartCount()==3,
             "Each procedural mesh component must receive an independent pose and hitbox.");
+        Vec3 expectedMouthChild=mouth.resolvedLocalCenter().add(
+            AnatomyMeshCatalog.rotate(mouth.localOrientation(),new Vec3(.25,0,0)));
+        require(mouthDetail.resolvedLocalCenter().distanceTo(expectedMouthChild)<1.0e-6,
+            "A runtime detail parented to built-in mouth geometry must inherit its solved transform.");
+        require(mouthDetail.worldCollidable(),
+            "A runtime child of built-in face geometry may opt into head collision beneath the skull.");
         require(!extended.headPathClear(Vec3.ZERO,java.util.List.of(root.worldBounds())),
             "A world-collidable procedural head component must participate in exact head world collision.");
         boolean rejectedBodyCollision=false;
@@ -1021,10 +1059,13 @@ public final class BehaviorCheck {
         require("addon_child".equals(hit.partId()),
             "Anatomical ray-picking must return the stable ID of a dynamically registered part.");
         AnatomyPartRegistry restored=AnatomyPartRegistry.decode(registry.encode());
-        require(restored.size()==2&&restored.get("addon_child")!=null,
-            "The procedural registry must retain part IDs, geometry and parent references after save/load.");
-        require(registry.remove("addon_root")&&registry.size()==0,
-            "Removing a procedural parent must remove all child definitions with it.");
+        require(restored.size()==3&&restored.get("addon_child")!=null&&
+                restored.get("addon_mouth_detail")!=null,
+            "The procedural registry must retain runtime IDs and canonical parent references after save/load.");
+        require(registry.remove("addon_root")&&registry.size()==1,
+            "Removing a procedural parent must remove its runtime descendants without deleting canonical parents.");
+        require(registry.remove("addon_mouth_detail")&&registry.size()==0,
+            "A runtime child of a canonical part must be independently removable.");
         require(base.withProceduralParts(registry).proceduralPartCount()==0,
             "A removed part must not remain in the next solved anatomy snapshot.");
     }
@@ -1072,6 +1113,14 @@ public final class BehaviorCheck {
         require(base.sweptHeadBounds(moved).orElseThrow().getXsize()<=
                 base.sweptBounds(moved).orElseThrow().getXsize()+1.0e-9,
             "Head-only broad-phase bounds must remain contained by full-anatomy bounds.");
+        require(graph.parts()==graph.parts()&&
+                graph.part("graph_head_detail").orElseThrow()==graph.part("graph_head_detail").orElseThrow(),
+            "The immutable model-part graph and ID index must be cached once per pose snapshot.");
+        AnatomyPose.PartTransform firstPoseHead=graph.part("graph_head_detail").orElseThrow();
+        require(base.sweptHeadIntersects(graph,firstPoseHead.worldBounds()),
+            "A new hard head part must be checked at its first authoritative pose.");
+        require(base.sweptIntersects(graph,graph.part("graph_nested_detail").orElseThrow().worldBounds()),
+            "The general anatomy sweep must include parts added only in the destination pose.");
         Vec3 nestedCenter=graph.part("graph_nested_detail").orElseThrow().worldCenter();
         AnatomyPose.RayHit hit=graph.rayPick(nestedCenter.add(-1,0,0),nestedCenter.add(1,0,0)).orElseThrow();
         require("graph_nested_detail".equals(hit.partId()),

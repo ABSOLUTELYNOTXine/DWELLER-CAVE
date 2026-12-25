@@ -17,6 +17,7 @@ enum AnatomyRegion {
     AnatomyRegion(String key){definition=AnatomyModelCatalog.primary(key);}
     String key(){return definition.id();}
     AnatomyGeometry.Shape geometry(){return definition.geometry();}
+    boolean worldCollidable(){return definition.worldCollidable();}
     AnatomyRegion parent(){return fromKey(definition.parentId());}
 
     boolean isDescendantOf(AnatomyRegion ancestor){

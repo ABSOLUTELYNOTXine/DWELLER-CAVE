@@ -94,7 +94,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Define the current 19 stable `AnatomyRegion` keys and acyclic parent chains through the shared server-authored `AnatomyPose`.
 - [x] Add 15 individually identified facial mesh hit shapes and 12 individually identified claw hit shapes from shared `AnatomyGeometry` / `AnatomyMeshCatalog` definitions; verify each component's geometry and pose in Forge GameTests.
 - [x] Share the muzzle, bridge and jaw mesh transforms between `SkinFaceRenderer` and `AnatomyPose`; verify the jaw hitbox follows the full hinge angle across multiple gape values.
-- [x] Add a server-authoritative procedural-part registry with parent transforms, register/update/remove, descendant cleanup, NBT encoding/decoding and synchronized pose snapshots.
+- [x] Add a server-authoritative procedural-part registry with parent transforms, register/update/remove, descendant cleanup, NBT encoding/decoding, synchronized pose snapshots, collision-safe IDs, and direct attachment to any canonical primary, face, or claw part.
 - [x] Verify anatomical arrow attachment persistence, updated-part pose following, direction preservation and release after part removal with a Forge GameTest.
 - [x] Merge primary regions, built-in rendered details, and runtime procedural parts into one immutable per-tick model-part graph. Ray picking, world bounds, swept anatomy, head-only sweeps and first-contact resolution use one part interface and parent traversal.
 - [x] Centralize stable IDs, the nineteen primary region geometries and parent keys, all built-in detail geometries, and atlas UV origins in one client-independent `AnatomyModelCatalog`; make `AnatomyRegion`, `SkinMeshes`, and face/claw definitions consume those definitions.
@@ -113,7 +113,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extend the authoritative root-relative body pose from segment centers to bounded, root-relative segment rotation vectors and normalized quaternions; synchronize torso, neck and head orientations.
 - [x] Implement tick-based mass-weighted inertia from head to neck to torso, with separate response rates, damping, velocity limits and segment displacement bounds.
 - [ ] Validate head/neck/torso spring coupling against the in-game procedural rig across attack, braking, jumps, wall/ceiling transitions and tight tunnels.
-- [ ] Sample four server-side hand / foot support rays from the exact oriented IK pad support surfaces on floor, wall and ceiling; feed only verified contacts and their measured extension into the pose solver.
+- [x] Sample four server-side hand / foot support rays from the exact oriented IK pad support surfaces on floor, wall and ceiling; feed only verified sturdy-face contacts and their measured extension into the pose solver. `checkBodySupportUsesSolvedAppendages` verifies oriented support points and gait movement; CI #619 passed.
 - [x] Rebase segment spring displacements and velocities through world space when the support normal changes; test floor/wall/ceiling vector preservation and floor-to-wall continuity.
 - [ ] In-game verify server support probes during floor, wall, ceiling, tunnel, stair, bracing and jump transitions.
 - [x] Feed posture, yaw, root acceleration / braking, jumps, landings and strike impacts into the same server simulation.
@@ -151,7 +151,8 @@ The earlier multipart prototype was superseded and removed. Current verification
 - [x] Keep gap crossing non-damaging and landing-driven; retain the procedural throw pose until actual support contact.
 - [x] Reject a landing platform whose center is supported but whose real collision shape does not cover the full Hunter footprint; Forge GameTest verifies the undersized cactus surface is rejected.
 - [x] Verify automatic ballistic jump selection during ordinary HUNT navigation after repeated `Surface` route failures (`hunterAutomaticallyStartsGapJumpDuringHunt`, Survival mock player, isolated server GameTest batch). This proves the server AI transition, not a connected-client chase.
-- [ ] Add negative GameTests for a blocked far-side landing and unloaded/world-border intervals, then verify the complete chase and movement feel in a connected client. Existing GameTests cover widths 1, 2, 9 and 10, blocked head trajectories including water, ordinary solid obstacles, and actual 2- and 9-block flights.
+- [x] Add negative Forge GameTests for a blocked far-side landing approach and world-border crossings; CI #612 passed both rejection scenarios.
+- [ ] Add a deterministic unloaded-chunk fixture, then verify the complete chase, takeoff, landing and recovery with a connected client. Existing tests cover widths 1, 2, 9 and 10, blocked head trajectories including water, ordinary solid obstacles, and actual 2- and 9-block flights.
 
 ## 7. Audio and presentation
 

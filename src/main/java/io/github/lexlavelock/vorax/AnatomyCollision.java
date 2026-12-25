@@ -85,6 +85,12 @@ final class AnatomyCollision {
                 if(start.sweptIntersects(end,obstacle))
                     return new Contact(AnatomyRegion.fromKey(start.id()),start.id(),obstacle);
         }
+        for(AnatomyPose.PartTransform end:endPose.parts()){
+            if(!end.worldCollidable()||startPose.part(end.id()).isPresent())continue;
+            for(AABB obstacle:obstacles)
+                if(end.sweptIntersects(end,obstacle))
+                    return new Contact(AnatomyRegion.fromKey(end.id()),end.id(),obstacle);
+        }
         return null;
     }
 

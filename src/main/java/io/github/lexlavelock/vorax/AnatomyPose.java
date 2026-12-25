@@ -29,12 +29,14 @@ final class AnatomyPose {
             return region.parent().key();
         }
 
-        default boolean hittable(){return true;}
+        default boolean hittable(){
+            AnatomyModelCatalog.Definition definition=AnatomyModelCatalog.find(id());
+            return definition!=null&&definition.hittable();
+        }
 
         default boolean worldCollidable(){
-            AnatomyRegion region=AnatomyRegion.fromKey(id());
-            return region==AnatomyRegion.SKULL||
-                region!=null&&region.isDescendantOf(AnatomyRegion.SKULL);
+            AnatomyModelCatalog.Definition definition=AnatomyModelCatalog.find(id());
+            return definition!=null&&definition.worldCollidable();
         }
 
         default AABB worldBounds(){
@@ -198,6 +200,8 @@ final class AnatomyPose {
     private final Map<AnatomyRegion,PartPose> regions;
     private final Map<String,DynamicPartPose> modelParts;
     private final Map<String,DynamicPartPose> proceduralParts;
+    private final List<PartTransform> parts;
+    private final Map<String,PartTransform> partIndex;
 
     private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions){
         this(frame,regions,Map.of(),Map.of());
@@ -215,6 +219,25 @@ final class AnatomyPose {
         this.regions=Map.copyOf(regions);
         this.modelParts=Map.copyOf(modelParts);
         this.proceduralParts=Map.copyOf(proceduralParts);
+        ArrayList<PartTransform> resolved=new ArrayList<>(
+            this.regions.size()+this.modelParts.size()+this.proceduralParts.size());
+        resolved.addAll(this.regions.values());
+        resolved.addAll(this.modelParts.values());
+        resolved.addAll(this.proceduralParts.values());
+        LinkedHashMap<String,PartTransform> indexed=new LinkedHashMap<>();
+        for(PartTransform part:resolved){
+            if(indexed.putIfAbsent(part.id(),part)!=null)
+                throw new IllegalStateException("Duplicate anatomical model-part ID: "+part.id());
+        }
+        for(PartTransform part:resolved){
+            String parent=part.parentId();
+            if(parent==null||parent.isBlank()||
+                    !AnatomyPartRegistry.ROOT.equals(parent)&&!indexed.containsKey(parent))
+                throw new IllegalStateException(
+                    "Anatomical model part has an unresolved parent: "+part.id()+" -> "+parent);
+        }
+        this.parts=List.copyOf(resolved);
+        this.partIndex=Map.copyOf(indexed);
     }
 
     AnatomyPose withProceduralParts(AnatomyPartRegistry registry){
@@ -236,7 +259,9 @@ final class AnatomyPose {
                     parentCenter=parent.resolvedLocalCenter();
                     parentOrientation=parent.localOrientation();
                 }else{
-                    DynamicPartPose parent=resolved.get(definition.parentId());
+                    DynamicPartPose builtInParent=modelParts.get(definition.parentId());
+                    DynamicPartPose runtimeParent=resolved.get(definition.parentId());
+                    DynamicPartPose parent=builtInParent!=null?builtInParent:runtimeParent;
                     if(parent==null)throw new IllegalStateException(
                         "Procedural anatomy parent was not resolved: "+definition.parentId());
                     parentCenter=parent.resolvedLocalCenter();
@@ -324,10 +349,14 @@ final class AnatomyPose {
                 .mul(component.orientationFromSkull()).normalize();
             Quaternionf worldOrientation=BodyPose.combineOrientation(
                 supportRotation,localOrientation);
+            AnatomyModelCatalog.Definition definition=AnatomyModelCatalog.mesh(component.id());
+            if(!definition.parentId().equals(component.parentId())||
+                definition.geometry()!=component.geometry())
+                throw new IllegalStateException("Model-part pose differs from its canonical definition: "+component.id());
             DynamicPartPose part=new DynamicPartPose(
-                component.id(),component.parentId(),component.geometry(),localCenter,
+                component.id(),component.parentId(),definition.geometry(),localCenter,
                 frame.toWorld(localCenter),localOrientation,worldOrientation,
-                true,false,0,0);
+                definition.hittable(),definition.worldCollidable(),0,0);
             if(modelParts.putIfAbsent(component.id(),part)!=null)
                 throw new IllegalStateException("Duplicate built-in anatomy mesh id: "+component.id());
         }
@@ -395,14 +424,7 @@ final class AnatomyPose {
 
     BodyFrame frame(){return frame;}
 
-    List<PartTransform> parts(){
-        ArrayList<PartTransform> result=new ArrayList<>(
-            regions.size()+modelParts.size()+proceduralParts.size());
-        result.addAll(regions.values());
-        result.addAll(modelParts.values());
-        result.addAll(proceduralParts.values());
-        return List.copyOf(result);
-    }
+    List<PartTransform> parts(){return parts;}
 
     List<PartPose> collisionParts(){
         List<PartPose> result=new ArrayList<>(regions.size());
@@ -445,10 +467,7 @@ final class AnatomyPose {
     }
 
     Optional<PartTransform> part(String id){
-        if(id==null)return Optional.empty();
-        for(PartTransform candidate:parts())
-            if(candidate.id().equals(id))return Optional.of(candidate);
-        return Optional.empty();
+        return id==null?Optional.empty():Optional.ofNullable(partIndex.get(id));
     }
 
     AnatomyPose translated(Vec3 displacement){
@@ -555,9 +574,13 @@ final class AnatomyPose {
 
     boolean sweptIntersects(AnatomyPose endPose,AABB obstacle){
         if(endPose==null||obstacle==null)return false;
-        for(PartTransform start:parts()){
+        for(PartTransform start:parts){
             PartTransform end=endPose.part(start.id()).orElse(null);
             if(end!=null&&start.sweptIntersects(end,obstacle))return true;
+        }
+        for(PartTransform end:endPose.parts){
+            if(partIndex.containsKey(end.id()))continue;
+            if(end.sweptIntersects(end,obstacle))return true;
         }
         return false;
     }
@@ -611,7 +634,7 @@ final class AnatomyPose {
         }
         for(PartTransform end:endPose.parts()){
             if(!end.worldCollidable()||part(end.id()).isPresent())continue;
-            if(end.worldBounds().intersects(obstacle))return true;
+            if(end.sweptIntersects(end,obstacle))return true;
         }
         return false;
     }

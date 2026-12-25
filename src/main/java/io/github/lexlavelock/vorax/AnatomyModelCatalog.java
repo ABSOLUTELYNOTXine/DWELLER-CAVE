@@ -12,7 +12,8 @@ final class AnatomyModelCatalog {
     enum RenderKind { CUBOID, EYE_QUAD }
 
     record Definition(String id,String parentId,AnatomyGeometry.Shape geometry,
-                      float textureU,float textureV,boolean primaryRegion,RenderKind renderKind) {
+                      float textureU,float textureV,boolean hittable,boolean worldCollidable,
+                      boolean primaryRegion,RenderKind renderKind) {
         Definition {
             if(id==null||id.isBlank()||parentId==null||parentId.isBlank()||
                     geometry==null||renderKind==null)
@@ -25,6 +26,8 @@ final class AnatomyModelCatalog {
                 throw new IllegalArgumentException("Cuboid atlas origins must use whole texels: "+id);
             if(renderKind==RenderKind.EYE_QUAD&&geometry.depth()!=0)
                 throw new IllegalArgumentException("A planar eye must not have cuboid depth: "+id);
+            if(worldCollidable&&(!hittable||geometry.depth()<=0))
+                throw new IllegalArgumentException("A world collider must be a hittable volume: "+id);
         }
     }
 
@@ -42,10 +45,10 @@ final class AnatomyModelCatalog {
         add(parts,"torso",ROOT,AnatomyGeometry.BODY,64,0,true);
         add(parts,"waist","torso",AnatomyGeometry.WAIST,44,17,true);
         add(parts,"neck","torso",AnatomyGeometry.NECK,96,0,true);
-        add(parts,"skull","neck",AnatomyGeometry.HEAD,0,0,true);
-        add(parts,"muzzle","skull",AnatomyGeometry.MUZZLE,0,56,true);
-        add(parts,"bridge","skull",AnatomyGeometry.BRIDGE,22,55,true);
-        add(parts,"jaw","skull",AnatomyGeometry.JAW,0,17,true);
+        add(parts,"skull","neck",AnatomyGeometry.HEAD,0,0,true,true);
+        add(parts,"muzzle","skull",AnatomyGeometry.MUZZLE,0,56,true,true);
+        add(parts,"bridge","skull",AnatomyGeometry.BRIDGE,22,55,true,true);
+        add(parts,"jaw","skull",AnatomyGeometry.JAW,0,17,true,true);
         add(parts,"left_upper_arm","torso",AnatomyGeometry.ARM,92,16,true);
         add(parts,"left_forearm","left_upper_arm",AnatomyGeometry.FOREARM,108,16,true);
         add(parts,"left_palm","left_forearm",AnatomyGeometry.PALM,0,48,true);
@@ -89,12 +92,18 @@ final class AnatomyModelCatalog {
 
     private static void add(List<Definition> parts,String id,String parent,
                             AnatomyGeometry.Shape geometry,int u,int v,boolean primary){
-        parts.add(new Definition(id,parent,geometry,u,v,primary,RenderKind.CUBOID));
+        add(parts,id,parent,geometry,u,v,primary,false);
+    }
+
+    private static void add(List<Definition> parts,String id,String parent,
+                            AnatomyGeometry.Shape geometry,int u,int v,
+                            boolean primary,boolean worldCollidable){
+        parts.add(new Definition(id,parent,geometry,u,v,true,worldCollidable,primary,RenderKind.CUBOID));
     }
 
     private static void addEye(List<Definition> parts,String id,String parent){
         parts.add(new Definition(id,parent,AnatomyGeometry.EYE,37.5f,49.5f,
-            false,RenderKind.EYE_QUAD));
+            true,false,false,RenderKind.EYE_QUAD));
     }
 
     private static void validateDefinitions(List<Definition> parts){
@@ -123,6 +132,10 @@ final class AnatomyModelCatalog {
         long primaryCount=parts.stream().filter(Definition::primaryRegion).count();
         if(primaryCount!=19)throw new IllegalStateException(
             "The primary anatomy model must define exactly nineteen stable regions, got "+primaryCount);
+        java.util.Set<String> solidParts=parts.stream().filter(Definition::worldCollidable)
+            .map(Definition::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if(!solidParts.equals(java.util.Set.of("skull","muzzle","bridge","jaw")))
+            throw new IllegalStateException("Only the four built-in head regions may block world movement: "+solidParts);
     }
 
     private static Map<String,Definition> indexById(){
@@ -159,6 +172,9 @@ final class AnatomyModelCatalog {
         if(definition==null)throw new IllegalArgumentException("Unknown model-part id: "+id);
         return definition;
     }
+
+    static Definition find(String id){return id==null?null:BY_ID.get(id);}
+    static boolean contains(String id){return id!=null&&BY_ID.containsKey(id);}
 
     static Definition meshForGeometry(AnatomyGeometry.Shape geometry){
         Definition definition=BY_GEOMETRY.get(geometry);

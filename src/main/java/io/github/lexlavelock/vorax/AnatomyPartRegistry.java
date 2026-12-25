@@ -32,8 +32,8 @@ final class AnatomyPartRegistry {
         int textureV
     ){
         Definition{
-            if(!validId(id)||ROOT.equals(id))
-                throw new IllegalArgumentException("Invalid procedural anatomy part id");
+            if(!validId(id)||ROOT.equals(id)||AnatomyModelCatalog.contains(id))
+                throw new IllegalArgumentException("Invalid or reserved procedural anatomy part id");
             if(!validParentId(parentId))
                 throw new IllegalArgumentException("Invalid procedural anatomy parent id");
             if(geometry==null||localOffset==null||!finiteOffset(localOffset))
@@ -101,7 +101,7 @@ final class AnatomyPartRegistry {
             for(Definition definition:definitions.values()){
                 if(resolved.contains(definition.id()))continue;
                 String parent=definition.parentId();
-                if(ROOT.equals(parent)||AnatomyRegion.fromKey(parent)!=null||resolved.contains(parent)){
+                if(ROOT.equals(parent)||AnatomyModelCatalog.contains(parent)||resolved.contains(parent)){
                     result.add(definition);
                     resolved.add(definition.id());
                     progress=true;
@@ -187,7 +187,7 @@ final class AnatomyPartRegistry {
     }
 
     private boolean hasParent(String parent){
-        return ROOT.equals(parent)||AnatomyRegion.fromKey(parent)!=null||definitions.containsKey(parent);
+        return ROOT.equals(parent)||AnatomyModelCatalog.contains(parent)||definitions.containsKey(parent);
     }
 
     private void requireParent(String parent){
@@ -198,26 +198,39 @@ final class AnatomyPartRegistry {
     private static void requireAcyclicParentChain(String id,Map<String,Definition> parts){
         Set<String> visited=new LinkedHashSet<>();
         String parent=parts.get(id).parentId();
-        while(!ROOT.equals(parent)&&AnatomyRegion.fromKey(parent)==null){
+        int remaining=MAX_PARTS+AnatomyModelCatalog.definitions().size()+1;
+        while(!ROOT.equals(parent)&&remaining-->0){
             if(!visited.add(parent)||parent.equals(id))
                 throw new IllegalArgumentException("Procedural anatomy parent cycle: "+id);
+            AnatomyModelCatalog.Definition builtIn=AnatomyModelCatalog.find(parent);
+            if(builtIn!=null){
+                parent=builtIn.parentId();
+                continue;
+            }
             Definition ancestor=parts.get(parent);
             if(ancestor==null)
                 throw new IllegalArgumentException("Unknown procedural anatomy parent: "+parent);
             parent=ancestor.parentId();
         }
+        if(!ROOT.equals(parent))
+            throw new IllegalArgumentException("Procedural anatomy parent chain did not resolve: "+id);
     }
 
     private static void requireHeadCollisionScope(
             Definition definition,Map<String,Definition> parts){
         if(!definition.worldCollidable())return;
         String parent=definition.parentId();
-        int remaining=MAX_PARTS+AnatomyRegion.all().size()+1;
+        int remaining=MAX_PARTS+AnatomyModelCatalog.definitions().size()+1;
         while(parent!=null&&remaining-->0){
             AnatomyRegion region=AnatomyRegion.fromKey(parent);
             if(region!=null){
-                if(region==AnatomyRegion.SKULL||region.isDescendantOf(AnatomyRegion.SKULL))return;
+                if(region.worldCollidable())return;
                 break;
+            }
+            AnatomyModelCatalog.Definition builtIn=AnatomyModelCatalog.find(parent);
+            if(builtIn!=null){
+                parent=builtIn.parentId();
+                continue;
             }
             Definition ancestor=parts.get(parent);
             if(ancestor==null)break;
@@ -240,7 +253,7 @@ final class AnatomyPartRegistry {
     }
 
     private static boolean validParentId(String id){
-        return ROOT.equals(id)||AnatomyRegion.fromKey(id)!=null||validId(id);
+        return ROOT.equals(id)||AnatomyModelCatalog.contains(id)||validId(id);
     }
 
     private static boolean isIdCharacter(char c,boolean first){
