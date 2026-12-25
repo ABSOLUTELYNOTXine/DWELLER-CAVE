@@ -84,13 +84,15 @@ public final class HunterGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 60)
-    public static void gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits(GameTestHelper helper) {
+    public static void gapJumpRejectsGapWithHeadObstruction(GameTestHelper helper) {
         for(int x=0;x<=14;x++)for(int z=2;z<=10;z++)
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
         for(int x=4;x<=6;x++){
             for(int y=-3;y<=1;y++)for(int z=2;z<=10;z++)
                 helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
-            for(int y=2;y<=3;y++)for(int z=2;z<=10;z++)
+            // This overhang intersects the actual head trajectory, not
+            // merely the soft torso volume below the head.
+            for(int y=4;y<=5;y++)for(int z=2;z<=10;z++)
                 helper.setBlock(new BlockPos(x,y,z),Blocks.STONE.defaultBlockState());
         }
 
@@ -105,7 +107,7 @@ public final class HunterGameTests {
         helper.runAtTickTime(1,()->{
             ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
             require(attempt.plan()==null,
-                "A continuous solid obstacle must not be reclassified as an open pit: "+attempt.plan());
+                "A gap whose head trajectory is physically blocked must not be jumpable: "+attempt.plan());
             LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits");
             helper.succeed();
         });
@@ -114,21 +116,35 @@ public final class HunterGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
     public static void hunterExecutesGapJumpAcrossTwoBlockGap(GameTestHelper helper) {
+        executeGapJumpFlight(helper,2);
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
+    public static void hunterExecutesGapJumpAcrossNineBlockGap(GameTestHelper helper) {
+        executeGapJumpFlight(helper,9);
+    }
+
+    private static void executeGapJumpFlight(GameTestHelper helper,int gapWidth) {
+        int farStart=4+gapWidth;
+        int destinationX=farStart+4;
         for(int x=0;x<=3;x++)for(int z=2;z<=10;z++)
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-        for(int x=6;x<=12;x++)for(int z=2;z<=10;z++)
-            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-        // Clear natural underground terrain below the two-block opening.
-        for(int x=4;x<=5;x++)for(int y=-3;y<=1;y++)for(int z=2;z<=10;z++)
-            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        for(int x=farStart;x<=destinationX+2;x++)
+            for(int z=2;z<=10;z++)
+                helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        for(int x=4;x<farStart;x++)
+            for(int y=-3;y<=1;y++)
+                for(int z=2;z<=10;z++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,6));
         hunter.setNoGravity(true);
-        BlockPos destination=helper.absolutePos(new BlockPos(10,2,6));
+        BlockPos destination=helper.absolutePos(new BlockPos(destinationX,2,6));
         boolean[] started={false},sawJump={false},sawLanding={false};
         boolean[] throwWhileAirborne={false},prematureExit={false},landedOnBlock={false};
         double startY=hunter.getY();
-        double farPlatformX=helper.absolutePos(new BlockPos(6,2,6)).getX();
+        double farPlatformX=helper.absolutePos(new BlockPos(farStart,2,6)).getX();
         double[] highestY={startY},furthestX={hunter.getX()};
         StringBuilder trace=new StringBuilder();
 
@@ -165,14 +181,14 @@ public final class HunterGameTests {
         });
 
         helper.runAtTickTime(48,()->{
-            String state="position="+hunter.position()+" highestY="+highestY[0]+
+            String state="gapWidth="+gapWidth+" position="+hunter.position()+" highestY="+highestY[0]+
                 " furthestX="+furthestX[0]+" sawJump="+sawJump[0]+
                 " throwWhileAirborne="+throwWhileAirborne[0]+" prematureExit="+prematureExit[0]+
                 " sawLanding="+sawLanding[0]+" landedOnBlock="+landedOnBlock[0]+
                 " action="+hunter.action()+" trace="+trace;
-            require(started[0]&&sawJump[0],"The controller never entered OBSTACLE_JUMP over a real gap: "+state);
+            require(started[0]&&sawJump[0],"The controller never entered OBSTACLE_JUMP over the "+gapWidth+"-block gap: "+state);
             require(highestY[0]>startY+.40,
-                "The Hunter did not gain height over the unsupported gap: "+state);
+                "The Hunter did not gain height over the unsupported "+gapWidth+"-block gap: "+state);
             require(furthestX[0]>farPlatformX+.45,
                 "The head collider did not clear the far platform edge: "+state);
             require(throwWhileAirborne[0]&&!prematureExit[0],
@@ -183,7 +199,7 @@ public final class HunterGameTests {
                 "The Hunter must finish on the far platform: "+state);
             require(Math.abs(hunter.getY()-startY)<.22,
                 "The Hunter did not settle at the landing surface height: "+state);
-            LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcrossTwoBlockGap");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcross"+gapWidth+"BlockGap");
             helper.succeed();
         });
     }

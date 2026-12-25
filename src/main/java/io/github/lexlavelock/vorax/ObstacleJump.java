@@ -153,46 +153,40 @@ record ObstacleJump(
         if (verticalDelta < -.45 || verticalDelta > .35)
             return reject("landing-height-outside-safe-gap-range");
 
-        double selectedApex = Double.NaN;
-        double verticalVelocity = Double.NaN;
-        double flightTime = Double.NaN;
-        for (double candidate = MIN_APEX; candidate <= MAX_APEX + 1.0e-7;
-             candidate += .025) {
-            if (candidate <= verticalDelta + .08) continue;
-            double velocityY = Math.sqrt(2.0 * GRAVITY * candidate);
-            double discriminant = velocityY * velocityY - 2.0 * GRAVITY * verticalDelta;
-            if (discriminant < 0) continue;
-            double time = (velocityY + Math.sqrt(discriminant)) / GRAVITY;
-            if (!Double.isFinite(time) || time < 3.0 || time > 24.0) continue;
-            if (horizontalDistance / time > MAX_HORIZONTAL_SPEED) continue;
-            selectedApex = candidate;
-            verticalVelocity = velocityY;
-            flightTime = time;
-            break;
-        }
-        if (!Double.isFinite(selectedApex))
-            return reject("gap-exceeds-bounded-jump-range");
-
-        Vec3 horizontalVelocity = displacement.multiply(1, 0, 1).scale(1.0 / flightTime);
-        Vec3 launchVelocity = horizontalVelocity.add(0, verticalVelocity, 0);
+        boolean ballisticRangeAvailable = false;
         BlockPos takeoffCell = BlockPos.containing(start.add(direction.scale(gapStart)));
         BlockPos landingCell = BlockPos.containing(finish.x, finish.y - 1.0e-4, finish.z);
-        ObstacleJump plan = new ObstacleJump(
-            start, finish, takeoffCell.immutable(), landingCell.immutable(),
-            gapWidth, launchVelocity, selectedApex
-        );
 
-        Vec3 previous = plan.at(0);
-        for (double time = .25; time < flightTime; time += .25) {
-            Vec3 next = plan.at(time);
-            if (!clear(hunter, previous, next))
-                return reject("ballistic-gap-arc-intersects-head-obstruction");
-            previous = next;
+        // Do not reject the gap because the lowest speed-valid arc clips a ledge.
+        // Search the bounded physical arc range and choose the first trajectory
+        // whose complete swept head geometry is clear.
+        for (double candidate = MIN_APEX; candidate <= MAX_APEX + 1.0e-7;
+             candidate += .05) {
+            if (candidate <= verticalDelta + .08) continue;
+            double verticalVelocity = Math.sqrt(2.0 * GRAVITY * candidate);
+            double discriminant = verticalVelocity * verticalVelocity -
+                2.0 * GRAVITY * verticalDelta;
+            if (discriminant < 0) continue;
+            double flightTime = (verticalVelocity + Math.sqrt(discriminant)) / GRAVITY;
+            if (!Double.isFinite(flightTime) || flightTime < 3.0 || flightTime > 24.0)
+                continue;
+            if (horizontalDistance / flightTime > MAX_HORIZONTAL_SPEED) continue;
+            ballisticRangeAvailable = true;
+
+            Vec3 horizontalVelocity = displacement.multiply(1, 0, 1).scale(1.0 / flightTime);
+            Vec3 launchVelocity = horizontalVelocity.add(0, verticalVelocity, 0);
+            ObstacleJump plan = new ObstacleJump(
+                start, finish, takeoffCell.immutable(), landingCell.immutable(),
+                gapWidth, launchVelocity, candidate
+            );
+            if (clearArc(hunter, plan, flightTime))
+                return new Result(plan, "accepted-gap-width-" + gapWidth +
+                    "-apex-" + candidate);
         }
-        if (!clear(hunter, previous, plan.end()))
-            return reject("landing-arc-intersects-head-obstruction");
 
-        return new Result(plan, "accepted-gap-width-" + gapWidth);
+        if (!ballisticRangeAvailable)
+            return reject("gap-exceeds-bounded-jump-range");
+        return reject("no-head-clear-ballistic-arc-within-apex-limit");
     }
 
     private static Support supportAt(Hunter hunter, Vec3 point, double referenceY) {
@@ -217,6 +211,16 @@ record ObstacleJump(
             else high = middle;
         }
         return (low + high) * .5;
+    }
+
+    private static boolean clearArc(Hunter hunter, ObstacleJump plan, double flightTime) {
+        Vec3 previous = plan.at(0);
+        for (double time = .25; time < flightTime; time += .25) {
+            Vec3 next = plan.at(time);
+            if (!clear(hunter, previous, next)) return false;
+            previous = next;
+        }
+        return clear(hunter, previous, plan.end());
     }
 
     private static Result reject(String reason) {
