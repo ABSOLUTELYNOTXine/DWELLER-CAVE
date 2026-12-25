@@ -246,25 +246,20 @@ final class AnatomyPose {
         // the skull transform. The lower jaw is a separate damage mesh, but is
         // not a hard world blocker because its open hinge volume overlaps the
         // soft torso envelope during normal articulation.
-        Vec3 muzzleOffset=new Vec3(0,-2/12.0,7/12.0);
+        AnatomyMeshCatalog.Component muzzleMesh=AnatomyMeshCatalog.muzzle();
         addPoint(regions,frame,supportRotation,AnatomyRegion.MUZZLE,headPivot,
-            headPivot.add(rotate(skullLocal,muzzleOffset)),skullLocal);
+            headPivot.add(rotate(skullLocal,muzzleMesh.offsetFromSkull())),
+            new Quaternionf(skullLocal).mul(muzzleMesh.orientationFromSkull()).normalize());
 
-        Quaternionf bridgeJoint=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
-        Quaternionf bridgeLocal=new Quaternionf(skullLocal).mul(bridgeJoint).normalize();
-        Vec3 bridgeOffset=new Vec3(0,-1/12.0,10/12.0).add(
-            rotate(bridgeJoint,new Vec3(0,-1/12.0,-3.5/12.0)));
+        AnatomyMeshCatalog.Component bridgeMesh=AnatomyMeshCatalog.bridge();
         addPoint(regions,frame,supportRotation,AnatomyRegion.BRIDGE,headPivot,
-            headPivot.add(rotate(skullLocal,bridgeOffset)),bridgeLocal);
+            headPivot.add(rotate(skullLocal,bridgeMesh.offsetFromSkull())),
+            new Quaternionf(skullLocal).mul(bridgeMesh.orientationFromSkull()).normalize());
 
-        float jawHalfAngle=(float)(pose.jawHinge()*.5);
-        Quaternionf jawJoint=new Quaternionf().rotationX(jawHalfAngle);
-        Quaternionf jawLocal=new Quaternionf(skullLocal).mul(jawJoint).mul(jawJoint).normalize();
-        Vec3 jawPivotOffset=new Vec3(0,-3/12.0,-2/12.0);
-        Vec3 jawOffset=new Vec3(0,-1/12.0,5.5/12.0);
-        Vec3 jawCenter=headPivot.add(rotate(skullLocal,
-            jawPivotOffset.add(rotate(jawJoint,jawOffset))));
-        addPoint(regions,frame,supportRotation,AnatomyRegion.JAW,headPivot,jawCenter,jawLocal);
+        AnatomyMeshCatalog.Component jawMesh=AnatomyMeshCatalog.jaw(pose.jawHinge());
+        addPoint(regions,frame,supportRotation,AnatomyRegion.JAW,headPivot,
+            headPivot.add(rotate(skullLocal,jawMesh.offsetFromSkull())),
+            new Quaternionf(skullLocal).mul(jawMesh.orientationFromSkull()).normalize());
 
         // Appendage transforms are authored by the same server-side
         // two-bone kinematics that the procedural renderer uses.
