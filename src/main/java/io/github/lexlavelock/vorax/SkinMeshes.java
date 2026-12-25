@@ -21,8 +21,8 @@ final class SkinMeshes {
 
         Part(int u,int v,AnatomyGeometry.Shape shape){
             this(new ModelPart.Cube(u,v,
-                -shape.widthTexels()/2f,-shape.heightTexels()/2f,-shape.depthTexels()/2f,
-                shape.widthTexels(),shape.heightTexels(),shape.depthTexels(),0,0,0,false,128,64,
+                (float)(-shape.widthTexels()/2),(float)(-shape.heightTexels()/2),(float)(-shape.depthTexels()/2),
+                (float)shape.widthTexels(),(float)shape.heightTexels(),(float)shape.depthTexels(),0,0,0,false,128,64,
                 shape.depthTexels()==0?EnumSet.of(Direction.SOUTH):EnumSet.allOf(Direction.class)),
                 shape.width(),shape.height(),shape.depth());
         }
@@ -48,6 +48,8 @@ final class SkinMeshes {
         if(shape==AnatomyGeometry.CLAW)return CLAW;
         if(shape==AnatomyGeometry.SHORT_CLAW)return SHORT_CLAW;
         if(shape==AnatomyGeometry.INNER_TOOTH)return INNER_TOOTH;
+        if(shape==AnatomyGeometry.EYE)
+            throw new IllegalArgumentException("Eye geometry is rendered as a dedicated quad");
         if(shape==AnatomyGeometry.UPPER_FRONT)return UPPER_FRONT;
         if(shape==AnatomyGeometry.UPPER_SIDE)return UPPER_SIDE;
         if(shape==AnatomyGeometry.LOWER_FRONT)return LOWER_FRONT;

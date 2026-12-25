@@ -134,9 +134,9 @@ final class AnatomyPartRegistry {
             CompoundTag item=new CompoundTag();
             item.putString("id",definition.id());
             item.putString("parent",definition.parentId());
-            item.putInt("width",definition.geometry().widthTexels());
-            item.putInt("height",definition.geometry().heightTexels());
-            item.putInt("depth",definition.geometry().depthTexels());
+            item.putDouble("width",definition.geometry().widthTexels());
+            item.putDouble("height",definition.geometry().heightTexels());
+            item.putDouble("depth",definition.geometry().depthTexels());
             item.putDouble("x",definition.localOffset().x);
             item.putDouble("y",definition.localOffset().y);
             item.putDouble("z",definition.localOffset().z);
@@ -164,7 +164,7 @@ final class AnatomyPartRegistry {
             CompoundTag item=list.getCompound(i);
             try{
                 AnatomyGeometry.Shape shape=new AnatomyGeometry.Shape(
-                    item.getInt("width"),item.getInt("height"),item.getInt("depth"));
+                    item.getDouble("width"),item.getDouble("height"),item.getDouble("depth"));
                 Definition definition=new Definition(
                     item.getString("id"),item.getString("parent"),shape,
                     new Vec3(item.getDouble("x"),item.getDouble("y"),item.getDouble("z")),
