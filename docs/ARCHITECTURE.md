@@ -81,7 +81,7 @@ The inherited implementation keyed route costs only by `BlockPos` even though ea
 
 **`Hunter.walk(...)` and `Hunter.travel(...)`**
 
-The entity consumes `Surface.Route` steps, checks immediate support and clearance, manages posture, and performs custom movement. This movement path is not a thin wrapper around vanilla navigation. Changes to it need tests for floors, wall transitions, ceiling traversal, stair lips, corners, narrow passages, and server tick stability.
+The entity consumes `Surface.Route` steps, checks immediate support and clearance, manages posture, and performs custom movement. This movement path is not a thin wrapper around vanilla navigation. All movement-side anatomy collision calls use `Hunter.anatomyPose()`, which merges the server-authored body pose with registered procedural parts; retreat, diagonal stride continuation, fluid checks and ballistic-jump sweeps must not bypass that merged snapshot. Changes to this path need tests for floors, wall transitions, ceiling traversal, stair lips, corners, narrow passages, and server tick stability.
 
 **`Pounce.java` and `ObstacleJump.java`**
 
