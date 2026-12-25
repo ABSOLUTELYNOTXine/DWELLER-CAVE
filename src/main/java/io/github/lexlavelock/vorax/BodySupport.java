@@ -22,15 +22,23 @@ import net.minecraft.world.phys.Vec3;
 final class BodySupport {
     private BodySupport(){}
 
-    static Vec3 probeSurfacePoint(AnatomyPose pose,int probe){
-        if(pose==null)throw new IllegalArgumentException("Missing solved anatomy pose");
-        AnatomyRegion region=switch(probe){
+    private static AnatomyRegion padRegion(int probe){
+        return switch(probe){
             case 0 -> AnatomyRegion.LEFT_FOOT;
             case 1 -> AnatomyRegion.RIGHT_FOOT;
             case 2 -> AnatomyRegion.LEFT_PALM;
             case 3 -> AnatomyRegion.RIGHT_PALM;
             default -> throw new IllegalArgumentException("Invalid body support probe: "+probe);
         };
+    }
+
+    private static boolean finite(Vec3 value){
+        return value!=null&&Double.isFinite(value.x)&&Double.isFinite(value.y)&&Double.isFinite(value.z);
+    }
+
+    static Vec3 probeSurfacePoint(AnatomyPose pose,int probe){
+        if(pose==null)throw new IllegalArgumentException("Missing solved anatomy pose");
+        AnatomyRegion region=padRegion(probe);
         AnatomyPose.PartPose pad=pose.require(region);
         Quaternionf orientation=pad.localOrientation();
         org.joml.Vector3f axisX=orientation.transform(new org.joml.Vector3f(1,0,0));
@@ -51,10 +59,9 @@ final class BodySupport {
         return Math.abs(axisUp)<1.0e-7?0:-Math.copySign(halfExtent,axisUp);
     }
 
-    record Contact(int probe,Vec3 localPoint,double distance){
+    record Contact(int probe,Vec3 localPoint,Vec3 targetCenter,double distance){
         Contact{
-            if(probe<0||probe>=4||localPoint==null||
-                !Double.isFinite(localPoint.x)||!Double.isFinite(localPoint.y)||!Double.isFinite(localPoint.z)||
+            if(probe<0||probe>=4||!finite(localPoint)||!finite(targetCenter)||
                 !Double.isFinite(distance)||distance<0)
                 throw new IllegalArgumentException("Invalid body support contact");
         }
@@ -80,6 +87,10 @@ final class BodySupport {
             return new Sample(mask,List.of(),Vec3.ZERO);
         }
         int count(){return contacts.size();}
+        Contact contact(int probe){
+            for(Contact contact:contacts)if(contact.probe()==probe)return contact;
+            return null;
+        }
     }
 
     static int sample(Hunter hunter,BodyFrame frame){
@@ -103,6 +114,7 @@ final class BodySupport {
                     hunter.entryAge()>=0&&hunter.entryAge()<Hunter.lowerTicks(hunter.entry())))
                 continue;
 
+            AnatomyPose.PartPose pad=solvedAnatomy.require(padRegion(index));
             Vec3 expected=probeSurfacePoint(solvedAnatomy,index);
             Vec3 start=frame.toWorld(expected).add(frame.up().scale(.38));
             Vec3 end=frame.toWorld(expected).add(frame.up().scale(-.25));
@@ -117,7 +129,9 @@ final class BodySupport {
             nominalX+=expected.x;
             nominalZ+=expected.z;
             nominalCount++;
-            contacts.add(new Contact(index,frame.toLocal(hit.getLocation()),
+            Vec3 localContact=frame.toLocal(hit.getLocation());
+            Vec3 targetCenter=localContact.add(pad.resolvedLocalCenter().subtract(expected));
+            contacts.add(new Contact(index,localContact,targetCenter,
                 start.distanceTo(hit.getLocation())));
         }
         if(nominalCount>0){

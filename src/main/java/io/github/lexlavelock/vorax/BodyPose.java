@@ -207,7 +207,8 @@ final class BodyPose {
     static BodyPose rest(BodyFrame frame,int posture){
         BodyPose skeleton=restSkeleton(frame,posture);
         return skeleton.withAppendages(solveAppendages(
-            skeleton,0,0,posture,Hunter.IDLE,1,0,0,Vec3.ZERO,0));
+            skeleton,0,0,posture,Hunter.IDLE,1,0,0,Vec3.ZERO,0,
+            BodySupport.Sample.fromMask(0)));
     }
 
     private static BodyPose restSkeleton(BodyFrame frame,int posture){
@@ -279,7 +280,8 @@ final class BodyPose {
     private static EnumMap<AnatomyRegion,MeshPose> solveAppendages(
             BodyPose body,double gaitPhase,double travel,int posture,int action,
             int swingSide,int actionAge,int gapFootSide,Vec3 gapFootDirection,
-            double gapFootBlend){
+            double gapFootBlend,BodySupport.Sample support){
+        if(support==null)throw new IllegalArgumentException("Missing appendage support sample");
         EnumMap<AnatomyRegion,MeshPose> result=new EnumMap<>(AnatomyRegion.class);
         double movement=clamp(Math.max(0,travel)*3.4,0,1);
         double airborne=action==Hunter.LEAP||action==Hunter.COIL||
@@ -315,6 +317,8 @@ final class BodyPose {
                 foot=foot.add(gapFootDirection.scale(.82*gapFootBlend))
                     .add(0,.32*gapFootBlend,0);
             }
+            BodySupport.Contact footContact=support.contact(index);
+            if(footContact!=null)foot=footContact.targetCenter();
 
             Vec3 kneePole=legRoot.add(sign*.30,-.36,.55+.12*legSwing);
             AnatomyKinematics.TwoBoneJoint leg=AnatomyKinematics.projectTwoBoneJoint(
@@ -360,6 +364,8 @@ final class BodyPose {
             }else if(airborne>0){
                 hand=hand.add(0,.10, .26);
             }
+            BodySupport.Contact handContact=support.contact(index+2);
+            if(handContact!=null)hand=handContact.targetCenter();
 
             Vec3 elbowPole=shoulder.add(sign*.28,-.48,.46+.08*armSwing);
             AnatomyKinematics.TwoBoneJoint arm=AnatomyKinematics.projectTwoBoneJoint(
@@ -672,7 +678,7 @@ final class BodyPose {
                     .withFringeAngle(fringeAngle);
             return solved.withAppendages(solveAppendages(
                 solved,gaitPhase,travel,posture,action,swingSide,actionAge,
-                gapFootSide,normalizedGapDirection,gapFootBlend));
+                gapFootSide,normalizedGapDirection,gapFootBlend,support));
         }
 
         static double jawTarget(int action,int age,double gaitPhase){
