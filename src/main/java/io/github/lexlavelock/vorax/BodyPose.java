@@ -111,6 +111,23 @@ final class BodyPose {
         return new BodyPose(frame,torso,neck,head,solved,jawHinge,fringeAngle);
     }
 
+    BodyPose withPosture(int currentPosture,int targetPosture){
+        if(currentPosture==targetPosture)return this;
+        BodyPose previousRest=restSkeleton(frame,currentPosture);
+        BodyPose targetRest=restSkeleton(frame,targetPosture);
+        return new BodyPose(frame,
+            reposition(torso,previousRest.torso,targetRest.torso),
+            reposition(neck,previousRest.neck,targetRest.neck),
+            reposition(head,previousRest.head,targetRest.head),
+            appendages,jawHinge,fringeAngle);
+    }
+
+    private static Segment reposition(Segment current,Segment previousRest,Segment targetRest){
+        Vec3 displacement=current.localCenter().subtract(previousRest.localCenter());
+        return new Segment(targetRest.localCenter().add(displacement),
+            current.radius(),current.localRotation());
+    }
+
     BodyPose withJawHinge(double angle){
         return new BodyPose(frame,torso,neck,head,appendages,angle,fringeAngle);
     }

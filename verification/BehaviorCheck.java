@@ -398,6 +398,33 @@ public final class BehaviorCheck {
             "Every foot and palm must have three independently tracked claws.");
     }
 
+    private static void checkPostureRemapping(){
+        BodyFrame frame=BodyFrame.of(new Vec3(12,64,-8),Direction.DOWN,37,0);
+        BodyPose rest=BodyPose.rest(frame,Hunter.TALL);
+        BodyPose displaced=BodyPose.fromLocal(frame,
+            rest.torso().localCenter().add(.04,-.03,.02),
+            rest.neck().localCenter().add(-.02,.05,.03),
+            rest.head().localCenter().add(.01,-.04,.06),
+            new Vec3(.01,.02,-.01),new Vec3(-.02,.01,.03),new Vec3(.04,-.03,.02),
+            rest.appendages(),rest.jawHinge()).withFringeAngle(rest.fringeAngle());
+        BodyPose lowRest=BodyPose.rest(frame,Hunter.LOW);
+        BodyPose candidate=displaced.withPosture(Hunter.TALL,Hunter.LOW);
+        require(candidate.torso().localCenter().distanceTo(
+                lowRest.torso().localCenter().add(displaced.torso().localCenter()
+                    .subtract(rest.torso().localCenter())))<1.0e-8&&
+                candidate.neck().localCenter().distanceTo(
+                lowRest.neck().localCenter().add(displaced.neck().localCenter()
+                    .subtract(rest.neck().localCenter())))<1.0e-8&&
+                candidate.head().localCenter().distanceTo(
+                lowRest.head().localCenter().add(displaced.head().localCenter()
+                    .subtract(rest.head().localCenter())))<1.0e-8,
+            "Posture fit must translate the current spring displacement onto candidate rest anchors.");
+        require(candidate.torso().localRotation().distanceTo(displaced.torso().localRotation())<1.0e-8&&
+                candidate.neck().localRotation().distanceTo(displaced.neck().localRotation())<1.0e-8&&
+                candidate.head().localRotation().distanceTo(displaced.head().localRotation())<1.0e-8,
+            "Posture fit must retain current segment orientation and inertia.");
+    }
+
     private static void checkSolvedModelMeshes(BodyPose body,AnatomyPose anatomy){
         AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
         List<AnatomyMeshCatalog.Component> face=AnatomyMeshCatalog.face(
@@ -452,6 +479,7 @@ public final class BehaviorCheck {
     }
 
     private static void checkAnatomyPoseSnapshot(){
+        checkPostureRemapping();
         AnatomyRegion[] appendageRegions={
             AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,
             AnatomyRegion.RIGHT_UPPER_ARM,AnatomyRegion.RIGHT_FOREARM,AnatomyRegion.RIGHT_PALM,

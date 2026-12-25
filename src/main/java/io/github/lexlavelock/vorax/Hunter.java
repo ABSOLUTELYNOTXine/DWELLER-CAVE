@@ -401,8 +401,18 @@ public final class Hunter extends Monster {
     }
 
     AnatomyPose anatomyPose(){
-        return bodyPose().anatomy().withProceduralParts(
+        return anatomyPose(bodyPose());
+    }
+
+    private AnatomyPose anatomyPose(BodyPose pose){
+        return pose.anatomy().withProceduralParts(
             proceduralAnatomyCache.get(entityData.get(PROCEDURAL_ANATOMY)));
+    }
+
+    private boolean headSpaceClear(int posture,Vec3 movement){
+        BodyPose candidate=bodyPose().withPosture(body(),posture);
+        return AnatomyCollision.headPathClearForMovement(
+            level(),this,anatomyPose(candidate),movement);
     }
 
     public void registerProceduralAnatomyPart(
@@ -2851,10 +2861,6 @@ public final class Hunter extends Monster {
         }
         return Double.NaN;
     }
-    private boolean space(AABB box){
-        AABB b=box.deflate(.001);
-        return WorldCollision.noBlockCollision(level(),this,b)&&!level().containsAnyLiquid(b);
-    }
     private Direction upcomingSupportFace(double maximumDistance){
         if(path.isEmpty()||maximumDistance<=0)return null;
         Direction current=edge==null?side():edge.face();
@@ -2883,21 +2889,19 @@ public final class Hunter extends Monster {
     }
 
     private void fit(Vec3 motion,Direction surface){
-        // A leap has a tucked collision hull until it lands. Ground locomotion
-        // only folds for genuine overhead clearance or a prepared entrance.
+        // Only actual head anatomy may veto a posture. The torso, limbs,
+        // root envelope and soft appendages never become terrain blockers.
         boolean flight=jump!=null||obstacleJump!=null||action()==LAND;
         int posture=(surface!=Direction.DOWN||flight)?LOW:block!=null?BENT:LOOM;
         if(entry()!=0&&block==null&&surface==Direction.DOWN&&action()==IDLE&&tickCount>=lowerUntil-5)
             posture=entry();
-        if(posture!=LOW){
-            // An obstructed foot cell is a collision, not a tunnel. A
-            // narrower hull must not trigger a crawl alongside a wall.
-            AABB feet=SIZE[LOW].makeBoundingBox(position()).expandTowards(motion);
-            if(!space(feet))motion=Vec3.ZERO;
-            if(posture==LOOM&&!space(SIZE[LOOM].makeBoundingBox(position()).expandTowards(motion)))posture=TALL;
-            if(posture==TALL&&!space(SIZE[TALL].makeBoundingBox(position()).expandTowards(motion)))posture=BENT;
-            if(posture==BENT&&!space(SIZE[BENT].makeBoundingBox(position()).expandTowards(motion))&&
-                space(SIZE[LOW].makeBoundingBox(position()).expandTowards(motion)))posture=LOW;
+        while(posture!=LOW&&!headSpaceClear(posture,motion)){
+            posture=switch(posture){
+                case LOOM -> TALL;
+                case TALL -> BENT;
+                case BENT -> LOW;
+                default -> LOW;
+            };
         }
         if(body()!=posture){
             entityData.set(BODY,posture);
