@@ -112,6 +112,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Smooth posture-dependent torso, neck and head anchors across posture changes with bounded server-tick movement.
 - [ ] Replace the coarse spring driver with support-surface contact constraints and a complete coupled body solver.
 - [x] Extend the authoritative root-relative body pose from segment centers to bounded, root-relative segment rotation vectors and normalized quaternions; synchronize torso, neck and head orientations.
+- [x] Add mass-weighted torso–neck and neck–head positional constraints with radial-velocity projection; run a 96-tick deterministic stress test across floor, wall, ceiling and south-facing support frames with attack, jump, landing, turns and changing contact masks.
 - [x] Implement tick-based mass-weighted inertia from head to neck to torso, with separate response rates, damping, velocity limits and segment displacement bounds.
 - [ ] Validate head/neck/torso spring coupling against the in-game procedural rig across attack, braking, jumps, wall/ceiling transitions and tight tunnels.
 - [x] Sample four server-side hand / foot support rays from the exact oriented IK pad support surfaces on floor, wall and ceiling; feed only verified sturdy-face contacts and their measured extension into the pose solver. `checkBodySupportUsesSolvedAppendages` verifies oriented support points and gait movement; CI #619 passed.

@@ -53,7 +53,9 @@ final class VoiceCueScheduler {
             case Hunter.GROWLING->Vorax.GROWLING.get();
             case Hunter.MUTTER->Vorax.MUTTER.get();
             case Hunter.SNARL->Vorax.SNARL.get();
-            default->Vorax.GRIP.get();
+            case Hunter.GROWL->Vorax.GRIP.get();
+            default->throw new IllegalArgumentException(
+                "No sound event is mapped for Hunter vocal cue "+hunter.cue);
         };
         if(hunter.cue==Hunter.SHRIEK)cries++;
         screamingAt=hunter.cue==Hunter.CHASE?hunter.tickCount:-200;
