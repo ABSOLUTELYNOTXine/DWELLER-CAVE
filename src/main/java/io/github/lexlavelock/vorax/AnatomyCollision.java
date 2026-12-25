@@ -148,13 +148,17 @@ final class AnatomyCollision {
         return true;
     }
 
-    static boolean headPathIntersectsLiquid(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
+    record FluidContact(BlockPos position,AABB bounds,String partId){}
+
+    static FluidContact firstHeadFluidContact(Level level,Entity entity,
+                                               AnatomyPose pose,Vec3 translation){
         if(level==null||entity==null||pose==null||translation==null)
             throw new IllegalArgumentException("Head fluid query requires a level, anatomy pose and translation");
         Optional<AABB> bounds=pose.sweptHeadBounds(translation);
-        if(bounds.isEmpty())return false;
+        if(bounds.isEmpty())return null;
         AABB swept=bounds.get();
-        if(!level.getWorldBorder().isWithinBounds(swept)||!loaded(level,swept))return true;
+        if(!level.getWorldBorder().isWithinBounds(swept)||!loaded(level,swept))return null;
+        AnatomyPose endPose=pose.translated(translation);
 
         int minX=Mth.floor(swept.minX),maxX=Mth.floor(swept.maxX);
         int minY=Mth.floor(swept.minY),maxY=Mth.floor(swept.maxY);
@@ -167,18 +171,42 @@ final class AnatomyCollision {
                     if(fluid.isEmpty())continue;
                     VoxelShape shape=fluid.getShape(level,pos);
                     if(shape.isEmpty())continue;
-                    boolean[] intersects={false};
+                    final FluidContact[] contact={null};
                     shape.forAllBoxes((minBoxX,minBoxY,minBoxZ,maxBoxX,maxBoxY,maxBoxZ)->{
-                        if(intersects[0])return;
+                        if(contact[0]!=null)return;
                         AABB fluidBounds=new AABB(
                             minBoxX+pos.getX(),minBoxY+pos.getY(),minBoxZ+pos.getZ(),
                             maxBoxX+pos.getX(),maxBoxY+pos.getY(),maxBoxZ+pos.getZ());
-                        if(swept.intersects(fluidBounds)&&
-                            pose.sweptHeadIntersects(translation,fluidBounds))intersects[0]=true;
+                        if(!swept.intersects(fluidBounds))return;
+                        for(AnatomyPose.PartTransform start:pose.parts()){
+                            if(!start.worldCollidable())continue;
+                            AnatomyPose.PartTransform end=endPose.part(start.id()).orElse(null);
+                            if(end!=null&&end.worldCollidable()&&start.sweptIntersects(end,fluidBounds)){
+                                contact[0]=new FluidContact(pos.immutable(),fluidBounds,start.id());
+                                return;
+                            }
+                        }
+                        for(AnatomyPose.PartTransform end:endPose.parts()){
+                            if(!end.worldCollidable()||pose.part(end.id()).isPresent())continue;
+                            if(end.sweptIntersects(end,fluidBounds)){
+                                contact[0]=new FluidContact(pos.immutable(),fluidBounds,end.id());
+                                return;
+                            }
+                        }
                     });
-                    if(intersects[0])return true;
+                    if(contact[0]!=null)return contact[0];
                 }
-        return false;
+        return null;
+    }
+
+    static boolean headPathIntersectsLiquid(Level level,Entity entity,AnatomyPose pose,Vec3 translation){
+        if(level==null||entity==null||pose==null||translation==null)
+            throw new IllegalArgumentException("Head fluid query requires a level, anatomy pose and translation");
+        Optional<AABB> bounds=pose.sweptHeadBounds(translation);
+        if(bounds.isEmpty())return false;
+        AABB swept=bounds.get();
+        if(!level.getWorldBorder().isWithinBounds(swept)||!loaded(level,swept))return true;
+        return firstHeadFluidContact(level,entity,pose,translation)!=null;
     }
 
     static boolean headPathClearForMovement(Level level,Entity entity,AnatomyPose pose,Vec3 translation){

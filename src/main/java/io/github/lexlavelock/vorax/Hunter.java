@@ -424,11 +424,12 @@ public final class Hunter extends Monster {
         AnatomyPose anatomy=anatomyPose(candidate);
         AnatomyCollision.Contact contact=AnatomyCollision.firstHeadContact(
             level(),this,anatomy,anatomy.translated(movement));
-        boolean fluid=AnatomyCollision.headPathIntersectsLiquid(level(),this,anatomy,movement);
+        AnatomyCollision.FluidContact fluid=AnatomyCollision.firstHeadFluidContact(
+            level(),this,anatomy,movement);
         return "bounds="+anatomy.sweptHeadBounds(movement).orElse(null)+
             " part="+(contact==null?"none":contact.partId())+
             " obstacle="+(contact==null?"none":contact.obstacle())+
-            " fluid="+fluid;
+            " fluid="+(fluid==null?"none":fluid.position()+"/"+fluid.partId()+"/"+fluid.bounds());
     }
 
     private boolean volumeClear(AABB bounds){
