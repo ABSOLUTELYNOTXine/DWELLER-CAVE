@@ -118,8 +118,7 @@ public final class HunterGameTests {
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         }
         helper.setBlock(new BlockPos(6,floorY,narrowLandingLane),
-            Blocks.CHAIN.defaultBlockState().setValue(
-                net.minecraft.world.level.block.ChainBlock.AXIS,Direction.Axis.X));
+            Blocks.CACTUS.defaultBlockState());
 
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
