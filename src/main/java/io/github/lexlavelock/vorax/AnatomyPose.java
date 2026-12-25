@@ -634,6 +634,52 @@ final class AnatomyPose {
         return false;
     }
 
+    private static final double RAY_TIE_EPSILON=1.0e-6;
+
+    private boolean isPartDescendant(String childId,String ancestorId){
+        if(childId==null||ancestorId==null||childId.equals(ancestorId))return false;
+        AnatomyRegion childRegion=AnatomyRegion.fromKey(childId);
+        if(childRegion!=null){
+            AnatomyRegion ancestor=AnatomyRegion.fromKey(ancestorId);
+            return ancestor!=null&&childRegion.isDescendantOf(ancestor);
+        }
+        DynamicPartPose child=modelParts.get(childId);
+        if(child==null)child=proceduralParts.get(childId);
+        if(child==null)return false;
+        String parentId=child.parentId();
+        int remaining=modelParts.size()+proceduralParts.size()+AnatomyRegion.all().size()+1;
+        while(parentId!=null&&remaining-->0){
+            if(parentId.equals(ancestorId))return true;
+            AnatomyRegion parentRegion=AnatomyRegion.fromKey(parentId);
+            if(parentRegion!=null){
+                AnatomyRegion ancestor=AnatomyRegion.fromKey(ancestorId);
+                return ancestor!=null&&parentRegion.isDescendantOf(ancestor);
+            }
+            DynamicPartPose parent=modelParts.get(parentId);
+            if(parent==null)parent=proceduralParts.get(parentId);
+            if(parent==null)return false;
+            parentId=parent.parentId();
+        }
+        return false;
+    }
+
+    private boolean preferRayCandidate(String candidateId,String currentId){
+        if(isPartDescendant(candidateId,currentId))return true;
+        if(isPartDescendant(currentId,candidateId))return false;
+        PartTransform candidate=part(candidateId).orElse(null);
+        PartTransform current=part(currentId).orElse(null);
+        if(candidate==null)return false;
+        if(current==null)return true;
+        AnatomyGeometry.Shape first=candidate.geometry(),second=current.geometry();
+        double firstMeasure=first.depth()<=1.0e-7?
+            first.width()*first.height():first.width()*first.height()*first.depth();
+        double secondMeasure=second.depth()<=1.0e-7?
+            second.width()*second.height():second.width()*second.height()*second.depth();
+        if(Math.abs(firstMeasure-secondMeasure)>1.0e-12)
+            return firstMeasure<secondMeasure;
+        return candidateId.compareTo(currentId)<0;
+    }
+
     /** Return the nearest independently tracked anatomical hitbox. */
     Optional<RayHit> rayPick(Vec3 worldStart,Vec3 worldEnd){
         if(worldStart==null||worldEnd==null)return Optional.empty();
@@ -644,28 +690,43 @@ final class AnatomyPose {
             PartPose part=regions.get(region);
             if(part==null)continue;
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
-            if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
-                nearest=fraction.getAsDouble();
-                selectedRegion=region;
-                selectedId=region.key();
+            if(fraction.isPresent()){
+                double candidate=fraction.getAsDouble();
+                if(candidate<nearest-RAY_TIE_EPSILON||
+                    Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
+                        (selectedId==null||preferRayCandidate(region.key(),selectedId))){
+                    nearest=candidate;
+                    selectedRegion=region;
+                    selectedId=region.key();
+                }
             }
         }
         for(DynamicPartPose part:modelParts.values()){
             if(!part.hittable())continue;
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
-            if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
-                nearest=fraction.getAsDouble();
-                selectedRegion=null;
-                selectedId=part.id();
+            if(fraction.isPresent()){
+                double candidate=fraction.getAsDouble();
+                if(candidate<nearest-RAY_TIE_EPSILON||
+                    Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
+                        (selectedId==null||preferRayCandidate(part.id(),selectedId))){
+                    nearest=candidate;
+                    selectedRegion=null;
+                    selectedId=part.id();
+                }
             }
         }
         for(DynamicPartPose part:proceduralParts.values()){
             if(!part.hittable())continue;
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
-            if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
-                nearest=fraction.getAsDouble();
-                selectedRegion=null;
-                selectedId=part.id();
+            if(fraction.isPresent()){
+                double candidate=fraction.getAsDouble();
+                if(candidate<nearest-RAY_TIE_EPSILON||
+                    Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
+                        (selectedId==null||preferRayCandidate(part.id(),selectedId))){
+                    nearest=candidate;
+                    selectedRegion=null;
+                    selectedId=part.id();
+                }
             }
         }
         if(selectedId==null)return Optional.empty();
