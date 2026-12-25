@@ -37,7 +37,7 @@ This is the primary server-side entity and the largest logic concentration in th
 
 **Single physical head collider**
 
-The active Forge port keeps Raymond as one root entity and exposes no `PartEntity` children. `AnatomyPose` resolves 19 independent region OBBs for damage validation and arrow attachment. The root entity AABB is the broad-phase envelope around the full anatomy. Exact player melee/projectile queries use the nearest intersected region OBB; hard block sweeps use only the four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`). Neck, torso, waist, arms, and legs remain damage-only / soft pose regions and never block terrain.
+The active Forge port keeps Raymond as one root entity and exposes no `PartEntity` children. `AnatomyPose` resolves 19 primary region OBBs, 15 built-in facial component hit shapes, 12 claw hit shapes, and registered procedural parts. Exact player melee/projectile queries resolve the nearest intersected part geometry. The ordinary root AABB is a non-authoritative engine envelope; culling and pick bounds expand to cover the full solved anatomy. Hard block sweeps use only the four primary head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`) plus explicitly registered skull-descendant procedural colliders. Neck, torso, waist, limbs, facial details and claws remain soft and never block terrain.
 
 - encounter and behavior state;
 - target validation and target selection;
@@ -115,7 +115,7 @@ Advances per-frame sensory attention, selected-player gaze, remembered search di
 
 **`SkinFaceRenderer.java`**
 
-Builds the skull, muzzle, bridge, jaw, teeth, fringe and tuft from the face pose already solved by `Skin`. It does not calculate gaze, choose a jaw angle, or own clearance; all part submission still flows through `SkinMeshRenderer`.
+Builds the skull, muzzle, bridge, jaw, teeth, fringe and tuft from the face pose already solved by `Skin`. The muzzle, bridge and jaw use the same component transforms consumed by `AnatomyPose`, including the full jaw hinge rotation. It does not calculate gaze, choose a jaw angle, or own clearance; all part submission still flows through `SkinMeshRenderer`.
 
 **`SkinKinematics.java`**
 
@@ -172,9 +172,9 @@ The sound bank is expressive but larger than the intended compact Raymond sound 
 
 ### 1. Single head collider is implemented; live engine integration remains open
 
-The active Forge branch uses one normal Hunter root entity with 19 independent anatomical damage OBBs and no child entities. Its root AABB is a broad-phase envelope around those regions. The entity disables vanilla body-box collision and performs block movement through the swept narrow-phase tests of the four separate head-region OBBs. Neck, torso, waist and limb OBBs remain valid damage targets but are excluded from hard world collision.
+The active Forge branch uses one normal Hunter root entity with 19 primary region OBBs, 15 built-in facial component hit shapes, 12 claw hit shapes, and a server-side registry for additional procedural parts. The ordinary root AABB remains the engine-compatible service box and has no authority to confirm hits or block terrain. `getBoundingBoxForCulling()` and `getPickRadius()` account for anatomy outside those service dimensions. The entity disables vanilla body-box collision and performs block movement through swept narrow-phase tests of the four separate primary head-region OBBs and any explicitly registered skull-descendant procedural colliders. Soft body, face-detail and claw geometry remains non-blocking.
 
-The stored root AABB is now the world-space envelope of the head OBB rather than the posture-sized body box. Fluid checks and solid-block movement use the same head geometry. Live client/server verification is still required for player targeting, entity pushes, navigation, chunk tracking and multiplayer behavior.
+Fluid checks and solid-block movement use the same head geometry. Live client/server verification is still required for ordinary targeting, entity pushes, navigation, chunk tracking and multiplayer behavior.
 
 ### 2. Body pose is coupled, but the full contact solver is unfinished
 
@@ -184,11 +184,11 @@ This is not yet a complete planted-limb / support-contact solver. Limb constrain
 
 ### 3. Obstacle jump is landing-driven; live animation calibration remains open
 
-`ObstacleJump` is separate from combat `Pounce`. It accepts only low obstructions whose entry face is 2–9 blocks ahead, solves a ballistic trajectory and a supported landing, and validates every swept segment against the four separate head-region OBBs. Flight has no fixed-duration exit. The throw action clears only after descending onto block support; the existing procedural throw pose is held until then and recovers afterward. Forge GameTests cover the candidate arc and controller landing transition; a live client playtest is still required for animation and feel.
+`ObstacleJump` is separate from combat `Pounce`. It measures the unsupported floor interval from the actual takeoff support boundary to the opposite landing support boundary and accepts only a 2–9-block gap. It solves a bounded ballistic trajectory, requires a supported landing footprint, and validates the swept head path against blocks, fluids, unloaded areas and the world border. Flight has no fixed-duration exit. The throw action clears only after descending onto block support; the existing procedural throw pose is held until then and recovers afterward. Forge GameTests cover the width boundaries and controller flights; live AI selection and client animation still require in-game validation.
 
 ### 4. Physical collision uses one head OBB, not anatomy-part entities
 
-The production Hunter is one root entity with 19 separate damage OBBs. Only the four head-region OBBs participate in hard world collision; all other regions are damage-only and cannot block movement. No `PartEntity` children or multipart probe are used. The root AABB is the broad-phase envelope around the complete rig.
+The production Hunter is one root entity with 19 primary region OBBs, 15 facial mesh hit shapes, 12 claw hit shapes and additional registered procedural parts. Only the four primary head-region OBBs and explicitly collidable skull descendants participate in hard world collision; all other geometry remains damage-only / soft. No `PartEntity` children or multipart probe are used. The root AABB is a non-authoritative service envelope; anatomy-aware culling/pick bounds provide the broad phase.
 
 A real connected remote client must still verify the ordinary targeting and attack path against the single root entity, as well as tracking and collision behavior in a live world.
 
@@ -215,7 +215,7 @@ The target structure should separate responsibilities without replacing working 
 | Surface navigation | support graph and route decisions | attack damage |
 | Locomotion controller | movement, posture, jump execution | sound asset licensing |
 | Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
-| Collision model | 19 region damage OBBs; four separate head OBBs for hard world collision | Forge multipart child entities or soft-body block blockers |
+| Collision model | 19 primary regions + 15 face parts + 12 claws + registered procedural parts; four primary head OBBs for hard world collision | Forge multipart child entities, root-AABB hit confirmation, or soft-body block blockers |
 | Direct-hit validation | server-side head OBB tests with block occlusion | per-limb / torso target volumes |
 | Soft anatomy constraints | non-blocking neck, torso and appendage pose constraints | world-blocking collision or damage targets |
 | Renderer | client interpolation and mesh presentation | authoritative AI or damage |
