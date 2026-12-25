@@ -67,6 +67,18 @@ final class AnatomyCollision {
             firstContact(startPose,requestedEnd,obstacles));
     }
 
+    static Contact firstHeadContact(Level level,Entity entity,AnatomyPose startPose,
+                                     AnatomyPose endPose){
+        if(level==null||entity==null||startPose==null||endPose==null)
+            throw new IllegalArgumentException("Head contact query requires complete poses and world");
+        Optional<AABB> broad=startPose.sweptHeadBounds(endPose);
+        if(broad.isEmpty())return null;
+        AABB bounds=broad.get();
+        if(!level.getWorldBorder().isWithinBounds(bounds)||!loaded(level,bounds))
+            return new Contact(null,bounds);
+        return firstContact(startPose,endPose,blockShapes(level,entity,bounds));
+    }
+
     private static Contact firstContact(AnatomyPose startPose,AnatomyPose endPose,
                                         List<AABB> obstacles){
         for(AnatomyRegion region:SOLID_HEAD){

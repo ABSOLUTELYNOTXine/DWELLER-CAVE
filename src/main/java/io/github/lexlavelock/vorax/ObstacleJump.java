@@ -36,6 +36,9 @@ record ObstacleJump(
     }
 
     record Result(ObstacleJump plan, String rejection) {}
+    private record ArcCheck(boolean clear,double blockedAt,
+                            AnatomyCollision.Contact contact,String condition,
+                            double apex) {}
 
     double flightTime() {
         double discriminant = launchVelocity.y * launchVelocity.y -
@@ -154,6 +157,7 @@ record ObstacleJump(
             return reject("landing-height-outside-safe-gap-range");
 
         boolean ballisticRangeAvailable = false;
+        ArcCheck closestClearance=null;
         BlockPos takeoffCell = BlockPos.containing(start.add(direction.scale(gapStart)));
         BlockPos landingCell = BlockPos.containing(finish.x, finish.y - 1.0e-4, finish.z);
 
@@ -179,14 +183,26 @@ record ObstacleJump(
                 start, finish, takeoffCell.immutable(), landingCell.immutable(),
                 gapWidth, launchVelocity, candidate
             );
-            if (clearArc(hunter, plan, flightTime))
+            ArcCheck clearance=clearArc(hunter,plan,flightTime,candidate);
+            if(clearance.clear())
                 return new Result(plan, "accepted-gap-width-" + gapWidth +
                     "-apex-" + candidate);
+            if(closestClearance==null||clearance.blockedAt()>closestClearance.blockedAt())
+                closestClearance=clearance;
         }
 
         if (!ballisticRangeAvailable)
             return reject("gap-exceeds-bounded-jump-range");
-        return reject("no-head-clear-ballistic-arc-within-apex-limit");
+        if(closestClearance==null)
+            return reject("no-head-clear-ballistic-arc-within-apex-limit:no-candidate-tested");
+        AnatomyCollision.Contact contact=closestClearance.contact();
+        String blocker=contact==null?"none":
+            contact.region()+":"+contact.obstacle();
+        return reject("no-head-clear-ballistic-arc-within-apex-limit" +
+            ":best-apex="+closestClearance.apex()+
+            ":blocked-at-tick="+closestClearance.blockedAt()+
+            ":condition="+closestClearance.condition()+
+            ":blocker="+blocker);
     }
 
     private static Support supportAt(Hunter hunter, Vec3 point, double referenceY) {
@@ -213,14 +229,33 @@ record ObstacleJump(
         return (low + high) * .5;
     }
 
-    private static boolean clearArc(Hunter hunter, ObstacleJump plan, double flightTime) {
-        Vec3 previous = plan.at(0);
-        for (double time = .25; time < flightTime; time += .25) {
-            Vec3 next = plan.at(time);
-            if (!clear(hunter, previous, next)) return false;
-            previous = next;
+    private static ArcCheck clearArc(Hunter hunter,ObstacleJump plan,double flightTime,
+                                      double apex){
+        Vec3 previous=plan.at(0);
+        double previousTime=0;
+        AnatomyPose base=hunter.bodyPose().anatomy();
+        for(double time=.25;time<flightTime;time+=.25){
+            Vec3 next=plan.at(time);
+            AnatomyPose start=base.translated(previous.subtract(hunter.position()));
+            AnatomyPose end=base.translated(next.subtract(hunter.position()));
+            if(!clear(hunter,previous,next)){
+                AnatomyCollision.Contact contact=AnatomyCollision.firstHeadContact(
+                    hunter.level(),hunter,start,end);
+                return new ArcCheck(false,time,contact,
+                    contact==null?"fluid-border-or-unloaded":"head-geometry-contact",apex);
+            }
+            previous=next;
+            previousTime=time;
         }
-        return clear(hunter, previous, plan.end());
+        AnatomyPose start=base.translated(previous.subtract(hunter.position()));
+        AnatomyPose end=base.translated(plan.end().subtract(hunter.position()));
+        if(!clear(hunter,previous,plan.end())){
+            AnatomyCollision.Contact contact=AnatomyCollision.firstHeadContact(
+                hunter.level(),hunter,start,end);
+            return new ArcCheck(false,flightTime,contact,
+                contact==null?"fluid-border-or-unloaded":"head-geometry-contact",apex);
+        }
+        return new ArcCheck(true,flightTime,null,"clear",apex);
     }
 
     private static Result reject(String reason) {
