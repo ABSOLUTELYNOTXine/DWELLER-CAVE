@@ -55,23 +55,25 @@ jobs:
 
           $gameTestLog = Get-Content -LiteralPath $logPath -Raw
           $successMarkers = @(
-            "VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise",
-            "VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso",
-            "VORAX_GAMETEST_PASS: hunterTracksRecentBloodDamage",
-            "VORAX_GAMETEST_PASS: hunterUsesTrackedAnatomicalHitboxes",
+            "VORAX_GAMETEST_PASS: gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps",
+            "VORAX_GAMETEST_PASS: gapJumpRejectsGapWithHeadObstruction",
+            "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcrossTwoBlockGap",
+            "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcrossNineBlockGap",
+            "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
+            "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
+            "VORAX_GAMETEST_PASS: cornerPeekRejectsBrokenOcclusionAndBlockedEyeGap",
+            "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling",
+            "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveCow",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveSheep",
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",
-            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
             "VORAX_GAMETEST_PASS: hunterTraversesFloorWallAndCeilingInWorld",
             "VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy",
+            "VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso",
+            "VORAX_GAMETEST_PASS: hunterTracksRecentBloodDamage",
+            "VORAX_GAMETEST_PASS: hunterUsesTrackedAnatomicalHitboxes",
             "VORAX_GAMETEST_PASS: hunterPublishesTwelveLinkedAppendagePoses",
-            "VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise",
-            "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
-            "VORAX_GAMETEST_PASS: surfaceRouteTransitionsFloorWallCeiling",
-            "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
-            "VORAX_GAMETEST_PASS: cornerPeekRejectsBrokenOcclusionAndBlockedEyeGap",
-            "VORAX_GAMETEST_PASS: caveEchoTravelsAroundCornerButNotThroughWall"
+            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {

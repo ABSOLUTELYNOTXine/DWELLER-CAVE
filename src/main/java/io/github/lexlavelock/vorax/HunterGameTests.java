@@ -46,6 +46,12 @@ public final class HunterGameTests {
                 for(int x=4;x<4+width;x++)
                     for(int y=-3;y<=1;y++)
                         helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+                // The empty GameTest template retains surrounding cave
+                // terrain. Clear the swept head flight corridor so this
+                // boundary test measures the gap, not unrelated cave roofs.
+                for(int x=0;x<=18;x++)
+                    for(int y=2;y<=8;y++)
+                        helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
             }
         }
 

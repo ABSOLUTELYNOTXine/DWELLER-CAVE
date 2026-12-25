@@ -18,7 +18,7 @@ This division is useful: server lifecycle data is not owned by the renderer, and
 
 `Hunter` remains one root entity with no Forge child parts. `AnatomyPose` resolves 19 independent region OBBs. Player melee/projectile hit validation uses the nearest exact region; block movement uses only four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`). The root AABB is the broad-phase envelope around all 19 regions. Neck, torso, waist and appendages are damage-only / soft pose regions and never block terrain.
 
-`AnatomicalArrowAttachments` stores an accepted vanilla Arrow by UUID and the hit region's local offset and direction, saves that state with the Hunter, synchronizes the current entity-ID snapshot to clients, and releases the arrow when the Hunter is removed. The implementation is present, but the current 17 Forge GameTests do not directly cover arrow attachment, NBT restoration, pose-following, direction or release; these need dedicated automated tests. A connected remote-client playtest is also required for ordinary target selection, arrow visuals, fluid behavior and multiplayer tracking.
+`AnatomicalArrowAttachments` stores an accepted vanilla Arrow by UUID and the hit region's local offset and direction, saves that state with the Hunter, synchronizes the current entity-ID snapshot to clients, and releases the arrow when the Hunter is removed. The implementation is present, but the current 19 Forge GameTests do not directly cover arrow attachment, NBT restoration, pose-following, direction or release; these need dedicated automated tests. A connected remote-client playtest is also required for ordinary target selection, arrow visuals, fluid behavior and multiplayer tracking.
 
 ## Personality and environmental systems
 
