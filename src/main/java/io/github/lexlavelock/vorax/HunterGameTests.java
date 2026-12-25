@@ -271,7 +271,7 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 150)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapjump.automatic", timeoutTicks = 150)
     public static void hunterAutomaticallyStartsGapJumpDuringHunt(GameTestHelper helper) {
         int floorY=1;
         for(int x=0;x<=14;x++){
