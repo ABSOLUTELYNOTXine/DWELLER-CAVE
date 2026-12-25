@@ -117,7 +117,9 @@ public final class HunterGameTests {
                 for(int y=floorY+1;y<=floorY+7;y++)
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         }
-        helper.setBlock(new BlockPos(6,floorY,narrowLandingLane),Blocks.CHAIN.defaultBlockState());
+        helper.setBlock(new BlockPos(7,floorY,narrowLandingLane),
+            Blocks.CHAIN.defaultBlockState().setValue(
+                net.minecraft.world.level.block.ChainBlock.AXIS,Direction.Axis.X));
 
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
@@ -180,7 +182,7 @@ public final class HunterGameTests {
             narrowLanding.setYHeadRot(-90.0F);
             narrowLanding.setOnGround(true);
             BlockPos narrowCenter=helper.absolutePos(
-                new BlockPos(6,floorY+1,narrowLandingLane));
+                new BlockPos(7,floorY+1,narrowLandingLane));
             double centerSupport=narrowLanding.supportingSurfaceY(
                 narrowCenter.getX()+.55,narrowCenter.getZ()+.5,narrowLanding.getY());
             require(Double.isFinite(centerSupport)&&
@@ -307,7 +309,8 @@ public final class HunterGameTests {
             if(hunter.action()==Hunter.OBSTACLE_JUMP){
                 sawJump[0]=true;
                 if(!hunter.hasSupportAtAnchor())throwWhileAirborne[0]=true;
-            }else if(throwWhileAirborne[0]&&!hunter.hasSupportAtAnchor()){
+            }else if(throwWhileAirborne[0]&&!landedOnBlock[0]&&
+                    !hunter.hasSupportAtAnchor()){
                 prematureExit[0]=true;
             }
             if(hunter.action()==Hunter.LAND){
