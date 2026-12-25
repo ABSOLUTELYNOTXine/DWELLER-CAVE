@@ -1,0 +1,114 @@
+package io.github.lexlavelock.vorax;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.joml.Quaternionf;
+
+/** Shared geometry and transforms for independently rendered facial components. */
+final class AnatomyMeshCatalog {
+    private static final double TEXEL=AnatomyGeometry.TEXEL;
+    private static final double SOCKET_X=2*TEXEL;
+    private static final double SOCKET_Y=.5*TEXEL;
+    private static final double EYE_DEPTH=.3343;
+
+    record Component(String id,String parentId,AnatomyGeometry.Shape geometry,
+                     Vec3 offsetFromSkull,Quaternionf orientationFromSkull,
+                     boolean cutout,boolean eye){
+        Component{
+            if(id==null||id.isBlank()||parentId==null||geometry==null||
+                offsetFromSkull==null||orientationFromSkull==null)
+                throw new IllegalArgumentException("Incomplete anatomy mesh component");
+            if(!Double.isFinite(offsetFromSkull.x)||!Double.isFinite(offsetFromSkull.y)||
+                !Double.isFinite(offsetFromSkull.z))
+                throw new IllegalArgumentException("Non-finite anatomy mesh offset");
+            orientationFromSkull=new Quaternionf(orientationFromSkull).normalize();
+        }
+        @Override public Quaternionf orientationFromSkull(){
+            return new Quaternionf(orientationFromSkull);
+        }
+    }
+
+    private AnatomyMeshCatalog(){}
+
+    static boolean isReserved(String id){
+        if(id==null)return false;
+        for(Component component:face(.065,.16))if(component.id().equals(id))return true;
+        return false;
+    }
+
+    static List<Component> face(double gape,double fringeAngle){
+        if(!Double.isFinite(gape)||gape<0||gape>1.12||
+            !Double.isFinite(fringeAngle)||fringeAngle<0||fringeAngle>1.55)
+            throw new IllegalArgumentException("Invalid articulated face pose");
+        ArrayList<Component> result=new ArrayList<>(15);
+        Vec3 muzzle=new Vec3(0,-2.0/12.0,7.0/12.0);
+        double upperWidth=2.5+1.0/64.0,lowerWidth=2.5-1.0/64.0;
+
+        add(result,"upper_front_teeth","muzzle",AnatomyGeometry.UPPER_FRONT,
+            muzzle.add(0,-(TEXEL+AnatomyGeometry.UPPER_FRONT.height()*.5),3*TEXEL),
+            new Quaternionf(),true,false);
+        for(int sign:new int[]{-1,1})
+            add(result,sign<0?"upper_left_side_teeth":"upper_right_side_teeth","muzzle",
+                AnatomyGeometry.UPPER_SIDE,
+                muzzle.add(sign*upperWidth*TEXEL,-(TEXEL+AnatomyGeometry.UPPER_SIDE.height()*.5),0),
+                new Quaternionf().rotationY((float)-Math.PI*.5),true,false);
+
+        Quaternionf halfJaw=new Quaternionf().rotationX((float)(gape*.5));
+        Vec3 jawPivot=new Vec3(0,-3.0/12.0,-2.0/12.0);
+        Vec3 mouthOffset=jawPivot.add(rotate(halfJaw,new Vec3(0,0,(1+.49*gape)/12.0)));
+        add(result,"mouth","skull",AnatomyGeometry.MOUTH,mouthOffset,halfJaw,false,false);
+
+        for(int edge=0;edge<4;edge++){
+            Quaternionf radial=new Quaternionf().rotationZ((float)(Math.PI*.5*edge));
+            Quaternionf toothJoint=new Quaternionf().rotationX((float)(Math.PI*.5));
+            Vec3 toothLocal=rotate(radial,new Vec3(-.5*TEXEL,TEXEL,
+                AnatomyGeometry.MOUTH.depth()*.5+TEXEL*.5));
+            add(result,"throat_tooth_"+edge,"mouth",AnatomyGeometry.INNER_TOOTH,
+                mouthOffset.add(rotate(halfJaw,toothLocal)),
+                new Quaternionf(halfJaw).mul(radial).mul(toothJoint),true,false);
+        }
+
+        Quaternionf fullJaw=new Quaternionf().rotationX((float)gape);
+        Vec3 jawOffset=jawPivot.add(rotate(fullJaw,new Vec3(0,-1.0/12.0,5.5/12.0)));
+        add(result,"lower_front_teeth","jaw",AnatomyGeometry.LOWER_FRONT,
+            jawOffset.add(rotate(fullJaw,new Vec3(0,
+                TEXEL+AnatomyGeometry.LOWER_FRONT.height()*.5,5.5*TEXEL))),
+            fullJaw,true,false);
+        for(int sign:new int[]{-1,1})
+            add(result,sign<0?"lower_left_side_teeth":"lower_right_side_teeth","jaw",
+                AnatomyGeometry.LOWER_SIDE,
+                jawOffset.add(rotate(fullJaw,new Vec3(sign*lowerWidth*TEXEL,
+                    TEXEL+AnatomyGeometry.LOWER_SIDE.height()*.5,0))),
+                new Quaternionf(fullJaw).rotateY((float)-Math.PI*.5),true,false);
+
+        Quaternionf fringeRotation=new Quaternionf().rotationX((float)fringeAngle);
+        Vec3 fringeOffset=jawOffset.add(rotate(fullJaw,
+            new Vec3(0,-.6/12.0,4.25/12.0).add(
+                rotate(fringeRotation,new Vec3(0,-2.0/12.0,0)))));
+        Quaternionf fringeOrientation=new Quaternionf(fullJaw).mul(fringeRotation).normalize();
+        add(result,"fringe","jaw",AnatomyGeometry.FRINGE,
+            fringeOffset,fringeOrientation,true,false);
+        Vec3 tuftOffset=fringeOffset.add(rotate(fringeOrientation,new Vec3(.18/12.0,0,-.6/12.0)));
+        Quaternionf tuftOrientation=new Quaternionf(fringeOrientation)
+            .rotateY((float)(Math.PI*.5)).normalize();
+        add(result,"tuft","fringe",AnatomyGeometry.TUFT,tuftOffset,tuftOrientation,true,false);
+
+        add(result,"left_eye","skull",AnatomyGeometry.EYE,
+            new Vec3(-SOCKET_X,SOCKET_Y,EYE_DEPTH),new Quaternionf(),false,true);
+        add(result,"right_eye","skull",AnatomyGeometry.EYE,
+            new Vec3(SOCKET_X,SOCKET_Y,EYE_DEPTH),new Quaternionf(),false,true);
+        return List.copyOf(result);
+    }
+
+    private static void add(List<Component> result,String id,String parent,
+                            AnatomyGeometry.Shape geometry,Vec3 offset,
+                            Quaternionf orientation,boolean cutout,boolean eye){
+        result.add(new Component(id,parent,geometry,offset,orientation,cutout,eye));
+    }
+
+    static Vec3 rotate(Quaternionf rotation,Vec3 value){
+        org.joml.Vector3f transformed=rotation.transform(new org.joml.Vector3f(
+            (float)value.x,(float)value.y,(float)value.z));
+        return new Vec3(transformed.x,transformed.y,transformed.z);
+    }
+}
