@@ -40,6 +40,12 @@ public final class HunterGameTests {
                     helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
                 for(int x=4+width;x<=18;x++)
                     helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                // The empty template does not clear natural terrain outside
+                // its footprint. Remove the entire tested gap below the ledge
+                // so underground stone cannot silently bridge the opening.
+                for(int x=4;x<4+width;x++)
+                    for(int y=-3;y<=1;y++)
+                        helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
             }
         }
 
@@ -54,22 +60,6 @@ public final class HunterGameTests {
                 hunter.setOnGround(true);
 
                 BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
-                BlockPos farFloor=helper.absolutePos(new BlockPos(4+width,1,lane));
-                double farSupport=hunter.supportingSurfaceY(farFloor.getX()+.5,farFloor.getZ()+.5,hunter.getY()+.10);
-                double[] sampleX={hunter.getX()+.5,hunter.getX()+1.0,
-                    hunter.getX()+4.0,hunter.getX()+8.0,hunter.getX()+9.0,hunter.getX()+9.5};
-                StringBuilder supportTrace=new StringBuilder();
-                for(double x:sampleX){
-                    BlockPos sample=BlockPos.containing(x,hunter.getY()-1.0,hunter.getZ());
-                    supportTrace.append(" x=").append(x)
-                        .append(" block=").append(hunter.level().getBlockState(sample))
-                        .append(" support=").append(hunter.supportingSurfaceY(x,hunter.getZ(),hunter.getY()+.10));
-                }
-                LOGGER.info("GAP_TEST width={} start={} destination={} farFloor={} levelState={} farSupport={} routeDistance={} samples={}",
-                    width,hunter.position(),destination,farFloor,
-                    hunter.level().getBlockState(farFloor),farSupport,
-                    destination.getCenter().subtract(hunter.position()).multiply(1,0,1).horizontalDistance(),
-                    supportTrace);
                 ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
                 boolean inRange=width>=2&&width<=9;
                 if(inRange){
@@ -99,6 +89,9 @@ public final class HunterGameTests {
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
         for(int x=6;x<=12;x++)for(int z=2;z<=10;z++)
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        // Clear natural underground terrain below the two-block opening.
+        for(int x=4;x<=5;x++)for(int y=-3;y<=1;y++)for(int z=2;z<=10;z++)
+            helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,6));
         hunter.setNoGravity(true);
