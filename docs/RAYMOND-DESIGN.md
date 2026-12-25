@@ -6,7 +6,7 @@ Raymond is the working design codename for the Cave Dweller developed in DWELLER
 
 ## Anatomy and authoritative pose
 
-The procedural model has a head assembly (skull, muzzle, bridge, jaw and mouth), neck, torso, waist, two arms and two legs, plus details such as teeth, fringe, tufts and claws. The current `AnatomyGeometry` / `AnatomyRegion` / `AnatomyPose` implementation manually defines only 19 logical region OBBs from shared dimensions. It is an incomplete baseline: it does not yet automatically register every rendered detail or arbitrary runtime-created model part.
+The procedural model has a head assembly (skull, muzzle, bridge, jaw and mouth), neck, torso, waist, two arms and two legs, plus teeth, eyes, fringe, tufts and claws. The current pose publishes 19 primary logical region OBBs, 15 independently tracked facial mesh components, and 12 individual claws. `AnatomyPartRegistry` supports additional server-registered procedural parts with parent transforms and lifecycle removal. The remaining gap is a fully generic renderer-owned model-part graph: the primary region enum and built-in component catalogues are still declared explicitly rather than being emitted automatically by one universal model-part lifecycle.
 
 The approved target is a model-part geometry registry: every rendered part owns a hit shape derived from its actual mesh geometry and the same hierarchical transform used to render it. Cuboids use their exact oriented geometry; irregular meshes need matching narrow-phase geometry, not an enclosing AABB. Procedural parts are registered on creation and unregistered on removal. This registry replaces parallel hand-maintained region/shape/offset lists. Do not reintroduce `PartEntity` children or a multipart probe. Only actual head geometry participates in hard world-block collision; other parts remain soft for locomotion.
 
@@ -16,9 +16,9 @@ The body simulation has bounded inertia and kinematic appendage poses. It is not
 
 ## Collision and damage contract
 
-Raymond is one `Hunter` root entity. `AnatomyPose` supplies 19 independent oriented region OBBs; direct player melee and projectile hit validation select the nearest intersected region and reject block-occluded hits. The vanilla root AABB is retained only as a non-authoritative engine envelope. It cannot confirm hits, block terrain, clip movement or substitute for an anatomical shape.
+Raymond is one `Hunter` root entity. `AnatomyPose` supplies 19 primary oriented region OBBs, 15 facial component hit shapes, 12 claw hit shapes, and registered procedural part shapes. Direct player melee and projectile hit validation select the nearest intersected part and reject block-occluded hits. The vanilla root AABB is retained only as a non-authoritative engine envelope; anatomy-aware culling/pick bounds provide the broad phase. It cannot confirm hits, block terrain, clip movement or substitute for an anatomical shape.
 
-`AnatomyCollision` must sweep actual head-part geometry against voxel collision shapes and resolve the longest safe movement prefix. The other 15 region OBBs remain damage-only / soft pose geometry: they are valid hit targets but cannot veto movement because of solid terrain. No Forge multipart child entities are used.
+`AnatomyCollision` must sweep actual head-part geometry against voxel collision shapes and resolve the longest safe movement prefix. Non-head primary OBBs, facial details and claws remain soft pose/damage geometry: they are valid hit targets but cannot veto movement because of solid terrain. Only explicitly registered procedural parts attached beneath the skull may opt into hard world collision. No Forge multipart child entities are used.
 
 Vanilla arrows accepted by the head hit resolver are attached in the solved anatomy frame. `AnatomicalArrowAttachments` saves the arrow UUID, region key, local offset and local direction; the synchronized snapshot lets clients follow the current pose. Attached arrows are non-physical while embedded and are released when the parent is removed. This does not create independent body-part damage volumes.
 
@@ -67,7 +67,7 @@ Third-party audio redistribution rights remain a separate release gate. A passin
 | AI decisions and phase transitions | Server |
 | Route planning and movement decisions | Server |
 | Body simulation and authoritative segment transforms | Server |
-| 19-region damage hitboxes; four head-region world colliders | Server |
+| 19 primary region OBBs, 15 facial mesh parts, 12 claws, procedural parts; four primary head-region world colliders | Server |
 | Rendering, interpolation and visual smoothing | Client |
 | Audio playback and mouth presentation | Client, driven by synchronized cue state |
 | Soft anatomical constraints | Body simulation |
