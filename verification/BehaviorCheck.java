@@ -423,6 +423,15 @@ public final class BehaviorCheck {
         List<AnatomyMeshCatalog.AppendageComponent> claws=AnatomyMeshCatalog.appendageNails();
         require(claws.size()==12,
             "The solved renderer graph must carry all twelve appendage claw components.");
+        for(String padId:List.of("left_foot","right_foot","left_palm","right_palm")){
+            List<String> indexedChildren=AnatomyModelCatalog.children(padId).stream()
+                .map(AnatomyModelCatalog.Definition::id).sorted().toList();
+            List<String> expectedChildren=claws.stream()
+                .filter(claw->padId.equals(claw.parentId()))
+                .map(AnatomyMeshCatalog.AppendageComponent::id).sorted().toList();
+            require(expectedChildren.size()==3&&indexedChildren.equals(expectedChildren),
+                "The canonical parent index must expose exactly the three claw mesh children of "+padId);
+        }
         for(AnatomyMeshCatalog.AppendageComponent claw:claws){
             AnatomyRegion parentRegion=AnatomyRegion.fromKey(claw.parentId());
             require(parentRegion!=null,
