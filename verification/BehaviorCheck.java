@@ -845,12 +845,14 @@ public final class BehaviorCheck {
 
         Vec3 suspension=new Vec3(.04,.13,-.08);
         BodyPose suspended=aimed.withHeadCenter(aimed.head().localCenter().add(suspension));
+        Vec3 expectedHeadAnchorShift=suspended.headAnchorLocal()
+            .subtract(aimed.headAnchorLocal());
         require(suspended.head().localCenter().distanceTo(
                 aimed.head().localCenter().add(suspension))<1.0e-9&&
                 suspended.anatomy().require(AnatomyRegion.SKULL).worldCenter().distanceTo(
                     aimed.anatomy().require(AnatomyRegion.SKULL).worldCenter().add(
-                        frame.vectorToWorld(suspension)))<1.0e-6,
-            "Server head suspension must move the rendered skull and its hitbox by the same support-frame displacement");
+                        frame.vectorToWorld(expectedHeadAnchorShift)))<1.0e-6,
+            "Server head suspension must move the rendered skull and its hitbox through the same parent-joint transforms");
     }
 
     private static void checkGapFootfallKinematics(){
