@@ -301,12 +301,6 @@ final class AnatomyPose {
         return AnatomyKinematics.orientationAlongY(start,end,fallback);
     }
 
-    private static Vec3 rotate(Quaternionf rotation,Vec3 value){
-        Vector3f transformed=rotation.transform(new Vector3f(
-            (float)value.x,(float)value.y,(float)value.z));
-        return new Vec3(transformed.x,transformed.y,transformed.z);
-    }
-
     private static Quaternionf copyNormalized(Quaternionf value){
         if(value==null||!Float.isFinite(value.x)||!Float.isFinite(value.y)||
             !Float.isFinite(value.z)||!Float.isFinite(value.w))
