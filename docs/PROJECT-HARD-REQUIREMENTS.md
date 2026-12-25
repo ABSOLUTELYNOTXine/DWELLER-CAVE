@@ -54,7 +54,7 @@ Procedural part lifecycle is automatic:
 
 Ray picking, melee/projectile validation, swept movement and embedded-arrow attachment use the registered per-part geometry and resolve the nearest actual part. Broad-phase bounds may reduce candidate work, but an AABB test can never be the final proof of a hit or collision.
 
-The current fixed `AnatomyRegion` enum and 19 OBBs are **not yet sufficient**. They omit some rendered details and cannot automatically register arbitrary runtime-created parts. Treat them as an existing baseline to be replaced by a real model-part registry, not as completion of this requirement.
+The current implementation is beyond the original fixed 19-OBB baseline: it resolves 19 primary region OBBs, 15 separately tracked facial mesh components, 12 individual claw hit shapes, and a server-authoritative registry for additional procedural parts. These built-in catalogues and the runtime registry have geometry, parent transforms, hit queries, synchronization and lifecycle coverage; movement and ballistic clearance consume the merged `Hunter.anatomyPose()` snapshot. This still does **not** complete the requirement above: the primary region enum and built-in component catalogues remain explicitly declared rather than being emitted automatically by one universal renderer-owned model-part lifecycle. Keep the generic model-part graph as outstanding work. Do not treat the existing catalogues as a waiver for arbitrary future renderer-created parts.
 
 ## 4. Vanilla entity AABB is non-authoritative
 
