@@ -297,8 +297,7 @@ final class AnatomyPose {
                 AnatomyMeshCatalog.appendageNails()){
             AnatomyRegion parentRegion=AnatomyRegion.fromKey(component.parentId());
             PartPose parent=parentRegion==null?null:regions.get(parentRegion);
-            if(parent==null)
-                throw new IllegalStateException("Missing appendage mesh parent: "+component.parentId());
+            if(parent==null)continue;
             Vec3 localCenter=parent.resolvedLocalCenter().add(
                 rotate(parent.localOrientation(),component.offsetFromPad()));
             Quaternionf localOrientation=new Quaternionf(parent.localOrientation())
