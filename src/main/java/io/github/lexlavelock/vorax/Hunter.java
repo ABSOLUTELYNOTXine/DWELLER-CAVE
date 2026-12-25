@@ -740,10 +740,17 @@ public final class Hunter extends Monster {
 
     String locomotionDebug(){
         int support=goal==null?-1:new Surface(level()).support(goal);
-        return "tick="+tickCount+" body="+body()+" size="+getBbWidth()+"x"+getBbHeight()+
+        boolean aligned=goal!=null&&headAlignedForJump(Vec3.atCenterOf(goal));
+        return "tick="+tickCount+" body="+body()+" action="+action()+
+            " size="+getBbWidth()+"x"+getBbHeight()+
             " goal="+goal+" targetSupport="+support+" aim="+aim()+" planned="+planned+" edge="+edge+
             " next="+path.peekFirst()+" remainingSteps="+path.size()+" connected="+connected+
             " visible="+visible+" blockPos="+blockPosition()+" intent="+intent+
+            " onGround="+onGround()+" stable="+stable()+" upright="+upright()+
+            " anchorSupport="+hasSupportAtAnchor()+" headAligned="+aligned+
+            " yaw="+getYRot()+" headYaw="+getYHeadRot()+" side="+side()+
+            " grade="+grade()+" entry="+entry()+" bracing="+bracing()+
+            " jumpCooldown="+Math.max(0,nextObstacleJump-tickCount)+
             " headRequested="+lastHeadRequested+" headAllowed="+lastHeadAllowed+
             " headActual="+lastHeadActual+" headContact="+lastHeadContact+
             " stalls="+stalls+" blocked="+blockedRouteTicks+
