@@ -146,6 +146,13 @@ final class AnatomyMeshCatalog {
         return List.copyOf(result);
     }
 
+    static boolean isOverlay(String id){
+        if(id==null||id.isBlank())return false;
+        for(Component component:face(.065,.16))
+            if(component.id().equals(id))return component.cutout()||component.eye();
+        return false;
+    }
+
     static List<AppendageComponent> appendageNails(){
         return APPENDAGE_NAILS;
     }
