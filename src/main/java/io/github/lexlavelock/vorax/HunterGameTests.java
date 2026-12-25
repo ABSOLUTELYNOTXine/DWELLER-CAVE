@@ -1385,10 +1385,17 @@ public final class HunterGameTests {
             require(expectedHit!=null&&"runtime_arrow_target".equals(expectedHit.partId()),
                 "The arrow fixture ray must resolve the isolated registered anatomical part.");
 
+            for(int sample=0;sample<=32;sample++){
+                Vec3 point=start.lerp(end,sample/32.0);
+                BlockPos cell=BlockPos.containing(point);
+                helper.getLevel().setBlock(cell,Blocks.AIR.defaultBlockState(),3);
+            }
             net.minecraft.world.entity.projectile.Arrow arrow=helper.spawn(
-                EntityType.ARROW,new BlockPos(4,2,4));
+                EntityType.ARROW,BlockPos.containing(start));
             arrow.setPos(start.x,start.y,start.z);
             arrow.setDeltaMovement(direction.scale(2));
+            require(Encounter.clear(helper.getLevel(),start,expectedHit.point(),arrow),
+                "The projectile fixture's direct anatomical ray must not be occluded by world blocks.");
             float beforeHealth=hunter.getHealth();
             require(hunter.hurt(helper.getLevel().damageSources().arrow(arrow,null),1.0F),
                 "A projectile DamageSource must pass the server-side anatomical hit resolver.");
