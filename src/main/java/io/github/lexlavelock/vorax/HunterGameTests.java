@@ -85,6 +85,10 @@ public final class HunterGameTests {
                 hunter.setYHeadRot(-90.0F);
                 hunter.setOnGround(true);
 
+                require(Math.abs(ObstacleJump.landingFootprintRadius(hunter)-
+                        hunter.getBbWidth()*.5)<1.0e-9,
+                    "Gap landing must use the full current entity width, not a reduced visual sample radius.");
+
                 for(int x=4;x<4+width;x++){
                     BlockPos column=helper.absolutePos(new BlockPos(x,floorY+1,lane));
                     double residualSupport=hunter.supportingSurfaceY(
@@ -106,7 +110,10 @@ public final class HunterGameTests {
                 if(inRange){
                     require(attempt.plan()!=null,
                         width+"-block gap must be jumpable: "+attempt.rejection());
-                    require(Math.abs(attempt.plan().gapWidth()-width)<.02,
+                    require(attempt.plan().gapWidth()>=2.0&&attempt.plan().gapWidth()<=9.0,
+                        "Accepted gap width must stay strictly inside the inclusive 2–9 block range: "+
+                            attempt.plan().gapWidth());
+                    require(Math.abs(attempt.plan().gapWidth()-width)<1.0e-5,
                         "Measured unsupported distance must equal the actual "+width+
                             "-block gap: "+attempt.plan().gapWidth()+
                             ", takeoff="+attempt.plan().takeoffEdge()+
