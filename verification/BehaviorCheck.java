@@ -832,6 +832,25 @@ public final class BehaviorCheck {
             .require(AnatomyRegion.SKULL).localOrientation();
         require(Math.abs(Math.abs(expectedOrientation.dot(anatomyOrientation))-1)<1.0e-5,
             "The rendered head and skull hitbox must share the same torso-neck-head orientation chain");
+
+        double aimYaw=.73,aimPitch=-.31,aimRoll=.12;
+        BodyPose aimed=tracked.withHeadAim(aimYaw,aimPitch,aimRoll);
+        org.joml.Quaternionf expectedAim=new org.joml.Quaternionf(torsoOrientation)
+            .mul(neckOrientation).mul(tracked.head().localOrientation())
+            .rotateY((float)aimYaw).rotateX((float)aimPitch).rotateZ((float)aimRoll).normalize();
+        org.joml.Quaternionf aimedAnatomy=aimed.anatomy()
+            .require(AnatomyRegion.SKULL).localOrientation();
+        require(Math.abs(Math.abs(expectedAim.dot(aimedAnatomy))-1)<1.0e-5,
+            "Server head yaw, pitch and roll must be part of the same orientation used by the skull hitbox.");
+
+        Vec3 suspension=new Vec3(.04,.13,-.08);
+        BodyPose suspended=aimed.withHeadCenter(aimed.head().localCenter().add(suspension));
+        require(suspended.head().localCenter().distanceTo(
+                aimed.head().localCenter().add(suspension))<1.0e-9&&
+                suspended.anatomy().require(AnatomyRegion.SKULL).worldCenter().distanceTo(
+                    aimed.anatomy().require(AnatomyRegion.SKULL).worldCenter().add(
+                        frame.vectorToWorld(suspension)))<1.0e-6,
+            "Server head suspension must move the rendered skull and its hitbox by the same support-frame displacement");
     }
 
     private static void checkGapFootfallKinematics(){

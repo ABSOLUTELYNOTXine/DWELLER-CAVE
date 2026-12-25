@@ -122,6 +122,36 @@ final class BodyPose {
         );
     }
 
+    BodyPose withHeadCenter(Vec3 center){
+        if(center==null||!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))
+            throw new IllegalArgumentException("Invalid solved head center");
+        return new BodyPose(frame,torso,neck,
+            new Segment(center,head.radius(),head.localRotation()),appendages,jawHinge);
+    }
+
+    BodyPose withHeadAim(double yaw,double pitch,double roll){
+        if(!Double.isFinite(yaw)||!Double.isFinite(pitch)||!Double.isFinite(roll))
+            throw new IllegalArgumentException("Invalid solved head aim");
+        Quaternionf aim=new Quaternionf()
+            .rotateY((float)Math.max(-2.09439510239,Math.min(2.09439510239,yaw)))
+            .rotateX((float)Math.max(-.78,Math.min(.78,pitch)))
+            .rotateZ((float)Math.max(-.78,Math.min(.78,roll)));
+        Quaternionf orientation=head.localOrientation().mul(aim).normalize();
+        return new BodyPose(frame,torso,neck,
+            new Segment(head.localCenter(),head.radius(),rotationVector(orientation)),
+            appendages,jawHinge);
+    }
+
+    private static Vec3 rotationVector(Quaternionf orientation){
+        Quaternionf q=new Quaternionf(orientation).normalize();
+        if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);
+        double w=Math.max(-1,Math.min(1,q.w));
+        double angle=2*Math.acos(w);
+        double sine=Math.sqrt(Math.max(0,1-w*w));
+        if(angle<1.0e-7||sine<1.0e-7)return Vec3.ZERO;
+        return new Vec3(q.x/sine*angle,q.y/sine*angle,q.z/sine*angle);
+    }
+
     double jawHinge(){return jawHinge;}
     Map<AnatomyRegion,MeshPose> appendages(){return appendages;}
 

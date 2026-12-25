@@ -885,16 +885,8 @@ final class Skin extends EntityRenderer<Hunter> {
             &&m.bite==0&&m.work<.01&&m.low<.02&&m.brace<.06&&m.catchWall==0&&h.deathTime==0;
         m.rawLevel=target;
         float step=h.grade()!=0||Math.abs(m.pos.y-h.yo)>.014?1:m.slope;
-        m.stepWeight=carryHead?Math.max(step,Mth.approach(m.stepWeight,step,.110f*dt)):0;
-        skull=m.head.suspend(skull,neck,target,m.stepWeight,dt,carryHead);
         boolean drawn=false;
         matrix.pushPose();matrix.translate(skull.x,skull.y,skull.z);
-        m.headTilt=(1-.94f*m.slot)*Mth.clamp(m.tilt+.028f*m.breathing
-            +(.175f+.099f*(walking+sprint))*m.jerk+.061f*(walking+sprint)*sin(s-1.06),-.7853982f,.7853982f);
-        m.headTilt=Mth.lerp(leanWeight,m.headTilt,-.31f*Math.signum(peek)+.016f*m.shift);
-        if(m.action==Hunter.MAUL)m.headTilt=Mth.lerp(m.force,m.headTilt,h.swingSide()*(.71f-.29f*m.follow));
-        m.headTilt+=m.slot*(.095f*cant+.066f*m.restSide+.102f*m.jerk);
-        m.headYaw=(1-.86f*m.slot)*Mth.clamp(m.neckYaw+.134f*m.jerk+.023f*run*sin(s)+.17f*sniff*sin(t*.23)+.42f*listen*h.listenSide(),-2.0943952f,2.0943952f);
         // Lift the upper jaw and project the throat as it opens. Looking
         // down from full height must not drive the lower jaw into the ribs.
         float bow=Mth.lerp(scream,(.176f+m.neckPitch)*(1-.83f*c),-.055f+.12f*m.neckPitch);
@@ -908,13 +900,10 @@ final class Skin extends EntityRenderer<Hunter> {
         if(m.action==Hunter.SNAP)gape=.036f+(.83f-.49f*m.slot)*m.snapOpen+.06f*(1-m.snapDrive);
         gape=Mth.lerp(m.feeding,gape,.035f+m.chewing);
         if(m.action==Hunter.MAUL)gape=Mth.lerp(m.force,gape,.025f+1.08f*Stride.ease((.8f-out)/3.5f));
-        m.headYaw*=1-m.feeding;
         chinPitch=Mth.lerp(m.feeding,chinPitch,.42f-.13f*m.chewing);
-        m.headTilt=Mth.lerp(m.feeding,m.headTilt,.096f+.095f*m.swallow);
         if(m.leaping>0){
             float close=m.fangClose;
             gape=Mth.lerp(m.leaping,gape,.025f+1.13f*Stride.ease((fang+8)/4)*(1-close));
-            m.headTilt=Mth.lerp(m.leaping,m.headTilt,m.restSide*(.23f-.46f*close));
         }
         // The renderer, damage volume and head sweep share one server-authored jaw hinge.
         gape=m.poseJawHinge;
@@ -925,15 +914,11 @@ final class Skin extends EntityRenderer<Hunter> {
             // Bring the actual palate, hinge and tooth cutouts through the
             // first-person near plane. Only the victim's grip steers the view.
             float bx=skullMatrix.m30(),by=skullMatrix.m31(),bz=skullMatrix.m32();
-            float align=Stride.ease((bt-Hunter.CLASP)/7);
-            float bitePitch=.22f*(1-align)-.28f*m.openBite+.09f*m.chomp;
-            float rollBite=.153f*h.swingSide()*sin(Math.PI*m.hoist)*(1-m.chomp);
-            m.head.turn(0,bitePitch,rollBite,dt,false,true,0,0,0,0);
             org.joml.Quaternionf articulated=BodyPose.composeHeadOrientation(
                 m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation);
             skullMatrix.rotation(BodyPose.combineOrientation(m.rotation,articulated))
-                .rotateX(bitePitch).rotateZ(rollBite).setTranslation(bx,by,bz);
-        }else SkinAttention.face(m,skullMatrix,m.headYaw,chinPitch,true);
+                .setTranslation(bx,by,bz);
+        }else SkinAttention.face(m,skullMatrix);
         m.inverse.set(skullMatrix);
         for(int attempt=0;attempt<8;attempt++){
             skullMatrix.set(m.inverse);
@@ -965,7 +950,7 @@ final class Skin extends EntityRenderer<Hunter> {
                 for(int pass=0;pass<2;pass++){
                     if(pass==0&&skullMatrix.m30()==m.inverse.m30()&&skullMatrix.m31()==m.inverse.m31()&&
                         skullMatrix.m32()==m.inverse.m32())break;
-                    SkinAttention.face(m,skullMatrix,0,0,false);
+                    SkinAttention.face(m,skullMatrix);
                     clearance.beginRigid();faceRenderer.render(gape,fall,null,h,m);
                     if(!clearance.fitRigid(skullMatrix)){fits=false;break;}
                 }
@@ -981,7 +966,7 @@ final class Skin extends EntityRenderer<Hunter> {
                 // A change of axis at arm's length would jerk the captive's view.
                 rig.liftJaw(skullMatrix,(carryHead||hold||fling)&&pass<2?m.rotation:null);
                 if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP)
-                    SkinAttention.face(m,skullMatrix,0,0,false);
+                    SkinAttention.face(m,skullMatrix);
                 clearance.beginRigid();faceRenderer.render(gape,fall,null,h,m);
                 if(!clearance.fitRigid(skullMatrix)){fitsRoom=false;break;}
                 rig.mouth(skullMatrix,gape);

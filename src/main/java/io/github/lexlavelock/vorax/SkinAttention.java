@@ -116,36 +116,11 @@ final class SkinAttention {
         m.twist=Mth.lerp(Skin.damp(dt,.19f),m.twist,Mth.clamp(.29f*m.neckYaw+.44f*m.turn,-.53f,.53f));
     }
 
-    // A correction for the jaw or lintel can move the socket midpoint.
-    // Re-aim from there using the SAME angular lag. Never integrate twice
-    // just because a frame needed more contact iterations.
-    static void face(SkinMotion m,Matrix4f head,float yaw,float down,boolean advance){
+    static void face(SkinMotion m,Matrix4f head){
         float x=head.m30(),y=head.m31(),z=head.m32();
-        boolean tracking=m.sight!=null;
-        if(tracking){
-            var r=m.rotation.transformInverse(m.look.set((float)m.sight.x-x,(float)m.sight.y-y,(float)m.sight.z-z));
-            yaw=(float)Math.atan2(r.x,r.z);
-            down=(float)(Math.atan2(-r.y,Math.hypot(r.x,r.z))+Math.asin(SOCKET_Y/Math.max(.34f,r.length())));
-        }
-        // In the last part of a head bite the target belongs between
-        // the teeth. Eye tracking alone points the muzzle into the floor.
-        if(m.jawDrive>0){
-            down=Mth.lerp(m.jawDrive,down,-.285f+.37f*m.fangClose);
-            yaw=Mth.lerp(m.jawDrive,yaw,Mth.clamp(yaw,-.13f,.13f));
-        }
-        if(advance){
-            m.head.turn(yaw,down,m.headTilt,m.dt,tracking,false,
-                m.walking+m.sprint,m.phase*Mth.TWO_PI,m.jerk,m.breathing);
-        }
-        m.headTilt=m.head.tilt;
-        m.headYaw=m.head.yaw(yaw);
         org.joml.Quaternionf articulated=BodyPose.composeHeadOrientation(
             m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation);
         head.rotation(BodyPose.combineOrientation(m.rotation,articulated))
-            .rotateY(m.headYaw).rotateX(m.head.down(down)).setTranslation(x,y,z);
-        // The first pass rotates around the eye line. The fitted translation
-        // already includes that offset on subsequent passes.
-        if(advance)head.translate(0,SOCKET_Y,0).rotateZ(m.headTilt).translate(0,-SOCKET_Y,0);
-        else head.rotateZ(m.headTilt);
+            .setTranslation(x,y,z);
     }
 }

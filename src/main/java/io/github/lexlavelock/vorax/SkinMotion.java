@@ -35,7 +35,7 @@ final class SkinMotion {
     float feeding,swallow,chewing,mealHeight,stareTime,landedAt=-100;
     Vec3 supper=new Vec3(0,0,1.32);
     float follow,force,retract;
-    float gazeX,gazeY,aimError,bite,openBite,chomp,hoist,voice,jaw,headTilt,headYaw;
+    float gazeX,gazeY,aimError,bite,openBite,chomp,hoist,voice,jaw;
     float rim=-1,drag,stepIn,firstStep,press,emerge;
     float twitchAt=-100,nextTwitch=12,jerk,kick,aftershock;
     int hookSide;
@@ -44,7 +44,6 @@ final class SkinMotion {
     boolean wrap;
 
     float sprint,walking,armPace,shiver,echo;
-    final HeadMotion head=new HeadMotion();
     final HeadSearch headSearch=new HeadSearch();
     double rawLevel,renderLevel;
     float stepWeight;

@@ -95,6 +95,7 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<CompoundTag> PROCEDURAL_ANATOMY=
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private final AnatomicalArrowAttachments anatomicalArrows=new AnatomicalArrowAttachments();
+    private final HeadMotion serverHeadMotion=new HeadMotion();
     private AnatomyPartRegistry proceduralAnatomy=new AnatomyPartRegistry();
     private final AnatomyPartRegistry.Cache proceduralAnatomyCache=new AnatomyPartRegistry.Cache();
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
@@ -593,6 +594,7 @@ public final class Hunter extends Monster {
             gapFootDirection=Vec3.ZERO;
         }
         pose=fitAppendageClearance(pose,frame);
+        pose=solveHeadPresentation(pose,frame);
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
         writePose(POSE_HEAD,pose.head().localCenter());
@@ -604,6 +606,33 @@ public final class Hunter extends Monster {
         if(Math.abs(entityData.get(POSE_JAW_HINGE)-jawHinge)>.001f)
             entityData.set(POSE_JAW_HINGE,jawHinge);
         if(!entityData.get(POSE_READY))entityData.set(POSE_READY,true);
+    }
+
+    private BodyPose solveHeadPresentation(BodyPose pose,BodyFrame frame){
+        Vec3 headCenter=pose.head().localCenter();
+        Vec3 neckCenter=pose.neck().localCenter();
+        boolean carryHead=side()==Direction.DOWN&&entry()==0&&!bracing()&&
+            action()==IDLE&&(body()==TALL||body()==LOOM)&&deathTime==0;
+        double level=frame.origin().y+headCenter.y;
+        float step=grade()!=0?1:0;
+        Vec3 suspended=serverHeadMotion.suspend(
+            headCenter,neckCenter,level,step,1.0f,carryHead);
+        pose=pose.withHeadCenter(suspended);
+
+        double yaw=-Math.toRadians(Mth.wrapDegrees(getYHeadRot()-getYRot()));
+        double pitch=0;
+        Entity target=entityData.get(GAZE)<0?null:level().getEntity(entityData.get(GAZE));
+        Vec3 targetPoint=target!=null&&target.isAlive()?target.getEyePosition():null;
+        if(targetPoint==null&&lastKnown!=null)
+            targetPoint=lastKnown.add(0,.82,0);
+        if(targetPoint!=null){
+            Vec3 worldHeadCenter=frame.toWorld(pose.head().localCenter());
+            Vec3 localLook=frame.vectorToLocal(targetPoint.subtract(worldHeadCenter));
+            double horizontal=Math.hypot(localLook.x,localLook.z);
+            if(horizontal>1.0e-5&&localLook.length()>1.0e-5)
+                pitch=-Math.atan2(localLook.y-0.5/12.0,horizontal);
+        }
+        return pose.withHeadAim(yaw,pitch,0);
     }
 
     private BodyPose fitAppendageClearance(BodyPose pose,BodyFrame frame){
