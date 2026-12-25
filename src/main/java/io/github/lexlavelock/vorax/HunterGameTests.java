@@ -319,6 +319,10 @@ public final class HunterGameTests {
         BlockPos corridorProbe=helper.absolutePos(new BlockPos(3,floorY+3,7));
         require(helper.getLevel().getFluidState(corridorProbe).isEmpty(),
             "The sealed HUNT corridor must not allow boundary fluid to flow into the open chase lane.");
+        Surface sealedSurface=new Surface(helper.getLevel());
+        BlockPos northEdge=helper.absolutePos(new BlockPos(3,floorY+1,2));
+        require((sealedSurface.support(northEdge)&(1<<net.minecraft.core.Direction.NORTH.ordinal()))==0,
+            "The corridor boundary must block passage without becoming a wall-walking support route.");
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
@@ -362,9 +366,9 @@ public final class HunterGameTests {
             level.getChunkAt(south);
             for(int y=minY;y<maxY;y++){
                 level.setBlock(new BlockPos(north.getX(),y,north.getZ()),
-                    Blocks.BARRIER.defaultBlockState(),2);
+                    Blocks.GLASS_PANE.defaultBlockState(),2);
                 level.setBlock(new BlockPos(south.getX(),y,south.getZ()),
-                    Blocks.BARRIER.defaultBlockState(),2);
+                    Blocks.GLASS_PANE.defaultBlockState(),2);
             }
         }
         for(int z=2;z<=9;z++){
@@ -374,9 +378,9 @@ public final class HunterGameTests {
             level.getChunkAt(east);
             for(int y=minY;y<maxY;y++){
                 level.setBlock(new BlockPos(west.getX(),y,west.getZ()),
-                    Blocks.BARRIER.defaultBlockState(),2);
+                    Blocks.GLASS_PANE.defaultBlockState(),2);
                 level.setBlock(new BlockPos(east.getX(),y,east.getZ()),
-                    Blocks.BARRIER.defaultBlockState(),2);
+                    Blocks.GLASS_PANE.defaultBlockState(),2);
             }
         }
     }
