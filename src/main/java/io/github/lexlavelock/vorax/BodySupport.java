@@ -10,16 +10,31 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Four short support probes following the same anatomical endpoints as the
- * procedural gait. The returned sample keeps actual world contact positions
- * in the shared support frame so the body solver can distribute load instead
- * of reducing every contact pattern to a binary left/right count.
+ * Four short support probes originate at the latest server-solved hand and
+ * foot IK pad centers. Actual sturdy-face contacts are retained in the shared
+ * support frame so the body solver can distribute load without duplicating
+ * posture-specific limb coordinates.
  *
  * Contacts influence pose balance only. They never replace Minecraft's root
  * collider or navigation support graph.
  */
 final class BodySupport {
     private BodySupport(){}
+
+    static Vec3 probeCenter(BodyPose pose,int probe){
+        if(pose==null)throw new IllegalArgumentException("Missing solved body pose");
+        AnatomyRegion region=switch(probe){
+            case 0 -> AnatomyRegion.LEFT_FOOT;
+            case 1 -> AnatomyRegion.RIGHT_FOOT;
+            case 2 -> AnatomyRegion.LEFT_PALM;
+            case 3 -> AnatomyRegion.RIGHT_PALM;
+            default -> throw new IllegalArgumentException("Invalid body support probe: "+probe);
+        };
+        BodyPose.MeshPose pad=pose.appendages().get(region);
+        if(pad==null)
+            throw new IllegalStateException("Solved body pose is missing support pad "+region.key());
+        return pad.resolvedLocalCenter();
+    }
 
     record Contact(int probe,Vec3 localPoint,double distance){
         Contact{
@@ -62,39 +77,23 @@ final class BodySupport {
                 action==Hunter.LAND||action==Hunter.OBSTACLE_JUMP)
             return Sample.fromMask(0);
 
-        int posture=hunter.body();
-        boolean low=posture==Hunter.LOW;
-        boolean crouch=posture==Hunter.BENT;
-        boolean tunnel=low&&hunter.hands()==3&&hunter.side()==Direction.DOWN;
+        BodyPose solvedPose=hunter.bodyPose();
         int mask=0;
         double nominalX=0,nominalZ=0;
         int nominalCount=0;
         List<Contact> contacts=new ArrayList<>(4);
         for(int index=0;index<4;index++){
             boolean hand=index>=2;
-            int sign=index%2==0?-1:1;
-            double x=sign*(tunnel?(hand?.278:.222):
-                hand?(crouch?.266:.59):low?.43:.245);
-            double z=hand?(crouch?2.01:tunnel?2.14:low?1.69:1.19):
-                tunnel?-2.49:crouch?-1.27:low?-.96:posture==Hunter.LOOM?.73:.53;
+            if(hand&&(hunter.pullMark()!=0||hunter.bounding()||
+                    hunter.entryAge()>=0&&hunter.entryAge()<Hunter.lowerTicks(hunter.entry())))
+                continue;
 
-            if(hand&&hunter.pullMark()!=0)continue;
-            if(hand&&hunter.entryAge()>=0&&hunter.entryAge()<Hunter.lowerTicks(hunter.entry())){
-                x=sign*.28;
-                z=(hunter.entry()==Hunter.LOW?1.79:1.54)+(sign==hunter.firstHand()?.19:-.19);
-            }else if(hunter.bounding()&&posture!=Hunter.LOW&&posture!=Hunter.BENT){
-                x=sign*(hand?.685:.288);
-                z=hand?1.48:.37;
-            }
-
-            double startHeight=hunter.grade()!=0?(hand?1.32:.58):.46;
-            double endHeight=hunter.grade()!=0?-2.85:-.38;
-            Vec3 expected=new Vec3(x,startHeight,z);
-            nominalX+=x;
-            nominalZ+=z;
+            Vec3 expected=probeCenter(solvedPose,index);
+            nominalX+=expected.x;
+            nominalZ+=expected.z;
             nominalCount++;
-            Vec3 start=frame.toWorld(expected);
-            Vec3 end=frame.toWorld(new Vec3(x,endHeight,z));
+            Vec3 start=frame.toWorld(expected).add(frame.up().scale(.38));
+            Vec3 end=frame.toWorld(expected).add(frame.up().scale(-.70));
             BlockHitResult hit=hunter.level().clip(new ClipContext(
                 start,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,hunter));
             if(hit.getType()!=HitResult.Type.BLOCK||hit.getDirection()!=hunter.side().getOpposite())continue;

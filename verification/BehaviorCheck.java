@@ -44,6 +44,7 @@ public final class BehaviorCheck {
         checkIdleWanderRouteExhaustion();
         checkIdleWanderPauseActions();
         checkBodySupportBalance();
+        checkBodySupportUsesSolvedAppendages();
         checkBodyPoseSnapshots();
         checkBodyPoseCodec();
         checkBlockInteractionGeometry();
@@ -53,7 +54,7 @@ public final class BehaviorCheck {
         checkCornerPeekPolicies();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, IK-driven support-probe origins, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSkinKinematics(){
@@ -1811,6 +1812,33 @@ public final class BehaviorCheck {
             rejected=true;
         }
         require(rejected,"The encoder must reject local coordinates outside the documented pose bounds.");
+    }
+
+    private static void checkBodySupportUsesSolvedAppendages(){
+        Vec3 origin=new Vec3(0,64,0);
+        BodyFrame frame=BodyFrame.of(origin,net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose rest=BodyPose.rest(frame,Hunter.TALL);
+        AnatomyRegion[] expected={
+            AnatomyRegion.LEFT_FOOT,AnatomyRegion.RIGHT_FOOT,
+            AnatomyRegion.LEFT_PALM,AnatomyRegion.RIGHT_PALM
+        };
+        for(int probe=0;probe<expected.length;probe++){
+            Vec3 center=BodySupport.probeCenter(rest,probe);
+            Vec3 solved=rest.appendages().get(expected[probe]).resolvedLocalCenter();
+            require(center.distanceTo(solved)<1.0e-12,
+                "Each support probe must originate at its corresponding solved mesh endpoint: "+expected[probe]);
+        }
+
+        BodyPose.Simulation simulation=new BodyPose.Simulation();
+        BodyPose moving=rest;
+        for(int tick=0;tick<8;tick++)
+            moving=simulation.advance(frame,Hunter.TALL,new Vec3(0,0,.24),
+                0,0,Hunter.IDLE,BodySupport.Sample.fromMask(0),1);
+        double footMotion=Math.max(
+            BodySupport.probeCenter(moving,0).distanceTo(BodySupport.probeCenter(rest,0)),
+            BodySupport.probeCenter(moving,1).distanceTo(BodySupport.probeCenter(rest,1)));
+        require(footMotion>.04,
+            "Support probe origins must follow gait-resolved foot movement instead of fixed posture coordinates.");
     }
 
     private static void checkBodyPoseSnapshots(){
