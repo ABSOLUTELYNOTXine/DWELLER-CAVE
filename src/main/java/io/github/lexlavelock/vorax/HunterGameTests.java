@@ -261,6 +261,53 @@ public final class HunterGameTests {
         executeGapJumpFlight(helper,9);
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 150)
+    public static void hunterAutomaticallyStartsGapJumpDuringHunt(GameTestHelper helper) {
+        int floorY=1;
+        for(int x=0;x<=14;x++){
+            for(int z=2;z<=10;z++){
+                if(x<=3||x>=6)
+                    helper.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState());
+                else
+                    for(int y=floorY-8;y<=floorY;y++)
+                        helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+                for(int y=floorY+1;y<=8;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            }
+        }
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
+        net.minecraft.server.level.ServerPlayer prey=helper.makeMockServerPlayerInLevel();
+        BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
+        prey.moveTo(preyPosition.getX()+.5,preyPosition.getY(),
+            preyPosition.getZ()+.5,-90.0F,0.0F);
+        hunter.setYRot(-90.0F);
+        hunter.setYHeadRot(-90.0F);
+        hunter.prepare(prey);
+        hunter.stage(Hunter.Phase.HUNT);
+
+        Surface.Route ordinaryRoute=new Surface(helper.getLevel()).find(
+            hunter.blockPosition(),prey.blockPosition(),false,Vorax.BUDGET.get());
+        require(!ordinaryRoute.reached(),
+            "The hunt fixture must have no ordinary Surface route across the two-block gap: "+
+                ordinaryRoute.steps());
+
+        boolean[] startedByAi={false};
+        helper.onEachTick(()->{
+            if(hunter.action()==Hunter.OBSTACLE_JUMP)startedByAi[0]=true;
+        });
+        helper.runAtTickTime(110,()->{
+            require(startedByAi[0],
+                "An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
+                    "phase="+hunter.report()+", target="+hunter.getTarget()+
+                    ", position="+hunter.position()+", player="+prey.position()+
+                    ", locomotion="+hunter.locomotionDebug());
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterAutomaticallyStartsGapJumpDuringHunt");
+            helper.succeed();
+        });
+    }
+
     private static void executeGapJumpFlight(GameTestHelper helper,int gapWidth) {
         int farStart=4+gapWidth;
         int destinationX=farStart+4;

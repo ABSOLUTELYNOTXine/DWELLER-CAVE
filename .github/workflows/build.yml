@@ -58,6 +58,7 @@ jobs:
             "VORAX_GAMETEST_PASS: gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps",
             "VORAX_GAMETEST_PASS: gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits",
             "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcross2BlockGap",
+            "VORAX_GAMETEST_PASS: hunterAutomaticallyStartsGapJumpDuringHunt",
             "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcross9BlockGap",
             "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
             "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
