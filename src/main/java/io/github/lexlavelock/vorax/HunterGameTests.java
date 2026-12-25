@@ -62,8 +62,10 @@ public final class HunterGameTests {
             int width=widths[i],lane=lanes[i];
             for(int z=lane-1;z<=lane+1;z++)
                 for(int x=4;x<4+width;x++)
-                    for(int y=-6;y<=1;y++)
-                        helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+                    for(int y=-6;y<=1;y++){
+                        BlockPos world=helper.absolutePos(new BlockPos(x,y,z));
+                        helper.getLevel().setBlock(world,Blocks.AIR.defaultBlockState(),3);
+                    }
         }
 
         helper.runAtTickTime(1,()->{
@@ -80,6 +82,9 @@ public final class HunterGameTests {
                     BlockPos column=helper.absolutePos(new BlockPos(x,2,lane));
                     double residualSupport=hunter.supportingSurfaceY(
                         column.getX()+.5,column.getZ()+.5,hunter.getY());
+                    require(helper.getLevel().getBlockState(column.below()).isAir(),
+                        "Gap support cell was not actually cleared at "+column.below()+
+                            ": "+helper.getLevel().getBlockState(column.below()));
                     require(!Double.isFinite(residualSupport),
                         "The "+width+"-block fixture contains unintended support at local x="+x+
                         ", lane="+lane+", worldColumn="+column+
