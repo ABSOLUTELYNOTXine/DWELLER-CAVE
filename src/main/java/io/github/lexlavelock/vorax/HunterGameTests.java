@@ -339,7 +339,11 @@ public final class HunterGameTests {
             String diagnostics="An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
                 "phase="+hunter.report()+", target="+hunter.getTarget()+
                 ", position="+hunter.position()+", player="+prey.position()+
-                ", locomotion="+hunter.locomotionDebug();
+                ", locomotion="+hunter.locomotionDebug()+
+                ", headClear={loom="+hunter.headSpaceClear(Hunter.LOOM,new Vec3(.01,0,0))+
+                ", tall="+hunter.headSpaceClear(Hunter.TALL,new Vec3(.01,0,0))+
+                ", bent="+hunter.headSpaceClear(Hunter.BENT,new Vec3(.01,0,0))+
+                ", low="+hunter.headSpaceClear(Hunter.LOW,new Vec3(.01,0,0))+"}";
             helper.getLevel().removePlayerImmediately(
                 prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
             require(startedByAi[0],diagnostics);
@@ -1161,7 +1165,7 @@ public final class HunterGameTests {
             helper.getLevel().setBlock(bodyBlock[0],Blocks.AIR.defaultBlockState(),3);
             BlockPos skullBlock=BlockPos.containing(pose.require(AnatomyRegion.SKULL).worldCenter());
             helper.getLevel().setBlock(skullBlock,Blocks.STONE.defaultBlockState(),3);
-            require(!hunter.headSpaceClear(Hunter.TALL,Vec3.ZERO),
+            require(!hunter.headSpaceClear(Hunter.TALL,pose.frame().forward().scale(.01)),
                 "Posture fitting must reject a candidate pose when an actual hard head OBB intersects a block.");
             helper.getLevel().setBlock(skullBlock,Blocks.AIR.defaultBlockState(),3);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");
