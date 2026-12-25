@@ -55,6 +55,17 @@ public final class HunterGameTests {
             }
         }
 
+        // Complete every support placement first, then clear every gap in a
+        // second pass. This makes the fixture independent of overlapping
+        // transformed structure coordinates from later test lanes.
+        for(int i=0;i<widths.length;i++){
+            int width=widths[i],lane=lanes[i];
+            for(int z=lane-1;z<=lane+1;z++)
+                for(int x=4;x<4+width;x++)
+                    for(int y=-6;y<=1;y++)
+                        helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
                 int width=widths[i], lane=lanes[i];
@@ -66,12 +77,14 @@ public final class HunterGameTests {
                 hunter.setOnGround(true);
 
                 for(int x=4;x<4+width;x++){
+                    BlockPos column=helper.absolutePos(new BlockPos(x,2,lane));
                     double residualSupport=hunter.supportingSurfaceY(
-                        hunter.getX()+(x-3),hunter.getZ(),hunter.getY());
+                        column.getX()+.5,column.getZ()+.5,hunter.getY());
                     require(!Double.isFinite(residualSupport),
                         "The "+width+"-block fixture contains unintended support at local x="+x+
-                        ", lane="+lane+", supportY="+residualSupport+
-                        ", block="+helper.getBlockState(new BlockPos(x,1,lane)));
+                        ", lane="+lane+", worldColumn="+column+
+                        ", supportY="+residualSupport+
+                        ", block="+helper.getLevel().getBlockState(column.below()));
                 }
 
                 BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
