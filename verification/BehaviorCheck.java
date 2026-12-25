@@ -1432,7 +1432,7 @@ public final class BehaviorCheck {
         for(int tick=0;tick<96;tick++){
             net.minecraft.core.Direction supportFace=supportFaces[(tick/24)%supportFaces.length];
             BodyFrame supportFrame=BodyFrame.of(origin,supportFace,
-                (tick*17)%360,(float)Math.sin(tick*.11)*.18f);
+                (tick*17)%360,tick%2==0?1:-1);
             int action=tick<24?Hunter.HAMMER:
                 tick<48?Hunter.OBSTACLE_JUMP:tick<72?Hunter.LAND:Hunter.IDLE;
             net.minecraft.world.phys.Vec3 movement=new net.minecraft.world.phys.Vec3(
