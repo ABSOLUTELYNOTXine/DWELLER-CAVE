@@ -1594,7 +1594,8 @@ public final class BehaviorCheck {
 
         BodySupport.Sample asymmetricContact=new BodySupport.Sample(1<<3,
             java.util.List.of(new BodySupport.Contact(3,
-                new net.minecraft.world.phys.Vec3(.9,.0,2.2),.3)),
+                new net.minecraft.world.phys.Vec3(.9,.0,2.2),
+                new net.minecraft.world.phys.Vec3(.5,.3,1.4),.3)),
             net.minecraft.world.phys.Vec3.ZERO);
         BodySupport.Load supportLoad=BodySupport.load(asymmetricContact);
         require(supportLoad.rotation().lengthSqr()>0.001&&supportLoad.rotation().length()<.09,
@@ -2074,6 +2075,21 @@ public final class BehaviorCheck {
             BodySupport.probeSurfacePoint(movingAnatomy,1).distanceTo(BodySupport.probeSurfacePoint(restAnatomy,1)));
         require(footMotion>.04,
             "Support probe origins must follow gait-resolved foot movement instead of fixed posture coordinates.");
+
+        for(int probe:new int[]{0,2}){
+            AnatomyRegion region=expected[probe];
+            AnatomyPose.PartPose pad=restAnatomy.require(region);
+            Vec3 contactPoint=BodySupport.probeSurfacePoint(restAnatomy,probe);
+            BodySupport.Sample planted=new BodySupport.Sample(1<<probe,
+                java.util.List.of(new BodySupport.Contact(probe,contactPoint,
+                    pad.resolvedLocalCenter(),.18)),contactPoint);
+            BodyPose anchored=new BodyPose.Simulation().advance(frame,Hunter.TALL,
+                Vec3.ZERO,0,0,Hunter.IDLE,planted);
+            Vec3 solvedCenter=anchored.anatomy().require(region).resolvedLocalCenter();
+            require(solvedCenter.distanceTo(pad.resolvedLocalCenter())<1.0e-6,
+                "A measured floor contact must constrain its solved "+
+                    (probe<2?"foot":"palm")+" endpoint to the exact support-derived pad center.");
+        }
     }
 
     private static void checkBodyPoseSnapshots(){
