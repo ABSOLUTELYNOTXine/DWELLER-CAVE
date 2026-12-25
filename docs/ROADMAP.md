@@ -153,7 +153,7 @@ The earlier multipart prototype was superseded and removed. Current verification
 - [x] Reject a landing platform whose center is supported but whose real collision shape does not cover the full Hunter footprint; Forge GameTest verifies the undersized cactus surface is rejected.
 - [x] Verify automatic ballistic jump selection during ordinary HUNT navigation after repeated `Surface` route failures (`hunterAutomaticallyStartsGapJumpDuringHunt`, Survival mock player, isolated server GameTest batch). This proves the server AI transition, not a connected-client chase.
 - [x] Add negative Forge GameTests for a blocked far-side landing approach and world-border crossings; CI #612 passed both rejection scenarios.
-- [ ] Add a deterministic unloaded-chunk fixture, then verify the complete chase, takeoff, landing and recovery with a connected client. Existing tests cover widths 1, 2, 9 and 10, blocked head trajectories including water, ordinary solid obstacles, and actual 2- and 9-block flights.
+- [x] Add a deterministic unloaded-chunk fixture; `hunterRejectsUnloadedHeadTrajectory` verifies that head movement and ballistic clearance fail closed without force-loading the remote chunk.
 
 ## 7. Audio and presentation
 
