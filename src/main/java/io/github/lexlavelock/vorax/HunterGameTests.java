@@ -1342,19 +1342,23 @@ public final class HunterGameTests {
             Vec3 direction=new Vec3(axisVector.x,axisVector.y,axisVector.z).normalize();
             Vec3 start=part.worldCenter().subtract(direction.scale(1));
             Vec3 end=part.worldCenter().add(direction.scale(1));
-            AnatomyPose.RayHit hit=pose.rayPick(start,end).orElse(null);
-            require(hit!=null&&"runtime_arrow_target".equals(hit.partId()),
+            AnatomyPose.RayHit expectedHit=pose.rayPick(start,end).orElse(null);
+            require(expectedHit!=null&&"runtime_arrow_target".equals(expectedHit.partId()),
                 "The arrow fixture ray must resolve the isolated registered anatomical part.");
 
             net.minecraft.world.entity.projectile.Arrow arrow=helper.spawn(
                 EntityType.ARROW,new BlockPos(4,2,4));
-            arrow.setDeltaMovement(direction.scale(1.2));
-            AnatomicalArrowAttachments attachments=new AnatomicalArrowAttachments();
-            require(attachments.attach(arrow,hit,pose),
-                "A valid anatomical projectile hit must create a part-local arrow attachment.");
-            require(arrow.isNoPhysics()&&arrow.isNoGravity()&&
+            arrow.setPos(start.x,start.y,start.z);
+            arrow.setDeltaMovement(direction.scale(2));
+            float beforeHealth=hunter.getHealth();
+            require(hunter.hurt(helper.getLevel().damageSources().arrow(arrow,null),1.0F),
+                "A projectile DamageSource must pass the server-side anatomical hit resolver.");
+            require(hunter.getHealth()<beforeHealth&&
+                    "runtime_arrow_target".equals(hunter.lastHitPartId()),
+                "The accepted server projectile hit must apply damage and retain the exact anatomical part ID.");
+            require(hunter.embeddedArrowCount()==1&&arrow.isNoPhysics()&&arrow.isNoGravity()&&
                     arrow.getDeltaMovement().lengthSqr()<1.0e-10,
-                "An embedded arrow must stop physical simulation while it follows the anatomy.");
+                "The accepted anatomical hit must attach the arrow and stop its physical simulation.");
 
             Vec3 originalArrowPosition=arrow.position();
             org.joml.Quaternionf inverseOriginal=new org.joml.Quaternionf(
@@ -1370,11 +1374,11 @@ public final class HunterGameTests {
                 localDirectionVector.z).normalize();
 
             net.minecraft.nbt.CompoundTag saved=new net.minecraft.nbt.CompoundTag();
-            attachments.save(saved);
+            hunter.addAdditionalSaveData(saved);
             AnatomicalArrowAttachments restored=new AnatomicalArrowAttachments();
             restored.load(saved);
             require(restored.size()==1,
-                "Arrow attachment NBT must restore the arrow UUID, region key, offset and direction.");
+                "Hunter NBT must restore the accepted arrow UUID, part key, local offset and direction.");
 
             org.joml.Quaternionf rotated=new org.joml.Quaternionf()
                 .rotationY((float)Math.toRadians(37));
