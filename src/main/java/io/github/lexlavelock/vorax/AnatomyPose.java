@@ -19,6 +19,8 @@ import org.joml.Vector3f;
 final class AnatomyPose {
     interface PartTransform{
         String id();
+        Vec3 resolvedLocalCenter();
+        Quaternionf localOrientation();
         Vec3 worldCenter();
         Quaternionf worldOrientation();
         AnatomyGeometry.Shape geometry();

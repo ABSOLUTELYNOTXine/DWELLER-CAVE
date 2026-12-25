@@ -7,8 +7,9 @@ import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
-/** Renders facial mesh parts from the same component transforms used by AnatomyPose. */
 final class SkinFaceRenderer {
     private final Skin skin;
 
@@ -16,88 +17,100 @@ final class SkinFaceRenderer {
         this.skin=skin;
     }
 
-    private static AnatomyMeshCatalog.Component component(
-            List<AnatomyMeshCatalog.Component> parts,String id){
-        return parts.stream().filter(part->part.id().equals(id)).findFirst()
-            .orElseThrow(()->new IllegalStateException("Missing face mesh component: "+id));
+    private static AnatomyPose.PartTransform requirePart(AnatomyPose anatomy,String id){
+        return anatomy.part(id).orElseThrow(
+            ()->new IllegalStateException("Missing solved model part: "+id));
     }
 
-    private void renderComponent(AnatomyMeshCatalog.Component component,boolean measure){
-        if(component.eye())return;
-        Vec3 offset=component.offsetFromSkull();
-        skin.matrix.pushPose();
+    private static Vec3 offsetFromSkull(AnatomyPose anatomy,String id){
+        AnatomyPose.PartTransform skull=requirePart(anatomy,"skull");
+        AnatomyPose.PartTransform part=requirePart(anatomy,id);
+        Vec3 offset=part.resolvedLocalCenter().subtract(skull.resolvedLocalCenter());
+        Vector3f local=new Vector3f((float)offset.x,(float)offset.y,(float)offset.z);
+        skull.localOrientation().invert().transform(local);
+        return new Vec3(local.x,local.y,local.z);
+    }
+
+    private static Quaternionf orientationFromSkull(AnatomyPose anatomy,String id){
+        AnatomyPose.PartTransform skull=requirePart(anatomy,"skull");
+        return skull.localOrientation().invert()
+            .mul(requirePart(anatomy,id).localOrientation()).normalize();
+    }
+
+    private void transformFromSkull(AnatomyPose anatomy,String id){
+        Vec3 offset=offsetFromSkull(anatomy,id);
         skin.matrix.translate(offset.x,offset.y,offset.z);
-        skin.matrix.mulPose(component.orientationFromSkull());
-        skin.meshRenderer.fixed(SkinMeshes.mesh(component.geometry()),measure);
+        skin.matrix.mulPose(orientationFromSkull(anatomy,id));
+    }
+
+    private void renderComponent(AnatomyPose anatomy,String id,boolean measure){
+        if(AnatomyModelCatalog.mesh(id).renderKind()==AnatomyModelCatalog.RenderKind.EYE_QUAD)return;
+        skin.matrix.pushPose();
+        transformFromSkull(anatomy,id);
+        skin.meshRenderer.fixed(SkinMeshes.mesh(id),measure);
         skin.matrix.popPose();
     }
 
-    private void renderGroup(List<AnatomyMeshCatalog.Component> parts,
+    private void renderGroup(AnatomyPose anatomy,List<AnatomyMeshCatalog.Component> parts,
                              String prefix,boolean measure){
         for(AnatomyMeshCatalog.Component part:parts)
-            if(part.id().startsWith(prefix))renderComponent(part,measure);
+            if(part.id().startsWith(prefix))renderComponent(anatomy,part.id(),measure);
     }
 
-    void renderEyes(PoseStack outer,List<AnatomyMeshCatalog.Component> parts){
+    void renderEyes(PoseStack outer,AnatomyPose anatomy,
+                    List<AnatomyMeshCatalog.Component> parts){
         for(AnatomyMeshCatalog.Component part:parts){
             if(!part.eye())continue;
-            Vec3 offset=part.offsetFromSkull();
+            Vec3 offset=offsetFromSkull(anatomy,part.id());
+            Quaternionf orientation=orientationFromSkull(anatomy,part.id());
             outer.pushPose();
             outer.translate(offset.x,offset.y,offset.z);
-            outer.mulPose(part.orientationFromSkull());
+            outer.mulPose(orientation);
             skin.meshRenderer.eyeCentered(outer.last());
             outer.popPose();
         }
     }
 
-    void render(float gape,float fringeAngle,MultiBufferSource source,Hunter hunter,
-                SkinMotion motion,List<AnatomyMeshCatalog.Component> parts){
+    void render(MultiBufferSource source,Hunter hunter,SkinMotion motion,
+                AnatomyPose anatomy,List<AnatomyMeshCatalog.Component> parts){
         boolean measure=source==null;
         skin.meshRenderer.fixed(HEAD,measure);
 
-        AnatomyMeshCatalog.Component muzzle=AnatomyMeshCatalog.muzzle();
-        skin.matrix.pushPose();
-        skin.matrix.translate(muzzle.offsetFromSkull().x,muzzle.offsetFromSkull().y,
-            muzzle.offsetFromSkull().z);
-        skin.matrix.mulPose(muzzle.orientationFromSkull());
-        skin.meshRenderer.fixed(SkinMeshes.mesh(muzzle.geometry()),measure);
-        if(Rig.VERIFY&&!measure)motion.rig.snout.set(skin.matrix.last().pose());
-        skin.matrix.popPose();
+        renderComponent(anatomy,"muzzle",measure);
+        if(Rig.VERIFY&&!measure){
+            skin.matrix.pushPose();
+            transformFromSkull(anatomy,"muzzle");
+            motion.rig.snout.set(skin.matrix.last().pose());
+            skin.matrix.popPose();
+        }
 
         if(!measure)skin.buffer=source.getBuffer(RenderType.entityCutoutNoCull(Skin.HIDE));
-        renderGroup(parts,"upper_",measure);
+        renderGroup(anatomy,parts,"upper_",measure);
 
-        AnatomyMeshCatalog.Component bridge=AnatomyMeshCatalog.bridge();
-        renderComponent(bridge,measure);
+        renderComponent(anatomy,"bridge",measure);
 
-        AnatomyMeshCatalog.Component mouth=component(parts,"mouth");
         if(Rig.VERIFY&&!measure){
-            Vec3 offset=mouth.offsetFromSkull();
             skin.matrix.pushPose();
-            skin.matrix.translate(offset.x,offset.y,offset.z);
-            skin.matrix.mulPose(mouth.orientationFromSkull());
+            transformFromSkull(anatomy,"mouth");
             motion.rig.hinge.set(skin.matrix.last().pose());
             skin.matrix.popPose();
         }
         if(!measure)skin.buffer=source.getBuffer(RenderType.entitySolid(Skin.HIDE));
-        renderComponent(mouth,measure);
+        renderComponent(anatomy,"mouth",measure);
         if(!measure)skin.buffer=source.getBuffer(RenderType.entityCutoutNoCull(Skin.HIDE));
-        renderGroup(parts,"throat_tooth_",measure);
+        renderGroup(anatomy,parts,"throat_tooth_",measure);
 
-        AnatomyMeshCatalog.Component jaw=AnatomyMeshCatalog.jaw(gape);
-        Vec3 jawOffset=jaw.offsetFromSkull();
         skin.matrix.pushPose();
-        skin.matrix.translate(jawOffset.x,jawOffset.y,jawOffset.z);
-        skin.matrix.mulPose(jaw.orientationFromSkull());
+        transformFromSkull(anatomy,"jaw");
         if(!measure)skin.buffer=source.getBuffer(RenderType.entitySolid(Skin.HIDE));
-        skin.meshRenderer.fixed(SkinMeshes.mesh(jaw.geometry()),measure);
+        skin.meshRenderer.fixed(JAW,measure);
         if(Rig.VERIFY&&!measure)motion.rig.measuredJaw(skin.matrix.last().pose());
         if(!measure)ClientEffects.lip(hunter,motion,skin.matrix.last().pose());
         skin.matrix.popPose();
 
         if(!measure)skin.buffer=source.getBuffer(RenderType.entityCutoutNoCull(Skin.HIDE));
-        renderGroup(parts,"lower_",measure);
-        renderComponent(component(parts,"fringe"),measure);
-        renderComponent(component(parts,"tuft"),measure);
+        renderGroup(anatomy,parts,"lower_",measure);
+        renderComponent(anatomy,"fringe",measure);
+        renderComponent(anatomy,"tuft",measure);
     }
 }

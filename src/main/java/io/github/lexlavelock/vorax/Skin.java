@@ -797,7 +797,6 @@ final class Skin extends EntityRenderer<Hunter> {
             gape=Mth.lerp(m.leaping,gape,.025f+1.13f*Stride.ease((fang+8)/4)*(1-close));
         }
         gape=m.poseJawHinge;
-        float fall=m.poseFringeAngle;
         var skullMatrix=matrix.last().pose();
         SkinAttention.face(m,skullMatrix);
         rig.skull.set(skullMatrix);
@@ -806,12 +805,13 @@ final class Skin extends EntityRenderer<Hunter> {
             AnatomyMeshCatalog.face(gape,m.poseFringeAngle);
         outer.pushPose();
         outer.mulPoseMatrix(skullMatrix);
-        faceRenderer.renderEyes(outer,faceParts);
+        AnatomyPose anatomy=h.anatomyPose();
+        faceRenderer.renderEyes(outer,anatomy,faceParts);
         outer.popPose();
         m.renderLevel=m.pos.y+skullMatrix.m31();
         if(hold)GripView.eyes(h,skullMatrix.m31()+SOCKET_Y*skullMatrix.m11()+.3343*skullMatrix.m21());
         m.jaw=gape;
-        faceRenderer.render(gape,fall,source,h,m,faceParts);
+        faceRenderer.render(source,h,m,anatomy,faceParts);
         drawn=true;
         matrix.popPose();
         limbExact(rig.neck,neck,anchors.head());
