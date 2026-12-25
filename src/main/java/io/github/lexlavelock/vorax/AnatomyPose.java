@@ -664,7 +664,10 @@ final class AnatomyPose {
     }
 
     private boolean isHeadAssemblyPart(String id){
-        return "skull".equals(id)||isPartDescendant(id,"skull");
+        AnatomyRegion region=AnatomyRegion.fromKey(id);
+        if(region==AnatomyRegion.SKULL||region==AnatomyRegion.MUZZLE||
+            region==AnatomyRegion.BRIDGE||region==AnatomyRegion.JAW)return true;
+        return modelParts.containsKey(id)&&AnatomyMeshCatalog.isFaceComponent(id);
     }
 
     private boolean overlayCandidateWins(String candidateId,String currentId){
