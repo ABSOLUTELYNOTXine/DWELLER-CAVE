@@ -49,7 +49,7 @@ Accepted vanilla arrows are stored by UUID with a local part key, offset and dir
 
 ### 6. Wall and ceiling movement
 
-The support-surface route graph and a server-side floor/wall/ceiling traversal scenario have GameTest coverage. Physical movement checks use the four separate head-region OBBs, while all 19 OBBs remain available to damage queries. A real client playtest is still needed to verify visible body contact, corner transitions, fluids, tracking and ordinary entity interactions.
+The support-surface route graph and a server-side floor/wall/ceiling traversal scenario have GameTest coverage. Physical movement checks use the four primary head-region OBBs plus registered skull-descendant colliders; damage queries cover the 19 primary regions, 15 facial components, 12 claws and registered procedural parts. A real client playtest is still needed to verify visible body contact, corner transitions, fluids, tracking and ordinary entity interactions.
 
 ## Verification boundaries
 
