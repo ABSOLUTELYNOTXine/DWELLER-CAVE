@@ -45,7 +45,7 @@ The no-prey fallback now pauses between reachable floor waypoints: most pauses r
 
 The production Hunter is one root entity with 19 primary region OBBs, 15 independently addressable facial mesh parts, 12 claw parts, and a server-authoritative registry for runtime procedural geometry. Direct melee/projectile validation uses exact part intersections and rejects block-occluded hits. Hard terrain collision and fluid movement checks use only the four separate primary head-region OBBs plus explicitly registered skull-descendant colliders; neck, torso, waist, limbs, facial details and claws remain soft. The root AABB is not an authoritative collider or hit shape.
 
-Accepted vanilla arrows are stored by UUID with a local region key, offset and direction, then reconstructed from the current anatomy pose on clients. NBT restoration, pose-following, direction preservation and release on parent removal have Forge GameTest coverage. Live client rendering, remote entity tracking and chunk-reload behavior still need a connected-world check.
+Accepted vanilla arrows are stored by UUID with a local part key, offset and direction, then reconstructed from the current anatomy pose on clients. Forge GameTest `hunterRestoresAndReleasesAnatomicalArrowAttachments` verifies NBT restoration, pose-following after a part transform changes, direction preservation and release when the attached part is removed. Live client rendering, owner removal through a connected world, remote entity tracking and chunk-reload behavior still need an in-game check.
 
 ### 6. Wall and ceiling movement
 
