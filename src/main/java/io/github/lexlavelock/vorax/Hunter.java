@@ -574,6 +574,12 @@ public final class Hunter extends Monster {
     public Direction side(){return Surface.DIR[entityData.get(SIDE)];}
     public Phase phase(){return PHASES[entityData.get(MOOD)];}
     public BehaviorProfile temperament(){return BehaviorProfile.fromId(entityData.get(TEMPERAMENT));}
+    void setTemperament(BehaviorProfile profile){
+        if(profile==null)throw new IllegalArgumentException("Missing Hunter behavior profile");
+        if(level().isClientSide)
+            throw new IllegalStateException("Hunter behavior profile is authoritative on the server");
+        entityData.set(TEMPERAMENT,profile.id());
+    }
     private boolean curious(){return temperament()==BehaviorProfile.CURIOUS;}
     private boolean aggressive(){return temperament()==BehaviorProfile.AGGRESSIVE;}
     /** Latest server-authored segment centers and rotation vectors in the current support frame. */

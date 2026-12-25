@@ -318,6 +318,7 @@ public final class HunterGameTests {
         sealHuntTestCorridor(helper);
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
+        hunter.setTemperament(BehaviorProfile.ORDINARY);
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
         ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
         hunter.setYRot(-90.0F);
@@ -1092,6 +1093,32 @@ public final class HunterGameTests {
         });
     }
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty",
+        batch = "vorax.headcollision.unloaded", timeoutTicks = 70)
+    public static void hunterRejectsUnloadedHeadTrajectory(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            Vec3 start=hunter.position();
+            Vec3 destination=start.add(512,0,0);
+            BlockPos remoteChunk=BlockPos.containing(destination);
+            require(!helper.getLevel().hasChunkAt(remoteChunk),
+                "The negative fixture must leave the remote destination chunk genuinely unloaded.");
+
+            AnatomyPose pose=hunter.anatomyPose();
+            Vec3 translation=destination.subtract(start);
+            require(!AnatomyCollision.headPathClear(helper.getLevel(),hunter,pose,translation),
+                "Head movement must fail closed when its swept geometry reaches an unloaded chunk.");
+            require(!ObstacleJump.clear(hunter,start,destination),
+                "A ballistic path must fail closed when any part of its swept head route is unloaded.");
+            require(!helper.getLevel().hasChunkAt(remoteChunk),
+                "Collision and ballistic queries must not force-load the remote chunk.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterRejectsUnloadedHeadTrajectory");
+            helper.succeed();
+        });
+    }
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
     public static void hunterWorldColliderIgnoresSoftTorso(GameTestHelper helper) {
         for(int x=0;x<=8;x++)for(int z=0;z<=8;z++)
@@ -1168,11 +1195,12 @@ public final class HunterGameTests {
 
             helper.getLevel().setBlock(bodyBlock[0],Blocks.AIR.defaultBlockState(),3);
             hunter.setPos(pose.frame().origin().x,pose.frame().origin().y,pose.frame().origin().z);
-            AnatomyPose restoredPose=hunter.anatomyPose();
+            BodyPose tallCandidate=hunter.bodyPose().withPosture(hunter.body(),Hunter.TALL);
+            AnatomyPose tallPose=tallCandidate.anatomy();
             BlockPos skullBlock=BlockPos.containing(
-                restoredPose.require(AnatomyRegion.SKULL).worldCenter());
+                tallPose.require(AnatomyRegion.SKULL).worldCenter());
             helper.getLevel().setBlock(skullBlock,Blocks.STONE.defaultBlockState(),3);
-            require(!hunter.headSpaceClear(Hunter.TALL,restoredPose.frame().forward().scale(.01)),
+            require(!hunter.headSpaceClear(Hunter.TALL,tallPose.frame().forward().scale(.01)),
                 "Posture fitting must reject a candidate pose when an actual hard head OBB intersects a block.");
             helper.getLevel().setBlock(skullBlock,Blocks.AIR.defaultBlockState(),3);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");

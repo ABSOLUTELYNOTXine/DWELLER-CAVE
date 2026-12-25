@@ -42,7 +42,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Add a negative Forge GameTest where the landing center has support but the actual collision shape is narrower than the Hunter's full footprint; the planner must reject the landing.
 - [x] Verify automatic obstacle-jump selection from ordinary HUNT ticks after repeated disconnected `Surface` routes (`hunterAutomaticallyStartsGapJumpDuringHunt`, isolated Forge server GameTest with a Survival mock player).
 - [x] Add negative Forge GameTests for a blocked far-side landing approach and world-border crossings; reject both before launch.
-- [ ] Add a deterministic unloaded-chunk fixture; verify the complete chase, takeoff, landing and recovery with a connected client.
+- [x] Add a deterministic unloaded-chunk fixture; both head movement and ballistic clearance reject the remote path without force-loading it (`hunterRejectsUnloadedHeadTrajectory`).
+- [ ] Verify the complete chase, takeoff, landing and recovery with a connected client.
 - [x] Keep the existing procedural throw pose active for the whole airborne interval; release it only after descending block contact.
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
 - [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #426).

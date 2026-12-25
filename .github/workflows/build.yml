@@ -73,6 +73,7 @@ jobs:
             "VORAX_GAMETEST_PASS: hunterTracksAndBitesCaveVillager",
             "VORAX_GAMETEST_PASS: hunterTraversesFloorWallAndCeilingInWorld",
             "VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy",
+            "VORAX_GAMETEST_PASS: hunterRejectsUnloadedHeadTrajectory",
             "VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso",
             "VORAX_GAMETEST_PASS: hunterTracksRecentBloodDamage",
             "VORAX_GAMETEST_PASS: hunterUsesTrackedAnatomicalHitboxes",
