@@ -205,9 +205,9 @@ final class Skin extends EntityRenderer<Hunter> {
     private void updateBodyPoseOffsets(Hunter hunter,SkinMotion motion,Vec3 position,float partial,float dt){
         float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
         BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
-        AnatomyPose rest=BodyPose.rest(frame,hunter.body()).anatomy();
+        BodyPose restBodyPose=BodyPose.rest(frame,hunter.body());
         BodyPose trackedBodyPose=hunter.bodyPose();
-        AnatomyPose tracked=trackedBodyPose.anatomy();
+        BodyPose.LocalDisplacement displacement=trackedBodyPose.localDisplacementFrom(restBodyPose);
         float incomingJawHinge=(float)Math.max(0.0,Math.min(1.12,trackedBodyPose.jawHinge()));
         if(!motion.poseJawHingeReady){
             motion.previousPoseJawHinge=incomingJawHinge;
@@ -223,15 +223,13 @@ final class Skin extends EntityRenderer<Hunter> {
         motion.poseJawHinge=Mth.lerp(Mth.clamp(partial,0.0f,1.0f),
             motion.previousPoseJawHinge,motion.currentPoseJawHinge);
         updateAppendageSnapshots(motion,trackedBodyPose.appendages(),hunter.tickCount,partial);
-        AnatomyPose.PartPose restTorso=rest.require(AnatomyRegion.TORSO);
-        AnatomyPose.PartPose restNeck=rest.require(AnatomyRegion.NECK);
-        AnatomyPose.PartPose restHead=rest.require(AnatomyRegion.SKULL);
-        AnatomyPose.PartPose trackedTorso=tracked.require(AnatomyRegion.TORSO);
-        AnatomyPose.PartPose trackedNeck=tracked.require(AnatomyRegion.NECK);
-        AnatomyPose.PartPose trackedHead=tracked.require(AnatomyRegion.SKULL);
-        Vec3 torso=trackedTorso.anchorLocalCenter().subtract(restTorso.anchorLocalCenter());
-        Vec3 neck=trackedNeck.anchorLocalCenter().subtract(restNeck.anchorLocalCenter());
-        Vec3 head=trackedHead.anchorLocalCenter().subtract(restHead.anchorLocalCenter());
+        // These are root-local joint translations. Do not derive them from
+        // parent-transformed OBB anchors: the renderer applies the torso and
+        // neck joint rotations below, so transformed anchor deltas would be
+        // rotated a second time and fold the spine away from its solved pose.
+        Vec3 torso=displacement.torso();
+        Vec3 neck=displacement.neck();
+        Vec3 head=displacement.head();
         float blend=motion.poseOffsetsReady?damp(dt,.58f):1;
         motion.poseTorsoOffset=motion.poseTorsoOffset.lerp(torso,blend);
         motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);

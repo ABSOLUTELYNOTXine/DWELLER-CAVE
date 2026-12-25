@@ -106,6 +106,22 @@ final class BodyPose {
         return new BodyPose(frame,torso,neck,head,appendages,angle);
     }
 
+    record LocalDisplacement(Vec3 torso,Vec3 neck,Vec3 head) {
+        LocalDisplacement {
+            if(torso==null||neck==null||head==null)
+                throw new IllegalArgumentException("Incomplete body-pose displacement");
+        }
+    }
+
+    LocalDisplacement localDisplacementFrom(BodyPose rest) {
+        if(rest==null)throw new IllegalArgumentException("Missing rest body pose");
+        return new LocalDisplacement(
+            torso.localCenter.subtract(rest.torso.localCenter),
+            neck.localCenter.subtract(rest.neck.localCenter),
+            head.localCenter.subtract(rest.head.localCenter)
+        );
+    }
+
     double jawHinge(){return jawHinge;}
     Map<AnatomyRegion,MeshPose> appendages(){return appendages;}
 

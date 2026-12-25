@@ -28,6 +28,7 @@ public final class BehaviorCheck {
         checkBodyFrameRebasing();
         checkBodyPoseRestAnchors();
         checkBodyPoseArticulatedTransforms();
+        checkBodyPoseRendererOffsets();
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
@@ -49,7 +50,7 @@ public final class BehaviorCheck {
         checkCornerPeekPolicies();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSkinKinematics(){
@@ -781,6 +782,33 @@ public final class BehaviorCheck {
         require(pose.neckWorld().distanceTo(frame.toWorld(neck))>.05&&
                 pose.headWorld().distanceTo(frame.toWorld(head))>.05,
             "non-neutral parent rotations must move the multipart region centers");
+    }
+
+    private static void checkBodyPoseRendererOffsets(){
+        BodyFrame frame=BodyFrame.of(net.minecraft.world.phys.Vec3.ZERO,
+            net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose rest=BodyPose.rest(frame,Hunter.TALL);
+        net.minecraft.world.phys.Vec3 torso=rest.torso().localCenter()
+            .add(.11,-.06,.09);
+        net.minecraft.world.phys.Vec3 neck=rest.neck().localCenter()
+            .add(-.08,.12,.14);
+        net.minecraft.world.phys.Vec3 head=rest.head().localCenter()
+            .add(.04,-.09,.20);
+        BodyPose tracked=BodyPose.fromLocal(frame,torso,neck,head,
+            new net.minecraft.world.phys.Vec3(.35,.18,.11),
+            new net.minecraft.world.phys.Vec3(.08,.42,-.07),
+            new net.minecraft.world.phys.Vec3(-.03,.06,.02));
+        BodyPose.LocalDisplacement offset=tracked.localDisplacementFrom(rest);
+        require(offset.torso().distanceTo(torso.subtract(rest.torso().localCenter()))<1.0e-9,
+            "renderer torso translation must remain in the root-local joint frame");
+        require(offset.neck().distanceTo(neck.subtract(rest.neck().localCenter()))<1.0e-9,
+            "renderer neck translation must not include the parent's already-solved rotation");
+        require(offset.head().distanceTo(head.subtract(rest.head().localCenter()))<1.0e-9,
+            "renderer head translation must remain local until the parent chain is applied");
+        net.minecraft.world.phys.Vec3 transformedNeckDelta=tracked.neckAnchorLocal()
+            .subtract(rest.neckAnchorLocal());
+        require(transformedNeckDelta.distanceTo(offset.neck())>.01,
+            "parent-rotated anchor deltas must not be reused as pre-rotation renderer offsets");
     }
 
     private static void checkBodyPoseSimulation(){
