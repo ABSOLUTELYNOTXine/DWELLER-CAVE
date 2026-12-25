@@ -407,62 +407,43 @@ public final class BehaviorCheck {
                         skull.worldCenter().distanceTo(body.headWorld())<1.0e-8,
                     "all central mesh world centres must match the support-frame transforms");
 
-                net.minecraft.world.phys.Vec3 muzzleOffset=new net.minecraft.world.phys.Vec3(0,-2/12.0,7/12.0);
-                org.joml.Vector3f muzzleLocalOffset=new org.joml.Vector3f(
-                    (float)muzzleOffset.x,(float)muzzleOffset.y,(float)muzzleOffset.z);
-                skull.localOrientation().transform(muzzleLocalOffset);
-                net.minecraft.world.phys.Vec3 expectedMuzzle=headPivot.add(muzzleLocalOffset.x,muzzleLocalOffset.y,muzzleLocalOffset.z);
+                AnatomyMeshCatalog.Component muzzleMesh=AnatomyMeshCatalog.muzzle();
+                Vec3 expectedMuzzle=headPivot.add(AnatomyMeshCatalog.rotate(
+                    skull.localOrientation(),muzzleMesh.offsetFromSkull()));
+                org.joml.Quaternionf expectedMuzzleOrientation=new org.joml.Quaternionf(
+                    skull.localOrientation()).mul(muzzleMesh.orientationFromSkull()).normalize();
                 require(muzzle.anchorLocalCenter().equals(headPivot)&&
-                        muzzle.resolvedLocalCenter().distanceTo(expectedMuzzle)<1.0e-8,
-                    "the muzzle region must use the renderer's exact skull-relative translation");
+                        muzzle.resolvedLocalCenter().distanceTo(expectedMuzzle)<1.0e-8&&
+                        Math.abs(Math.abs(muzzle.localOrientation().dot(expectedMuzzleOrientation))-1)<1.0e-5,
+                    "the muzzle hitbox must use the same shared skull-relative mesh transform as rendering");
 
-                float bridgeSlope=(float)Math.atan2(2.0,6.0);
-                org.joml.Quaternionf bridgeJoint=new org.joml.Quaternionf().rotationX(bridgeSlope);
-                org.joml.Quaternionf expectedBridgeLocal=new org.joml.Quaternionf(
-                    skull.localOrientation()).mul(bridgeJoint).normalize();
-                net.minecraft.world.phys.Vec3 bridgeOffset=new net.minecraft.world.phys.Vec3(
-                    0,-1/12.0,10/12.0);
-                org.joml.Vector3f bridgeBase=new org.joml.Vector3f(
-                    (float)bridgeOffset.x,(float)bridgeOffset.y,(float)bridgeOffset.z);
-                org.joml.Vector3f bridgeJointOffset=bridgeJoint.transform(
-                    new org.joml.Vector3f(0f,-1f/12f,-3.5f/12f));
-                bridgeBase.add(bridgeJointOffset);
-                skull.localOrientation().transform(bridgeBase);
-                net.minecraft.world.phys.Vec3 expectedBridge=headPivot.add(bridgeBase.x,bridgeBase.y,bridgeBase.z);
-                org.joml.Vector3f actualBridgeForward=bridge.localOrientation().transform(
-                    new org.joml.Vector3f(0,0,1));
-                org.joml.Vector3f expectedBridgeForward=expectedBridgeLocal.transform(
-                    new org.joml.Vector3f(0,0,1));
-                double bridgeCenterError=bridge.resolvedLocalCenter().distanceTo(expectedBridge);
-                double bridgeOrientationError=new net.minecraft.world.phys.Vec3(
-                    actualBridgeForward.x,actualBridgeForward.y,actualBridgeForward.z).distanceTo(
-                    new net.minecraft.world.phys.Vec3(
-                        expectedBridgeForward.x,expectedBridgeForward.y,expectedBridgeForward.z));
-                require(bridge.anchorLocalCenter().equals(headPivot),
-                    "the bridge anchor must be the authoritative skull pivot");
-                require(bridgeCenterError<1.0e-6,
-                    "bridge centre must match the renderer's two-stage translation; error="+bridgeCenterError+
-                        ", expected="+expectedBridge+", actual="+bridge.resolvedLocalCenter());
-                require(bridgeOrientationError<1.0e-5,
-                    "bridge axis must match the renderer's slope composed with skull orientation; error="+
-                        bridgeOrientationError+", expected="+expectedBridgeForward+", actual="+actualBridgeForward);
+                AnatomyMeshCatalog.Component bridgeMesh=AnatomyMeshCatalog.bridge();
+                Vec3 expectedBridge=headPivot.add(AnatomyMeshCatalog.rotate(
+                    skull.localOrientation(),bridgeMesh.offsetFromSkull()));
+                org.joml.Quaternionf expectedBridgeOrientation=new org.joml.Quaternionf(
+                    skull.localOrientation()).mul(bridgeMesh.orientationFromSkull()).normalize();
+                require(bridge.anchorLocalCenter().equals(headPivot)&&
+                        bridge.resolvedLocalCenter().distanceTo(expectedBridge)<1.0e-8&&
+                        Math.abs(Math.abs(bridge.localOrientation().dot(expectedBridgeOrientation))-1)<1.0e-5,
+                    "the bridge hitbox must use the same shared slope and translation as rendering");
 
-                float jawHalfAngle=(float)(body.jawHinge()*.5);
-                org.joml.Quaternionf jawJoint=new org.joml.Quaternionf().rotationX(jawHalfAngle);
-                org.joml.Quaternionf expectedJawLocal=new org.joml.Quaternionf(
-                    skull.localOrientation()).mul(jawJoint).mul(jawJoint).normalize();
-                org.joml.Vector3f jawTranslation=new org.joml.Vector3f(0,-1f/12f,5.5f/12f);
-                jawJoint.transform(jawTranslation);
-                org.joml.Vector3f jawOffset=new org.joml.Vector3f(0,-3f/12f,-2f/12f)
-                    .add(jawTranslation);
-                skull.localOrientation().transform(jawOffset);
-                net.minecraft.world.phys.Vec3 expectedJaw=headPivot.add(
-                    jawOffset.x,jawOffset.y,jawOffset.z);
-                require(jaw.anchorLocalCenter().equals(headPivot)&&
-                        jaw.resolvedLocalCenter().distanceTo(expectedJaw)<1.0e-6,
-                    "jaw centre must match the renderer's two-stage hinge translation");
-                require(Math.abs(Math.abs(jaw.localOrientation().dot(expectedJawLocal))-1)<1.0e-5,
-                    "jaw orientation must compose both half-angle rotations with the skull frame");
+                for(double gape:new double[]{0,.25,.65,1.12}){
+                    BodyPose articulatedJaw=body.withJawHinge(gape);
+                    AnatomyPose articulatedAnatomy=articulatedJaw.anatomy();
+                    AnatomyPose.PartPose articulatedSkull=articulatedAnatomy.require(AnatomyRegion.SKULL);
+                    AnatomyPose.PartPose articulatedJawPart=articulatedAnatomy.require(AnatomyRegion.JAW);
+                    AnatomyMeshCatalog.Component jawMesh=AnatomyMeshCatalog.jaw(gape);
+                    Vec3 expectedJaw=articulatedJaw.headAnchorLocal().add(
+                        AnatomyMeshCatalog.rotate(articulatedSkull.localOrientation(),
+                            jawMesh.offsetFromSkull()));
+                    org.joml.Quaternionf expectedJawOrientation=new org.joml.Quaternionf(
+                        articulatedSkull.localOrientation()).mul(jawMesh.orientationFromSkull()).normalize();
+                    require(articulatedJawPart.resolvedLocalCenter().distanceTo(expectedJaw)<1.0e-8,
+                        "jaw center must follow the complete two-stage hinge rotation at gape "+gape);
+                    require(Math.abs(Math.abs(articulatedJawPart.localOrientation()
+                            .dot(expectedJawOrientation))-1)<1.0e-5,
+                        "jaw orientation must match its shared rendered mesh transform at gape "+gape);
+                }
 
                 AnatomyPose.PartPose[] central={waist,torso,neck,skull,muzzle,bridge,jaw};
                 for(AnatomyPose.PartPose part:central){
