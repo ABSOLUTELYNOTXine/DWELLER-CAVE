@@ -399,7 +399,7 @@ public final class BehaviorCheck {
     }
 
     private static void checkPostureRemapping(){
-        BodyFrame frame=BodyFrame.of(new Vec3(12,64,-8),Direction.DOWN,37,0);
+        BodyFrame frame=BodyFrame.of(new Vec3(12,64,-8),net.minecraft.core.Direction.DOWN,37,0);
         BodyPose rest=BodyPose.rest(frame,Hunter.TALL);
         BodyPose displaced=BodyPose.fromLocal(frame,
             rest.torso().localCenter().add(.04,-.03,.02),

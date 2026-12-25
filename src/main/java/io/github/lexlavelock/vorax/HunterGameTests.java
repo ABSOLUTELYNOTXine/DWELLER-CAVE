@@ -1145,6 +1145,8 @@ public final class HunterGameTests {
             require(pose.collisionPartCount()==AnatomyRegion.all().size()+pose.modelPartCount(),
                 "All nineteen independently tracked region hitboxes must remain registered.");
             helper.getLevel().setBlock(bodyBlock[0],Blocks.STONE.defaultBlockState(),3);
+            require(hunter.headSpaceClear(Hunter.TALL,translation),
+                "Posture fitting must allow the tall pose when a block intersects only soft body geometry.");
             require(AnatomyCollision.headPathClearForMovement(
                 helper.getLevel(),hunter,pose,translation),
                 "A block touching only soft torso or limb geometry must not obstruct the hard head collision path.");
@@ -1155,6 +1157,13 @@ public final class HunterGameTests {
             require(!hunter.isMultipartEntity()&&!hunter.canBeCollidedWith()&&
                     hunter.getBoundingBox().equals(hunter.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(hunter.position())),
                 "Anatomical parts must remain independent of the non-collidable service root box.");
+
+            helper.getLevel().setBlock(bodyBlock[0],Blocks.AIR.defaultBlockState(),3);
+            BlockPos skullBlock=BlockPos.containing(pose.require(AnatomyRegion.SKULL).worldCenter());
+            helper.getLevel().setBlock(skullBlock,Blocks.STONE.defaultBlockState(),3);
+            require(!hunter.headSpaceClear(Hunter.TALL,Vec3.ZERO),
+                "Posture fitting must reject a candidate pose when an actual hard head OBB intersects a block.");
+            helper.getLevel().setBlock(skullBlock,Blocks.AIR.defaultBlockState(),3);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");
             helper.succeed();
         });

@@ -409,7 +409,7 @@ public final class Hunter extends Monster {
             proceduralAnatomyCache.get(entityData.get(PROCEDURAL_ANATOMY)));
     }
 
-    private boolean headSpaceClear(int posture,Vec3 movement){
+    boolean headSpaceClear(int posture,Vec3 movement){
         BodyPose candidate=bodyPose().withPosture(body(),posture);
         return AnatomyCollision.headPathClearForMovement(
             level(),this,anatomyPose(candidate),movement);
