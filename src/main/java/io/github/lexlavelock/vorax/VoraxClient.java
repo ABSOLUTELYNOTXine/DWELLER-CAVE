@@ -49,12 +49,12 @@ public final class VoraxClient {
         if(player.getAbilities().instabuild)reach+=3.0;
         Vec3 end=start.add(direction.normalize().scale(reach));
         AABB rayBounds=new AABB(start,end);
-        AABB candidateBounds=rayBounds.inflate(3.0);
 
         Hunter selected=null;
         double nearest=Double.POSITIVE_INFINITY;
-        for(Hunter candidate:minecraft.level.getEntitiesOfClass(Hunter.class,candidateBounds)){
-            if(!candidate.isAlive()||!candidate.getBoundingBoxForCulling().intersects(rayBounds))continue;
+        for(net.minecraft.world.entity.Entity entity:minecraft.level.entitiesForRendering()){
+            if(!(entity instanceof Hunter candidate)||!candidate.isAlive()||
+                !candidate.getBoundingBoxForCulling().intersects(rayBounds))continue;
             AnatomyPose.RayHit hit=candidate.pickAnatomicalHitbox(start,end).orElse(null);
             if(hit==null||hit.fraction()>=nearest)continue;
 
