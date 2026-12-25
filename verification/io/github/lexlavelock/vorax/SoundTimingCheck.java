@@ -15,6 +15,11 @@ import java.util.zip.ZipFile;
 /** Verifies that the procedural jaw envelope uses the same 20 Hz timeline as each OGG clip. */
 public final class SoundTimingCheck {
     private static final Pattern SOUND = Pattern.compile("vorax:([a-zA-Z0-9_]+)");
+    private static final Pattern EVENT = Pattern.compile(
+        "\\\"([a-zA-Z0-9_]+)\\\"\\\\s*:\\s*\\\\{\\s*\\\"subtitle\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"\\s*,\\s*\\\"sounds\\\"\\s*:\\s*\\\\[(.*?)\\\\]",
+        Pattern.DOTALL);
+    private static final Pattern SUBTITLE = Pattern.compile(
+        "\\\"(subtitles\\\\.vorax\\\\.[a-zA-Z0-9_]+)\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
     private static final Set<String> NO_ENVELOPE = Set.of("bite0", "blow0", "rattle0", "scrape0");
 
     private SoundTimingCheck() {}
@@ -30,6 +35,7 @@ public final class SoundTimingCheck {
             try (var in = zip.getInputStream(soundBank)) {
                 json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
+            verifySoundEvents(zip,json);
             Matcher matcher = SOUND.matcher(json);
             while (matcher.find()) clips.add(matcher.group(1));
             if (clips.size() != 35) throw new IllegalStateException("Expected 35 unique clips, got " + clips.size());
@@ -75,6 +81,49 @@ public final class SoundTimingCheck {
             System.out.println("Checked 20 Hz jaw timing and short/runtime/resource path resolution for " +
                 checked + " voice clips; " + NO_ENVELOPE.size() + " non-vocal effects correctly have no envelope.");
         }
+    }
+
+    private static void verifySoundEvents(ZipFile zip,String soundJson)throws IOException{
+        var languageEntry=zip.getEntry("assets/vorax/lang/en_us.json");
+        if(languageEntry==null)throw new IllegalStateException("Missing English subtitle translations");
+        String language;
+        try(var in=zip.getInputStream(languageEntry)){
+            language=new String(in.readAllBytes(),StandardCharsets.UTF_8);
+        }
+
+        Set<String> events=new LinkedHashSet<>();
+        Set<String> subtitleKeys=new LinkedHashSet<>();
+        Matcher eventMatcher=EVENT.matcher(soundJson);
+        while(eventMatcher.find()){
+            String event=eventMatcher.group(1);
+            String subtitle=eventMatcher.group(2);
+            String sounds=eventMatcher.group(3);
+            if(!events.add(event))throw new IllegalStateException("Duplicate sound event: "+event);
+            if(!subtitleKeys.add(subtitle))
+                throw new IllegalStateException("A subtitle key is shared by multiple sound events: "+subtitle);
+            if(!SOUND.matcher(sounds).find())
+                throw new IllegalStateException("Sound event has no referenced clips: "+event);
+        }
+        if(events.size()!=23)
+            throw new IllegalStateException("Expected 23 registered sound event definitions, got "+events.size());
+
+        Set<String> translatedKeys=new LinkedHashSet<>();
+        Matcher translationMatcher=SUBTITLE.matcher(language);
+        while(translationMatcher.find()){
+            String key=translationMatcher.group(1);
+            String value=translationMatcher.group(2);
+            if(value.isBlank())throw new IllegalStateException("Empty subtitle translation: "+key);
+            if(!translatedKeys.add(key))throw new IllegalStateException("Duplicate subtitle translation: "+key);
+        }
+        for(String key:subtitleKeys){
+            if(!translatedKeys.contains(key))
+                throw new IllegalStateException("Sound event has no English subtitle: "+key);
+        }
+        for(String key:translatedKeys){
+            if(!subtitleKeys.contains(key))
+                throw new IllegalStateException("Orphan English sound subtitle: "+key);
+        }
+        System.out.println("Verified "+events.size()+" sound events and exact English subtitle coverage.");
     }
 
     private record OggInfo(int sampleRate, int channels, long samples) {}
