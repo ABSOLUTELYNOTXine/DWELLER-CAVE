@@ -1657,4 +1657,92 @@ public final class HunterGameTests {
             helper.succeed();
         });
     }
+
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void gapJumpRejectsBlockedFarSideLanding(GameTestHelper helper) {
+        int floorY=1;
+        for(int x=0;x<=16;x++){
+            for(int z=2;z<=10;z++){
+                helper.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState());
+                for(int y=floorY+1;y<=floorY+7;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            }
+        }
+        for(int x=4;x<=6;x++)
+            for(int y=floorY-7;y<=floorY;y++)
+                for(int z=2;z<=10;z++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+
+        for(int y=floorY+2;y<=floorY+5;y++)
+            for(int z=4;z<=8;z++)
+                helper.setBlock(new BlockPos(8,y,z),Blocks.STONE.defaultBlockState());
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+        hunter.setYRot(-90.0F);
+        hunter.setYHeadRot(-90.0F);
+        hunter.setOnGround(true);
+        BlockPos destination=helper.absolutePos(new BlockPos(16,floorY+1,6));
+
+        helper.runAtTickTime(1,()->{
+            ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
+            require(attempt.plan()==null,
+                "A supported landing platform is not sufficient when the far-side approach blocks the solved head: "+
+                    attempt.rejection());
+            require(attempt.rejection().contains("no-head-clear-ballistic-arc-within-apex-limit"),
+                "A blocked far-side landing approach must be rejected by swept head geometry, not by an unrelated fixture failure: "+
+                    attempt.rejection());
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsBlockedFarSideLanding");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void gapJumpRejectsWorldBorderCrossing(GameTestHelper helper) {
+        int floorY=1;
+        for(int x=0;x<=16;x++){
+            for(int z=2;z<=10;z++){
+                helper.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState());
+                for(int y=floorY+1;y<=floorY+7;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            }
+        }
+        for(int x=4;x<=6;x++)
+            for(int y=floorY-7;y<=floorY;y++)
+                for(int z=2;z<=10;z++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+        hunter.setYRot(-90.0F);
+        hunter.setYHeadRot(-90.0F);
+        hunter.setOnGround(true);
+        BlockPos destination=helper.absolutePos(new BlockPos(16,floorY+1,6));
+
+        net.minecraft.world.level.border.WorldBorder border=helper.getLevel().getWorldBorder();
+        double oldCenterX=border.getCenterX();
+        double oldCenterZ=border.getCenterZ();
+        double oldSize=border.getSize();
+        try{
+            border.setCenter(hunter.getX(),hunter.getZ());
+            border.setSize(3.0);
+            ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
+            require(attempt.plan()==null,
+                "An open gap whose scan crosses the world border must never receive a ballistic plan: "+
+                    attempt.plan());
+            require(attempt.rejection().contains("gap-scan-enters-unloaded-or-out-of-bounds-area"),
+                "The planner must identify the world-border interval as unavailable support geometry: "+
+                    attempt.rejection());
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsWorldBorderCrossing");
+        }finally{
+            border.setCenter(oldCenterX,oldCenterZ);
+            border.setSize(oldSize);
+        }
+        helper.succeed();
+    }
 }
