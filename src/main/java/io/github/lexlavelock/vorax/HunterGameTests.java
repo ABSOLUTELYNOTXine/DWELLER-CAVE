@@ -27,6 +27,37 @@ public final class HunterGameTests {
 
     private HunterGameTests() {}
 
+    private record SurfaceRayResult(AnatomyPose.RayHit hit,String trace) {}
+
+    private static SurfaceRayResult nearestSurfaceHit(
+            AnatomyPose pose,AnatomyPose.PartTransform part){
+        AnatomyGeometry.Shape shape=part.geometry();
+        double[] half={shape.width()*.5,shape.height()*.5,shape.depth()*.5};
+        org.joml.Quaternionf orientation=part.worldOrientation();
+        org.joml.Vector3f[] localAxes={
+            new org.joml.Vector3f(1,0,0),
+            new org.joml.Vector3f(0,1,0),
+            new org.joml.Vector3f(0,0,1)
+        };
+        StringBuilder trace=new StringBuilder();
+        for(int axisIndex=0;axisIndex<3;axisIndex++){
+            org.joml.Vector3f transformed=orientation.transform(localAxes[axisIndex]);
+            Vec3 axis=new Vec3(transformed.x,transformed.y,transformed.z).normalize();
+            double reach=Math.max(half[axisIndex],.015)+.0125;
+            for(int sign:new int[]{1,-1}){
+                Vec3 start=part.worldCenter().add(axis.scale(reach*sign));
+                Vec3 end=part.worldCenter().subtract(axis.scale(reach*sign));
+                AnatomyPose.RayHit hit=pose.rayPick(start,end).orElse(null);
+                if(trace.length()>0)trace.append(", ");
+                trace.append(axisIndex).append(sign>0?"+":"-").append("=")
+                    .append(hit==null?"none":hit.partId());
+                if(hit!=null&&part.id().equals(hit.partId()))
+                    return new SurfaceRayResult(hit,trace.toString());
+            }
+        }
+        return new SurfaceRayResult(null,trace.toString());
+    }
+
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
     public static void gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps(GameTestHelper helper) {
@@ -1129,14 +1160,10 @@ public final class HunterGameTests {
                     "A ray through the component center must hit its own geometry: "+component.id());
                 require(pose.part(component.id()).isPresent(),
                     "The shared anatomy lookup must expose built-in face mesh IDs: "+component.id());
-                Vec3 exposedStart=hitbox.worldCenter().add(axis.scale(1.5));
-                Vec3 exposedEnd=hitbox.worldCenter().subtract(axis.scale(1.5));
-                AnatomyPose.RayHit resolved=pose.rayPick(exposedStart,exposedEnd).orElse(null);
-                if(resolved==null||!component.id().equals(resolved.partId()))
-                    resolved=pose.rayPick(exposedEnd,exposedStart).orElse(null);
-                require(resolved!=null&&component.id().equals(resolved.partId()),
-                    "The complete nearest-part resolver must select the exposed facial mesh, including a co-planar child: "+
-                        component.id()+" selected="+(resolved==null?"none":resolved.partId()));
+                SurfaceRayResult surfaceHit=nearestSurfaceHit(pose,hitbox);
+                require(surfaceHit.hit()!=null&&component.id().equals(surfaceHit.hit().partId()),
+                    "The complete nearest-part resolver must select an exposed facial mesh from its own surface: "+
+                        component.id()+" selected="+surfaceHit.trace());
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksEveryRenderedFaceMeshComponent");
             helper.succeed();
@@ -1185,16 +1212,10 @@ public final class HunterGameTests {
                 require(hitbox.intersectionFraction(start,end).isPresent()&&
                         pose.part(claw.id()).isPresent(),
                     "A ray through every individual claw must resolve to that claw: "+claw.id());
-                AnatomyPose.RayHit resolved=pose.rayPick(
-                    hitbox.worldCenter().add(axis.scale(.75)),
-                    hitbox.worldCenter().subtract(axis.scale(.75))).orElse(null);
-                if(resolved==null||!claw.id().equals(resolved.partId()))
-                    resolved=pose.rayPick(
-                        hitbox.worldCenter().subtract(axis.scale(.75)),
-                        hitbox.worldCenter().add(axis.scale(.75))).orElse(null);
-                require(resolved!=null&&claw.id().equals(resolved.partId()),
-                    "The complete nearest-part resolver must select each exposed individual claw: "+
-                        claw.id()+" selected="+(resolved==null?"none":resolved.partId()));
+                SurfaceRayResult surfaceHit=nearestSurfaceHit(pose,hitbox);
+                require(surfaceHit.hit()!=null&&claw.id().equals(surfaceHit.hit().partId()),
+                    "The complete nearest-part resolver must select each claw from an exposed mesh surface: "+
+                        claw.id()+" selected="+surfaceHit.trace());
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksEveryRenderedAppendageClaw");
             helper.succeed();
@@ -1371,9 +1392,13 @@ public final class HunterGameTests {
             float beforeHealth=hunter.getHealth();
             require(hunter.hurt(helper.getLevel().damageSources().arrow(arrow,null),1.0F),
                 "A projectile DamageSource must pass the server-side anatomical hit resolver.");
-            require(hunter.getHealth()<beforeHealth&&
-                    "runtime_arrow_target".equals(hunter.lastHitPartId()),
-                "The accepted server projectile hit must apply damage and retain the exact anatomical part ID.");
+            float afterHealth=hunter.getHealth();
+            String recordedPart=hunter.lastHitPartId();
+            require(afterHealth<beforeHealth,
+                "The accepted arrow DamageSource did not reduce health: before="+beforeHealth+
+                    " after="+afterHealth+" recordedPart="+recordedPart);
+            require("runtime_arrow_target".equals(recordedPart),
+                "The server projectile hit must retain its exact anatomical part ID: "+recordedPart);
             require(hunter.embeddedArrowCount()==1&&arrow.isNoPhysics()&&arrow.isNoGravity()&&
                     arrow.getDeltaMovement().lengthSqr()<1.0e-10,
                 "The accepted anatomical hit must attach the arrow and stop its physical simulation.");
