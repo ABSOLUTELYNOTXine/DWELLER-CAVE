@@ -22,10 +22,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -112,7 +112,7 @@ jobs:
           "SHA-256: $($jar.Name) $hash" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload Forge 1.20.1 mod JAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dweller-cave-forge-1.20.1
           path: build/libs/*.jar
