@@ -1351,12 +1351,14 @@ public final class HunterGameTests {
                 .proceduralPart("runtime_arrow_target").orElseThrow();
             restored.tickServer(hunter,(ServerLevel)helper.getLevel());
 
-            org.joml.Vector3f expectedOffset=rotated.transform(new org.joml.Vector3f(
-                (float)localOffset.x,(float)localOffset.y,(float)localOffset.z));
+            org.joml.Vector3f expectedOffset=moved.worldOrientation().transform(
+                new org.joml.Vector3f(
+                    (float)localOffset.x,(float)localOffset.y,(float)localOffset.z));
             Vec3 expectedPosition=moved.worldCenter().add(
                 expectedOffset.x,expectedOffset.y,expectedOffset.z);
-            org.joml.Vector3f expectedDirection=rotated.transform(new org.joml.Vector3f(
-                (float)localDirection.x,(float)localDirection.y,(float)localDirection.z)).normalize();
+            org.joml.Vector3f expectedDirection=moved.worldOrientation().transform(
+                new org.joml.Vector3f(
+                    (float)localDirection.x,(float)localDirection.y,(float)localDirection.z)).normalize();
             Vec3 actualDirection=arrow.getViewVector(1.0F).normalize();
             require(arrow.position().distanceTo(expectedPosition)<1.0e-5,
                 "A restored arrow must follow its parent's updated pose using its saved local offset.");
