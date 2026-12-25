@@ -55,6 +55,29 @@ final class AnatomyMeshCatalog {
         return false;
     }
 
+    static Component muzzle(){
+        return new Component("muzzle","skull",AnatomyGeometry.MUZZLE,
+            new Vec3(0,-2.0/12.0,7.0/12.0),new Quaternionf(),false,false);
+    }
+
+    static Component bridge(){
+        Quaternionf slope=new Quaternionf().rotationX((float)Math.atan2(2.0,6.0));
+        Vec3 offset=new Vec3(0,-1.0/12.0,10.0/12.0).add(
+            rotate(slope,new Vec3(0,-1.0/12.0,-3.5/12.0)));
+        return new Component("bridge","skull",AnatomyGeometry.BRIDGE,
+            offset,slope,false,false);
+    }
+
+    static Component jaw(double gape){
+        if(!Double.isFinite(gape)||gape<0||gape>1.2)
+            throw new IllegalArgumentException("Invalid articulated jaw pose");
+        Quaternionf fullJaw=new Quaternionf().rotationX((float)gape);
+        Vec3 pivot=new Vec3(0,-3.0/12.0,-2.0/12.0);
+        Vec3 jawMeshOffset=new Vec3(0,-1.0/12.0,5.5/12.0);
+        return new Component("jaw","skull",AnatomyGeometry.JAW,
+            pivot.add(rotate(fullJaw,jawMeshOffset)),fullJaw,false,false);
+    }
+
     static List<Component> face(double gape,double fringeAngle){
         if(!Double.isFinite(gape)||gape<0||gape>1.12||
             !Double.isFinite(fringeAngle)||fringeAngle<0||fringeAngle>1.55)
