@@ -1222,6 +1222,35 @@ public final class HunterGameTests {
                     hunter.anatomyPose().proceduralPart("runtime_invalid_body_collider").isEmpty(),
                 "A procedural torso collider must be rejected instead of changing movement collision.");
 
+            hunter.registerProceduralAnatomyPart("runtime_head_mount","skull",
+                2,2,2,Vec3.ZERO,new org.joml.Quaternionf(),
+                false,false,124,56);
+            hunter.registerProceduralAnatomyPart("runtime_head_contact","runtime_head_mount",
+                2,2,2,new Vec3(0,0,1),new org.joml.Quaternionf(),
+                true,true,124,56);
+            boolean rejectedUnsafeReparent=false;
+            try{
+                hunter.updateProceduralAnatomyPart("runtime_head_mount","torso",
+                    2,2,2,Vec3.ZERO,new org.joml.Quaternionf(),
+                    false,false,124,56);
+            }catch(IllegalArgumentException expected){
+                rejectedUnsafeReparent=true;
+            }
+            AnatomyPose nestedPose=hunter.anatomyPose();
+            AnatomyPose.DynamicPartPose retainedMount=
+                nestedPose.proceduralPart("runtime_head_mount").orElseThrow();
+            AnatomyPose.DynamicPartPose retainedContact=
+                nestedPose.proceduralPart("runtime_head_contact").orElseThrow();
+            require(rejectedUnsafeReparent&&"skull".equals(retainedMount.parentId())&&
+                    "runtime_head_mount".equals(retainedContact.parentId())&&
+                    retainedContact.worldCollidable(),
+                "Reparenting a soft mount must be rejected when it would carry a hard descendant outside the skull.");
+            require(!nestedPose.headPathClear(Vec3.ZERO,java.util.List.of(retainedContact.worldBounds())),
+                "A valid nested head collider must remain part of the swept head collision.");
+            require(hunter.unregisterProceduralAnatomyPart("runtime_head_mount")&&
+                    hunter.anatomyPose().proceduralPart("runtime_head_contact").isEmpty(),
+                "Removing a procedural parent must unregister every descendant collider.");
+
             AABB removedBounds=head.worldBounds();
             require(hunter.unregisterProceduralAnatomyPart("runtime_head_plate"),
                 "A registered runtime component must be removable.");
