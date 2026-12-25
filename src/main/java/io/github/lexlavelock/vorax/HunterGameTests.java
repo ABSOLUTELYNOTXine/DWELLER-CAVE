@@ -1129,6 +1129,14 @@ public final class HunterGameTests {
                     "A ray through the component center must hit its own geometry: "+component.id());
                 require(pose.part(component.id()).isPresent(),
                     "The shared anatomy lookup must expose built-in face mesh IDs: "+component.id());
+                Vec3 exposedStart=hitbox.worldCenter().add(axis.scale(1.5));
+                Vec3 exposedEnd=hitbox.worldCenter().subtract(axis.scale(1.5));
+                AnatomyPose.RayHit resolved=pose.rayPick(exposedStart,exposedEnd).orElse(null);
+                if(resolved==null||!component.id().equals(resolved.partId()))
+                    resolved=pose.rayPick(exposedEnd,exposedStart).orElse(null);
+                require(resolved!=null&&component.id().equals(resolved.partId()),
+                    "The complete nearest-part resolver must select the exposed facial mesh, including a co-planar child: "+
+                        component.id()+" selected="+(resolved==null?"none":resolved.partId()));
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksEveryRenderedFaceMeshComponent");
             helper.succeed();
@@ -1177,6 +1185,16 @@ public final class HunterGameTests {
                 require(hitbox.intersectionFraction(start,end).isPresent()&&
                         pose.part(claw.id()).isPresent(),
                     "A ray through every individual claw must resolve to that claw: "+claw.id());
+                AnatomyPose.RayHit resolved=pose.rayPick(
+                    hitbox.worldCenter().add(axis.scale(.75)),
+                    hitbox.worldCenter().subtract(axis.scale(.75))).orElse(null);
+                if(resolved==null||!claw.id().equals(resolved.partId()))
+                    resolved=pose.rayPick(
+                        hitbox.worldCenter().subtract(axis.scale(.75)),
+                        hitbox.worldCenter().add(axis.scale(.75))).orElse(null);
+                require(resolved!=null&&claw.id().equals(resolved.partId()),
+                    "The complete nearest-part resolver must select each exposed individual claw: "+
+                        claw.id()+" selected="+(resolved==null?"none":resolved.partId()));
             }
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksEveryRenderedAppendageClaw");
             helper.succeed();
