@@ -1292,6 +1292,90 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void hunterRestoresAndReleasesAnatomicalArrowAttachments(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            hunter.registerProceduralAnatomyPart("runtime_arrow_target","root",
+                3,3,3,new Vec3(6,0,0),new org.joml.Quaternionf(),
+                true,false,124,60);
+            AnatomyPose pose=hunter.anatomyPose();
+            AnatomyPose.DynamicPartPose part=pose.proceduralPart("runtime_arrow_target").orElseThrow();
+
+            org.joml.Vector3f axisVector=part.worldOrientation().transform(
+                new org.joml.Vector3f(1,0,0));
+            Vec3 direction=new Vec3(axisVector.x,axisVector.y,axisVector.z).normalize();
+            Vec3 start=part.worldCenter().subtract(direction.scale(1));
+            Vec3 end=part.worldCenter().add(direction.scale(1));
+            AnatomyPose.RayHit hit=pose.rayPick(start,end).orElse(null);
+            require(hit!=null&&"runtime_arrow_target".equals(hit.partId()),
+                "The arrow fixture ray must resolve the isolated registered anatomical part.");
+
+            net.minecraft.world.entity.projectile.Arrow arrow=helper.spawn(
+                EntityType.ARROW,new BlockPos(4,2,4));
+            arrow.setDeltaMovement(direction.scale(1.2));
+            AnatomicalArrowAttachments attachments=new AnatomicalArrowAttachments();
+            require(attachments.attach(arrow,hit,pose),
+                "A valid anatomical projectile hit must create a part-local arrow attachment.");
+            require(arrow.isNoPhysics()&&arrow.isNoGravity()&&
+                    arrow.getDeltaMovement().lengthSqr()<1.0e-10,
+                "An embedded arrow must stop physical simulation while it follows the anatomy.");
+
+            Vec3 originalArrowPosition=arrow.position();
+            org.joml.Quaternionf inverseOriginal=new org.joml.Quaternionf(
+                part.worldOrientation()).conjugate().normalize();
+            org.joml.Vector3f localOffsetVector=inverseOriginal.transform(new org.joml.Vector3f(
+                (float)(originalArrowPosition.x-part.worldCenter().x),
+                (float)(originalArrowPosition.y-part.worldCenter().y),
+                (float)(originalArrowPosition.z-part.worldCenter().z)));
+            Vec3 localOffset=new Vec3(localOffsetVector.x,localOffsetVector.y,localOffsetVector.z);
+            org.joml.Vector3f localDirectionVector=inverseOriginal.transform(
+                new org.joml.Vector3f((float)direction.x,(float)direction.y,(float)direction.z));
+            Vec3 localDirection=new Vec3(localDirectionVector.x,localDirectionVector.y,
+                localDirectionVector.z).normalize();
+
+            net.minecraft.nbt.CompoundTag saved=new net.minecraft.nbt.CompoundTag();
+            attachments.save(saved);
+            AnatomicalArrowAttachments restored=new AnatomicalArrowAttachments();
+            restored.load(saved);
+            require(restored.size()==1,
+                "Arrow attachment NBT must restore the arrow UUID, region key, offset and direction.");
+
+            org.joml.Quaternionf rotated=new org.joml.Quaternionf()
+                .rotationY((float)Math.toRadians(37));
+            hunter.updateProceduralAnatomyPart("runtime_arrow_target","root",
+                3,3,3,new Vec3(6,1,0),rotated,
+                true,false,124,60);
+            AnatomyPose.DynamicPartPose moved=hunter.anatomyPose()
+                .proceduralPart("runtime_arrow_target").orElseThrow();
+            restored.tickServer(hunter,(ServerLevel)helper.getLevel());
+
+            org.joml.Vector3f expectedOffset=rotated.transform(new org.joml.Vector3f(
+                (float)localOffset.x,(float)localOffset.y,(float)localOffset.z));
+            Vec3 expectedPosition=moved.worldCenter().add(
+                expectedOffset.x,expectedOffset.y,expectedOffset.z);
+            org.joml.Vector3f expectedDirection=rotated.transform(new org.joml.Vector3f(
+                (float)localDirection.x,(float)localDirection.y,(float)localDirection.z)).normalize();
+            Vec3 actualDirection=arrow.getViewVector(1.0F).normalize();
+            require(arrow.position().distanceTo(expectedPosition)<1.0e-5,
+                "A restored arrow must follow its parent's updated pose using its saved local offset.");
+            require(actualDirection.dot(new Vec3(expectedDirection.x,expectedDirection.y,
+                    expectedDirection.z))>.999,
+                "A restored arrow must preserve its local direction through parent rotation.");
+
+            require(hunter.unregisterProceduralAnatomyPart("runtime_arrow_target"),
+                "The procedural parent must be removable while an arrow is attached.");
+            restored.tickServer(hunter,(ServerLevel)helper.getLevel());
+            require(restored.size()==0&&!arrow.isNoPhysics()&&!arrow.isNoGravity(),
+                "Removing an attached anatomical part must release the arrow and clear its attachment.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterRestoresAndReleasesAnatomicalArrowAttachments");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.wander", timeoutTicks = 360)
     public static void hunterWandersWithoutPrey(GameTestHelper helper) {
         // Keep every possible radius-3..8 candidate inside the sealed room so
