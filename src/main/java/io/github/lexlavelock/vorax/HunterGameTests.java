@@ -118,7 +118,7 @@ public final class HunterGameTests {
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         }
         helper.setBlock(new BlockPos(7,floorY,narrowLandingLane),
-            Blocks.IRON_BARS.defaultBlockState());
+            Blocks.SCAFFOLDING.defaultBlockState());
 
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
