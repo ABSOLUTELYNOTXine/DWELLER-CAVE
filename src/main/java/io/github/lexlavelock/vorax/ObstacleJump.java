@@ -138,6 +138,7 @@ record ObstacleJump(
         if (!landingSupport.onLevel(start.y))
             return reject("landing-center-has-no-supported-floor");
 
+        double landingY = landingSupport.surfaceY;
         double landingHalfWidth = landingFootprintRadius(hunter);
         for (int forwardIndex = 0; forwardIndex <= LANDING_FOOTPRINT_SUBDIVISIONS; forwardIndex++) {
             double forwardOffset = -landingHalfWidth +
