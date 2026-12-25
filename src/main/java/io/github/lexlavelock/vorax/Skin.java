@@ -131,7 +131,8 @@ final class Skin extends EntityRenderer<Hunter> {
             throw new IllegalStateException("An articulated model segment collapsed");
         matrix.pushPose();
         matrix.translate((start.x+end.x)*.5,(start.y+end.y)*.5,(start.z+end.z)*.5);
-        matrix.mulPose(rot.rotationTo(0,1,0,direction.x/length,direction.y/length,direction.z/length));
+        matrix.mulPose(rot.rotationTo(0,1,0,
+            (float)(direction.x/length),(float)(direction.y/length),(float)(direction.z/length)));
         bone.set(matrix.last().pose());
         matrix.popPose();
     }
