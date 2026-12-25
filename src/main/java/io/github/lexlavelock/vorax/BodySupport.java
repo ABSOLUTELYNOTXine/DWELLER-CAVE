@@ -3,6 +3,7 @@ package io.github.lexlavelock.vorax;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import org.joml.Quaternionf;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -10,10 +11,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Four short support probes originate at the latest server-solved hand and
- * foot IK pad centers. Actual sturdy-face contacts are retained in the shared
- * support frame so the body solver can distribute load without duplicating
- * posture-specific limb coordinates.
+ * Four short support probes originate at the exact lowest surface point of each
+ * latest server-solved hand/foot IK pad. The oriented cuboid's support function
+ * derives that point from its actual dimensions and quaternion; no posture-specific
+ * contact coordinates are maintained.
  *
  * Contacts influence pose balance only. They never replace Minecraft's root
  * collider or navigation support graph.
@@ -21,8 +22,8 @@ import net.minecraft.world.phys.Vec3;
 final class BodySupport {
     private BodySupport(){}
 
-    static Vec3 probeCenter(BodyPose pose,int probe){
-        if(pose==null)throw new IllegalArgumentException("Missing solved body pose");
+    static Vec3 probeSurfacePoint(AnatomyPose pose,int probe){
+        if(pose==null)throw new IllegalArgumentException("Missing solved anatomy pose");
         AnatomyRegion region=switch(probe){
             case 0 -> AnatomyRegion.LEFT_FOOT;
             case 1 -> AnatomyRegion.RIGHT_FOOT;
@@ -30,10 +31,24 @@ final class BodySupport {
             case 3 -> AnatomyRegion.RIGHT_PALM;
             default -> throw new IllegalArgumentException("Invalid body support probe: "+probe);
         };
-        BodyPose.MeshPose pad=pose.appendages().get(region);
-        if(pad==null)
-            throw new IllegalStateException("Solved body pose is missing support pad "+region.key());
-        return pad.resolvedLocalCenter();
+        AnatomyPose.PartPose pad=pose.require(region);
+        Quaternionf orientation=pad.localOrientation();
+        org.joml.Vector3f axisX=orientation.transform(new org.joml.Vector3f(1,0,0));
+        org.joml.Vector3f axisY=orientation.transform(new org.joml.Vector3f(0,1,0));
+        org.joml.Vector3f axisZ=orientation.transform(new org.joml.Vector3f(0,0,1));
+        AnatomyGeometry.Shape geometry=pad.geometry();
+        double x=supportFaceOffset(axisX.y,geometry.width()*.5);
+        double y=supportFaceOffset(axisY.y,geometry.height()*.5);
+        double z=supportFaceOffset(axisZ.y,geometry.depth()*.5);
+        Vec3 offset=new Vec3(
+            axisX.x*x+axisY.x*y+axisZ.x*z,
+            axisX.y*x+axisY.y*y+axisZ.y*z,
+            axisX.z*x+axisY.z*y+axisZ.z*z);
+        return pad.resolvedLocalCenter().add(offset);
+    }
+
+    private static double supportFaceOffset(double axisUp,double halfExtent){
+        return Math.abs(axisUp)<1.0e-7?0:-Math.copySign(halfExtent,axisUp);
     }
 
     record Contact(int probe,Vec3 localPoint,double distance){
@@ -77,7 +92,7 @@ final class BodySupport {
                 action==Hunter.LAND||action==Hunter.OBSTACLE_JUMP)
             return Sample.fromMask(0);
 
-        BodyPose solvedPose=hunter.bodyPose();
+        AnatomyPose solvedAnatomy=hunter.bodyPose().anatomy();
         int mask=0;
         double nominalX=0,nominalZ=0;
         int nominalCount=0;
@@ -88,12 +103,9 @@ final class BodySupport {
                     hunter.entryAge()>=0&&hunter.entryAge()<Hunter.lowerTicks(hunter.entry())))
                 continue;
 
-            Vec3 expected=probeCenter(solvedPose,index);
-            nominalX+=expected.x;
-            nominalZ+=expected.z;
-            nominalCount++;
+            Vec3 expected=probeSurfacePoint(solvedAnatomy,index);
             Vec3 start=frame.toWorld(expected).add(frame.up().scale(.38));
-            Vec3 end=frame.toWorld(expected).add(frame.up().scale(-.70));
+            Vec3 end=frame.toWorld(expected).add(frame.up().scale(-.25));
             BlockHitResult hit=hunter.level().clip(new ClipContext(
                 start,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,hunter));
             if(hit.getType()!=HitResult.Type.BLOCK||hit.getDirection()!=hunter.side().getOpposite())continue;
@@ -102,6 +114,9 @@ final class BodySupport {
             if(!hunter.level().getBlockState(block).isFaceSturdy(
                     hunter.level(),block,hit.getDirection()))continue;
             mask|=1<<index;
+            nominalX+=expected.x;
+            nominalZ+=expected.z;
+            nominalCount++;
             contacts.add(new Contact(index,frame.toLocal(hit.getLocation()),
                 start.distanceTo(hit.getLocation())));
         }

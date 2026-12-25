@@ -12,7 +12,7 @@ The approved target is a model-part geometry registry: every rendered part owns 
 
 `BodyFrame` supplies the orthonormal support basis for all six attachment directions. `BodyPose` advances bounded head-to-neck-to-torso translation and angular response on the server, rebases spring state when the support face changes, and publishes solved transforms for client interpolation. The renderer applies those transforms through the same parent-pivot order and keeps visual fitting separate from authoritative gameplay.
 
-`BodySupport` casts its four server-side probes from the previous completed tick's solved left/right foot and palm IK centers, along the current support normal. It no longer predicts support points from separate posture-specific coordinates. The resulting sturdy-face contacts feed a bounded balance correction into the next server pose step; they are support measurements, not extra colliders.
+`BodySupport` casts its four server-side probes from the exact lowest support point of each previous-tick solved foot/palm OBB. It computes that point from the part's true dimensions and solved quaternion, including the palm's axis permutation, then casts along the support normal. Only verified sturdy-face contacts contribute to the support center; measured probe extension and contact positions feed a bounded balance correction into the next server pose step. These remain measurements, not extra colliders or a complete planted-limb solver.
 
 The body simulation has bounded inertia and kinematic appendage poses. It is not yet a complete planted-limb contact solver; contact quality, tunnel posture, wall/ceiling transitions and attack recovery still require live calibration.
 

@@ -110,7 +110,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extend the authoritative root-relative body pose from segment centers to bounded, root-relative segment rotation vectors and normalized quaternions; synchronize torso, neck and head orientations.
 - [x] Implement tick-based mass-weighted inertia from head to neck to torso, with separate response rates, damping, velocity limits and segment displacement bounds.
 - [ ] Validate head/neck/torso spring coupling against the in-game procedural rig across attack, braking, jumps, wall/ceiling transitions and tight tunnels.
-- [x] Sample four server-side hand / foot support rays from the latest solved IK pad centers against sturdy collision faces on floor, wall and ceiling surfaces; feed contact imbalance into the pose solver.
+- [ ] Sample four server-side hand / foot support rays from the exact oriented IK pad support surfaces on floor, wall and ceiling; feed only verified contacts and their measured extension into the pose solver.
 - [x] Rebase segment spring displacements and velocities through world space when the support normal changes; test floor/wall/ceiling vector preservation and floor-to-wall continuity.
 - [ ] In-game verify server support probes during floor, wall, ceiling, tunnel, stair, bracing and jump transitions.
 - [x] Feed posture, yaw, root acceleration / braking, jumps, landings and strike impacts into the same server simulation.

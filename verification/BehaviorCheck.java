@@ -55,7 +55,7 @@ public final class BehaviorCheck {
         checkCornerPeekPolicies();
         checkMemoryThresholdsAndRoundTrip();
         checkMemoryBound();
-        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, IK-driven support-probe origins, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
+        System.out.println("Checked common texel-grid anatomy dimensions, 19-region parent hierarchy, oriented mesh bounds / point / segment queries, shared immutable AnatomyPose anchors, nearest-region ray ordering and fail-closed unresolved regions, axis-permuted palm / protected jaw extents, six-way body frames, hierarchical torso/neck/head pivots, root-local renderer offsets without double parent rotation, posture anchor transitions, gait phase, turn inertia, remembered head search after target loss, impact compression, oriented pad-surface support probes, support-balance masks, spring recovery, surface route states, targetless listening/sniffing pause policy, door geometry, glass depth, shelter-door memory and behavior profiles.");
     }
 
     private static void checkSkinKinematics(){
@@ -1872,11 +1872,22 @@ public final class BehaviorCheck {
             AnatomyRegion.LEFT_FOOT,AnatomyRegion.RIGHT_FOOT,
             AnatomyRegion.LEFT_PALM,AnatomyRegion.RIGHT_PALM
         };
+        AnatomyPose restAnatomy=rest.anatomy();
         for(int probe=0;probe<expected.length;probe++){
-            Vec3 center=BodySupport.probeCenter(rest,probe);
-            Vec3 solved=rest.appendages().get(expected[probe]).resolvedLocalCenter();
-            require(center.distanceTo(solved)<1.0e-12,
-                "Each support probe must originate at its corresponding solved mesh endpoint: "+expected[probe]);
+            AnatomyPose.PartPose pad=restAnatomy.require(expected[probe]);
+            Vec3 surface=BodySupport.probeSurfacePoint(restAnatomy,probe);
+            Vec3 delta=surface.subtract(pad.resolvedLocalCenter());
+            org.joml.Quaternionf orientation=pad.localOrientation();
+            org.joml.Vector3f axisX=orientation.transform(new org.joml.Vector3f(1,0,0));
+            org.joml.Vector3f axisY=orientation.transform(new org.joml.Vector3f(0,1,0));
+            org.joml.Vector3f axisZ=orientation.transform(new org.joml.Vector3f(0,0,1));
+            AnatomyGeometry.Shape shape=pad.geometry();
+            double supportRadius=Math.abs(axisX.y)*shape.width()*.5+
+                Math.abs(axisY.y)*shape.height()*.5+Math.abs(axisZ.y)*shape.depth()*.5;
+            require(Math.abs(delta.y+supportRadius)<1.0e-6,
+                "Each support probe must start on the exact lowest face of its oriented IK pad: "+expected[probe]);
+            require(AnatomyGeometry.contains(shape,pad.resolvedLocalCenter(),orientation,surface),
+                "The support point must remain inside the solved pad geometry: "+expected[probe]);
         }
 
         BodyPose.Simulation simulation=new BodyPose.Simulation();
@@ -1884,9 +1895,10 @@ public final class BehaviorCheck {
         for(int tick=0;tick<8;tick++)
             moving=simulation.advance(frame,Hunter.TALL,new Vec3(0,0,.24),
                 0,0,Hunter.IDLE,BodySupport.Sample.fromMask(0),1);
+        AnatomyPose movingAnatomy=moving.anatomy();
         double footMotion=Math.max(
-            BodySupport.probeCenter(moving,0).distanceTo(BodySupport.probeCenter(rest,0)),
-            BodySupport.probeCenter(moving,1).distanceTo(BodySupport.probeCenter(rest,1)));
+            BodySupport.probeSurfacePoint(movingAnatomy,0).distanceTo(BodySupport.probeSurfacePoint(restAnatomy,0)),
+            BodySupport.probeSurfacePoint(movingAnatomy,1).distanceTo(BodySupport.probeSurfacePoint(restAnatomy,1)));
         require(footMotion>.04,
             "Support probe origins must follow gait-resolved foot movement instead of fixed posture coordinates.");
     }
