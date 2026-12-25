@@ -138,7 +138,7 @@ public final class Hunter extends Monster {
         BlockPos jamb=last.relative(side).above(row);
         BlockPos step=last.relative(forward).relative(side.getOpposite());
         return sturdy(jamb,forward)&&sturdy(step.below(),Direction.UP)
-            &&space(new AABB(jamb.relative(forward)))&&space(new AABB(step));
+            &&volumeClear(new AABB(jamb.relative(forward)))&&volumeClear(new AABB(step));
     }
     private void findRim(int under,Vec3 delta){
         if(under==0||action()!=IDLE||phase()!=Phase.HUNT||hands()!=3||block!=null||bracing())return;
@@ -279,7 +279,7 @@ public final class Hunter extends Monster {
         // The fingers need a whole dry pocket on the player-facing side.
         // A thicker return wall still supports a palm along its exposed edge.
         boolean wrap=level().getBlockState(lip).isFaceSturdy(level(),lip,front)
-            && space(new AABB(lip.relative(front))) && space(new AABB(lip.relative(front).relative(corner.openSide())));
+            && volumeClear(new AABB(lip.relative(front))) && volumeClear(new AABB(lip.relative(front).relative(corner.openSide())));
         entityData.set(GRIP_BLOCK,lip);
         entityData.set(PEEK,corner.side()*((1+front.ordinal())|(wrap?WRAP:0)));
     }
@@ -413,6 +413,12 @@ public final class Hunter extends Monster {
         BodyPose candidate=bodyPose().withPosture(body(),posture);
         return AnatomyCollision.headPathClearForMovement(
             level(),this,anatomyPose(candidate),movement);
+    }
+
+    private boolean volumeClear(AABB bounds){
+        AABB query=bounds.deflate(.001);
+        return WorldCollision.noBlockCollision(level(),this,query)&&
+            !level().containsAnyLiquid(query);
     }
 
     public void registerProceduralAnatomyPart(
@@ -2045,7 +2051,7 @@ public final class Hunter extends Monster {
     private void faceCover(){
         if(corner!=null){
             face(position().relative(corner.forward(),2));
-            if(peekSide()!=0&&tickCount%5==0&&wrapsCorner()&&!space(new AABB(entityData.get(GRIP_BLOCK).relative(corner.forward()))))
+            if(peekSide()!=0&&tickCount%5==0&&wrapsCorner()&&!volumeClear(new AABB(entityData.get(GRIP_BLOCK).relative(corner.forward()))))
                 plantAtCorner();
         }
         else face(lastKnown);
@@ -2664,7 +2670,7 @@ public final class Hunter extends Monster {
             if((edge.grade()==0&&after.grade()==1)||(edge.grade()==-1&&after.grade()==0&&after.face()==Direction.DOWN)){
                 Vec3 reach=Vec3.atBottomCenterOf(after.pos()).subtract(position());
                 if(reach.horizontalDistanceSqr()>.035&&reach.horizontalDistanceSqr()<=2.1&&
-                    space(SIZE[LOW].makeBoundingBox(position()).expandTowards(reach))){
+                    headSpaceClear(LOW,reach)){
                     edge=new Surface.Step(path.removeFirst().pos(),Direction.DOWN,after.grade()==1?1:-1);
                 }
             }
@@ -3196,7 +3202,7 @@ public final class Hunter extends Monster {
         if(curious()||!upright())return false;
         if(!valid(prey)||prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||!see(prey)||prey.isInWater()||Impact.busy(prey)||getTarget()!=prey||
             side()!=Direction.DOWN||Math.abs(prey.getY()-getY())>.38||
-            !space(SIZE[TALL].makeBoundingBox(position())))return false;
+            !headSpaceClear(TALL,Vec3.ZERO))return false;
         biteStart=tickCount;biteTarget=prey;clamped=false;
         entityData.set(ARM,random.nextBoolean()?1:-1);
         nextBite=tickCount+360;closeTicks=0;clearPath();cling=false;
@@ -3235,7 +3241,7 @@ public final class Hunter extends Monster {
             gripEnd=position().add(forward.scale(1.16));
             for(double y:new double[]{1.41,1.14,.91,.68}){
                 Vec3 apex=position().add(forward.scale(GRASP)).add(0,y,0);
-                if(space(p.getBoundingBox().expandTowards(apex.subtract(gripStart))
+                if(volumeClear(p.getBoundingBox().expandTowards(apex.subtract(gripStart))
                     .minmax(p.getBoundingBox().move(gripEnd.add(0,y,0).subtract(gripStart))))){
                     biteHeight=y;break;
                 }
@@ -3249,7 +3255,7 @@ public final class Hunter extends Monster {
         double y=Mth.lerp(hoist(t),gripStart.y,getY()+biteHeight);
         Vec3 target=gripEnd.add(forward.scale((GRASP-1.16)*(1-thrust)));
         Vec3 to=gripStart.lerp(target,smooth((t-CLASP)/8.)).with(Direction.Axis.Y,y);
-        if(!space(p.getBoundingBox().expandTowards(to.subtract(p.position())))){abortBite();return;}
+        if(!volumeClear(p.getBoundingBox().expandTowards(to.subtract(p.position())))){abortBite();return;}
         lastGrip=to;
         carry(p,to);
         if(t<CHOMP)return;
@@ -3364,7 +3370,7 @@ public final class Hunter extends Monster {
     private boolean lift(int roll){
         if(!upright())return false;
         Vec3 d=prey.position().subtract(position()).multiply(1,0,1).normalize();
-        if(prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||d.lengthSqr()<.5||Math.abs(prey.getY()-getY())>.5||!space(SIZE[TALL].makeBoundingBox(position())))return false;
+        if(prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||d.lengthSqr()<.5||Math.abs(prey.getY()-getY())>.5||!headSpaceClear(TALL,Vec3.ZERO))return false;
         gripStart=prey.position();forward=d;
         int sign=roll==Impact.Style.RIGHT.ordinal()?-1:roll==Impact.Style.LEFT.ordinal()?1:random.nextBoolean()?1:-1;
         // Extend the grasp away from the snout before the body rises.
@@ -3372,14 +3378,14 @@ public final class Hunter extends Monster {
         Vec3 base=position().add(d.scale(GRASP));
         boolean gentle=curious();
         gripEnd=base.add(0,gentle?.55:.82,0);
-        if(!space(prey.getBoundingBox().expandTowards(gripEnd.subtract(gripStart)))||!see(prey))return false;
+        if(!volumeClear(prey.getBoundingBox().expandTowards(gripEnd.subtract(gripStart)))||!see(prey))return false;
         choice=gentle?new Impact.Cast(Impact.Style.ARC,d.scale(.30).add(0,.16,0)):
             Impact.choose(prey,gripEnd,d,roll);
         boolean slam=!gentle&&choice.style()==Impact.Style.SLAM;
         if(slam){
             for(double high:new double[]{2.16,1.88,1.46,1.14,1.0}){
                 Vec3 raised=base.add(0,high,0);
-                if(space(prey.getBoundingBox().expandTowards(raised.subtract(gripStart)))){gripEnd=raised;break;}
+                if(volumeClear(prey.getBoundingBox().expandTowards(raised.subtract(gripStart)))){gripEnd=raised;break;}
             }
         }
         entityData.set(ARM,sign);cast(choice.velocity());
@@ -3406,7 +3412,7 @@ public final class Hunter extends Monster {
         double progress=smooth((heldTicks-7)/12.);
         Vec3 p=gripStart.lerp(gripEnd,smooth((heldTicks-1)/7.))
             .with(Direction.Axis.Y,Mth.lerp(progress,gripStart.y,gripEnd.y));
-        if(!space(held.getBoundingBox().expandTowards(p.subtract(held.position())))){
+        if(!volumeClear(held.getBoundingBox().expandTowards(p.subtract(held.position())))){
             held=null;attackAt=tickCount+18;act(IDLE,0);return;
         }
         carry(held,p);
