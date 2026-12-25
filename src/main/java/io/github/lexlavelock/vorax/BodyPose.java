@@ -157,7 +157,7 @@ final class BodyPose {
     static BodyPose rest(BodyFrame frame,int posture){
         BodyPose skeleton=restSkeleton(frame,posture);
         return skeleton.withAppendages(solveAppendages(
-            skeleton,0,0,posture,Hunter.IDLE,1,0));
+            skeleton,0,0,posture,Hunter.IDLE,1,0,0,Vec3.ZERO,0));
     }
 
     private static BodyPose restSkeleton(BodyFrame frame,int posture){
@@ -220,7 +220,8 @@ final class BodyPose {
 
     private static EnumMap<AnatomyRegion,MeshPose> solveAppendages(
             BodyPose body,double gaitPhase,double travel,int posture,int action,
-            int swingSide,int actionAge){
+            int swingSide,int actionAge,int gapFootSide,Vec3 gapFootDirection,
+            double gapFootBlend){
         EnumMap<AnatomyRegion,MeshPose> result=new EnumMap<>(AnatomyRegion.class);
         double movement=clamp(Math.max(0,travel)*3.4,0,1);
         double airborne=action==Hunter.LEAP||action==Hunter.COIL||
@@ -252,6 +253,10 @@ final class BodyPose {
             }else if(posture==Hunter.BENT){
                 foot=foot.add(0,0,-.48);
             }
+            if(sign==gapFootSide&&gapFootBlend>1.0e-6){
+                foot=foot.add(gapFootDirection.scale(.82*gapFootBlend))
+                    .add(0,.32*gapFootBlend,0);
+            }
 
             Vec3 kneePole=legRoot.add(sign*.30,-.36,.55+.12*legSwing);
             AnatomyKinematics.TwoBoneJoint leg=AnatomyKinematics.projectTwoBoneJoint(
@@ -263,7 +268,8 @@ final class BodyPose {
             AnatomyRegion footRegion=sign<0?AnatomyRegion.LEFT_FOOT:AnatomyRegion.RIGHT_FOOT;
             result.put(thigh,MeshPose.link(legRoot,knee));
             result.put(shin,MeshPose.link(knee,foot));
-            double footPitch=-.14*legLift+.035*legSwing*movement;
+            double footPitch=-.14*legLift+.035*legSwing*movement-
+                .22*gapFootBlend*(sign==gapFootSide?1:0);
             result.put(footRegion,MeshPose.point(foot,
                 new Quaternionf().rotationX((float)footPitch)));
 
@@ -411,6 +417,21 @@ final class BodyPose {
         BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
                          float relativeHeadYaw,float bodyYaw,int action,
                          BodySupport.Sample support,int swingSide){
+            return advance(frame,posture,localMovement,relativeHeadYaw,bodyYaw,
+                action,support,swingSide,0,Vec3.ZERO,0);
+        }
+
+        BodyPose advance(BodyFrame frame,int posture,Vec3 localMovement,
+                         float relativeHeadYaw,float bodyYaw,int action,
+                         BodySupport.Sample support,int swingSide,int gapFootSide,
+                         Vec3 gapFootDirection,double gapFootBlend){
+            if(gapFootDirection==null)
+                throw new IllegalArgumentException("Missing gap-foot direction");
+            gapFootBlend=Double.isFinite(gapFootBlend)?clamp(gapFootBlend,0,1):0;
+            if(gapFootSide!=-1&&gapFootSide!=1)gapFootBlend=0;
+            Vec3 normalizedGapDirection=gapFootDirection.lengthSqr()>1.0e-10
+                ?gapFootDirection.normalize():Vec3.ZERO;
+            if(normalizedGapDirection.lengthSqr()<1.0e-10)gapFootBlend=0;
             BodyPose base=restSkeleton(frame,posture);
             if(previousFrame!=null&&previousFrame.up().dot(frame.up())<.9999){
                 // Preserve the world-space spring displacement and velocity when
@@ -589,7 +610,8 @@ final class BodyPose {
                 base.head.localCenter.add(headOffset),
                 torsoRotation,neckRotation,headRotation).withJawHinge(jawHinge);
             return solved.withAppendages(solveAppendages(
-                solved,gaitPhase,travel,posture,action,swingSide,actionAge));
+                solved,gaitPhase,travel,posture,action,swingSide,actionAge,
+                gapFootSide,normalizedGapDirection,gapFootBlend));
         }
 
         static double jawTarget(int action,int age,double gaitPhase){

@@ -355,6 +355,9 @@ public final class Hunter extends Monster {
     private int glassIndex,glassNextHit;
     private ObstacleJump obstacleJump;
     private int obstacleJumpAge,nextObstacleJump,blockedRouteTicks;
+    private static final int GAP_FOOTFALL_TICKS=10;
+    private int gapFootSide,gapFootTicks;
+    private Vec3 gapFootDirection=Vec3.ZERO;
     private Vec3 obstacleJumpVelocity=Vec3.ZERO;
     private boolean obstacleJumpLeftGround,obstacleLandingConfirmed;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
@@ -523,8 +526,18 @@ public final class Hunter extends Monster {
         Vec3 localMovement=frame.vectorToLocal(movement);
         float relativeHeadYaw=Mth.wrapDegrees(getYHeadRot()-getYRot());
         BodySupport.Sample support=BodySupport.sampleContacts(this,frame);
+        int steppingSide=gapFootTicks>0?gapFootSide:0;
+        int elapsed=GAP_FOOTFALL_TICKS-gapFootTicks;
+        double footfall=gapFootTicks>0?gapFootfallEnvelope(elapsed):0;
+        Vec3 stepDirection=gapFootDirection.lengthSqr()>1.0e-10
+            ?frame.vectorToLocal(gapFootDirection).normalize():Vec3.ZERO;
         BodyPose pose=bodyPoseSimulation.advance(frame,body(),localMovement,
-            relativeHeadYaw,getYRot(),action(),support,swingSide());
+            relativeHeadYaw,getYRot(),action(),support,swingSide(),
+            steppingSide,stepDirection,footfall);
+        if(gapFootTicks>0&&--gapFootTicks==0){
+            gapFootSide=0;
+            gapFootDirection=Vec3.ZERO;
+        }
         pose=fitAppendageClearance(pose,frame);
         writePose(POSE_TORSO,pose.torso().localCenter());
         writePose(POSE_NECK,pose.neck().localCenter());
@@ -2435,6 +2448,27 @@ public final class Hunter extends Monster {
         goal=best;cling=false;nextChoice=tickCount+21+random.nextInt(10);nextPlan=0;
     }
     private void clearPath(){path.clear();edge=null;planned=null;nextPlan=0;blockedRouteTicks=0;}
+    private void beginGapFootfall(Vec3 worldDirection){
+        Vec3 horizontal=worldDirection==null?Vec3.ZERO:worldDirection.multiply(1,0,1);
+        if(horizontal.lengthSqr()<1.0e-8)return;
+        gapFootDirection=horizontal.normalize();
+        BodyFrame frame=BodyFrame.of(position(),side(),getYRot(),aim());
+        Vec3 localDirection=frame.vectorToLocal(gapFootDirection).normalize();
+        Map<AnatomyRegion,BodyPose.MeshPose> appendages=bodyPose().appendages();
+        BodyPose.MeshPose left=appendages.get(AnatomyRegion.LEFT_FOOT);
+        BodyPose.MeshPose right=appendages.get(AnatomyRegion.RIGHT_FOOT);
+        gapFootSide=left==null||right==null?-1:
+            left.resolvedLocalCenter().dot(localDirection)<=
+                right.resolvedLocalCenter().dot(localDirection)?-1:1;
+        gapFootTicks=GAP_FOOTFALL_TICKS;
+    }
+    private static double gapFootfallEnvelope(int elapsed){
+        double phase=Math.max(0,Math.min(1,
+            elapsed/(double)(GAP_FOOTFALL_TICKS-1)));
+        double rise=phase<.45?phase/.45:(1-phase)/.55;
+        double bounded=Math.max(0,Math.min(1,rise));
+        return bounded*bounded*(3-2*bounded);
+    }
     private void walk(double speed){
         if(goal==null)return;
         // A supported 2-9 block floor gap is considered before route refresh.
@@ -2465,7 +2499,13 @@ public final class Hunter extends Monster {
             planned=goal;
             nextPlan=tickCount+(phase()==Phase.STALK?21:connected?5:10);
         }
-        if(edge==null&&!path.isEmpty())edge=path.removeFirst();
+        if(edge==null&&!path.isEmpty()){
+            edge=path.removeFirst();
+            if(edge.acrossGap()){
+                BlockPos landing=path.isEmpty()?edge.pos():path.getFirst().pos();
+                beginGapFootfall(Vec3.atBottomCenterOf(landing).subtract(position()));
+            }
+        }
         // A cached route may have lost its floor, or gained a barricade.
         // Check only the immediate destination. Stair lips have no floor.
         if(edge!=null&&!edge.acrossGap()&&edge.grade()==0&&(path.isEmpty()||path.getFirst().grade()!=-1)){
@@ -2479,7 +2519,8 @@ public final class Hunter extends Monster {
             if(!connected&&blockedRouteTicks>=2&&tickCount>=nextObstacleJump&&startObstacleJump())return;
             if(phase()==Phase.HUNT&&connected&&planned!=null&&!planned.equals(goal))nextPlan=0;
             if(phase()==Phase.HUNT){
-                face(lastKnown);
+                if(lastKnown!=null)face(lastKnown);
+                else if(goal!=null)face(Vec3.atBottomCenterOf(goal));
                 if(!connected&&unreachable>=2&&lost>0&&lost<90)frustrated();
             }
             return;

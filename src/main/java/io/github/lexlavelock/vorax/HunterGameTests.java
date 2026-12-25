@@ -32,31 +32,32 @@ public final class HunterGameTests {
     public static void gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps(GameTestHelper helper) {
         int[] widths = {1, 2, 9, 10};
         int[] lanes = {2, 5, 8, 11};
+        int floorY=140;
 
         // Load every chunk touched by the fixture before changing blocks.
         // GameTest templates may sit at a chunk edge; writes into an
         // unavailable neighboring chunk are not part of a valid gap fixture.
         for(int x=0;x<=18;x++)for(int z=1;z<=12;z++)
-            helper.getLevel().getChunkAt(helper.absolutePos(new BlockPos(x,1,z)));
+            helper.getLevel().getChunkAt(helper.absolutePos(new BlockPos(x,floorY,z)));
 
         for(int i=0;i<widths.length;i++){
             int width=widths[i], lane=lanes[i];
             for(int z=lane-1;z<=lane+1;z++){
                 for(int x=0;x<=3;x++)
-                    helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                    helper.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState());
                 for(int x=4+width;x<=18;x++)
-                    helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                    helper.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState());
                 // The empty template does not clear natural terrain outside
                 // its footprint. Remove the entire tested gap below the ledge
                 // so underground stone cannot silently bridge the opening.
                 for(int x=4;x<4+width;x++)
-                    for(int y=-6;y<=1;y++)
+                    for(int y=floorY-7;y<=floorY;y++)
                         helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
                 // The empty GameTest template retains surrounding cave
                 // terrain. Clear the swept head flight corridor so this
                 // boundary test measures the gap, not unrelated cave roofs.
                 for(int x=0;x<=18;x++)
-                    for(int y=2;y<=8;y++)
+                    for(int y=floorY+1;y<=floorY+7;y++)
                         helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
             }
         }
@@ -68,7 +69,7 @@ public final class HunterGameTests {
             int width=widths[i],lane=lanes[i];
             for(int z=lane-1;z<=lane+1;z++)
                 for(int x=4;x<4+width;x++)
-                    for(int y=-6;y<=1;y++){
+                    for(int y=floorY-7;y<=floorY;y++){
                         BlockPos world=helper.absolutePos(new BlockPos(x,y,z));
                         helper.getLevel().setBlock(world,Blocks.AIR.defaultBlockState(),3);
                     }
@@ -77,7 +78,7 @@ public final class HunterGameTests {
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
                 int width=widths[i], lane=lanes[i];
-                Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,lane));
+                Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,lane));
                 hunter.setNoAi(true);
                 hunter.setNoGravity(true);
                 hunter.setYRot(-90.0F);
@@ -85,12 +86,13 @@ public final class HunterGameTests {
                 hunter.setOnGround(true);
 
                 for(int x=4;x<4+width;x++){
-                    BlockPos column=helper.absolutePos(new BlockPos(x,2,lane));
+                    BlockPos column=helper.absolutePos(new BlockPos(x,floorY+1,lane));
                     double residualSupport=hunter.supportingSurfaceY(
                         column.getX()+.5,column.getZ()+.5,hunter.getY());
                     require(helper.getLevel().getBlockState(column.below()).isAir(),
-                        "Gap support cell was not actually cleared at "+column.below()+
-                            ": "+helper.getLevel().getBlockState(column.below()));
+                        "Gap support cell was not actually cleared: width="+width+
+                            ", lane="+lane+", localX="+x+", world="+column.below()+
+                            ", state="+helper.getLevel().getBlockState(column.below()));
                     require(!Double.isFinite(residualSupport),
                         "The "+width+"-block fixture contains unintended support at local x="+x+
                         ", lane="+lane+", worldColumn="+column+
@@ -98,7 +100,7 @@ public final class HunterGameTests {
                         ", block="+helper.getLevel().getBlockState(column.below()));
                 }
 
-                BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
+                BlockPos destination=helper.absolutePos(new BlockPos(17,floorY+1,lane));
                 ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
                 boolean inRange=width>=2&&width<=9;
                 if(inRange){
@@ -181,10 +183,12 @@ public final class HunterGameTests {
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,6));
+        hunter.setNoAi(true);
         hunter.setNoGravity(true);
         BlockPos destination=helper.absolutePos(new BlockPos(destinationX,2,6));
         boolean[] started={false},sawJump={false},sawLanding={false};
         boolean[] throwWhileAirborne={false},prematureExit={false},landedOnBlock={false};
+        StringBuilder startDiagnostics=new StringBuilder();
         double startY=hunter.getY();
         double farPlatformX=helper.absolutePos(new BlockPos(farStart,2,6)).getX();
         double[] highestY={startY},furthestX={hunter.getX()};
@@ -194,6 +198,18 @@ public final class HunterGameTests {
             if(!started[0]){
                 if(hunter.tickCount>=2){
                     hunter.setOnGround(true);
+                    if(startDiagnostics.length()==0){
+                        boolean supported=hunter.hasSupportAtAnchor();
+                        boolean aligned=hunter.headAlignedForJump(Vec3.atCenterOf(destination));
+                        ObstacleJump.Result candidate=ObstacleJump.findDetailed(hunter,destination);
+                        startDiagnostics.append("position=").append(hunter.position())
+                            .append(" yaw=").append(hunter.getYRot())
+                            .append(" headYaw=").append(hunter.getYHeadRot())
+                            .append(" support=").append(supported)
+                            .append(" onGround=").append(hunter.onGround())
+                            .append(" aligned=").append(aligned)
+                            .append(" planner=").append(candidate.rejection());
+                    }
                     started[0]=hunter.startObstacleJump(destination);
                 }
                 return;
@@ -228,7 +244,8 @@ public final class HunterGameTests {
                 " throwWhileAirborne="+throwWhileAirborne[0]+" prematureExit="+prematureExit[0]+
                 " sawLanding="+sawLanding[0]+" landedOnBlock="+landedOnBlock[0]+
                 " action="+hunter.action()+" trace="+trace;
-            require(started[0]&&sawJump[0],"The controller never entered OBSTACLE_JUMP over the "+gapWidth+"-block gap: "+state);
+            require(started[0]&&sawJump[0],"The controller never entered OBSTACLE_JUMP over the "+gapWidth+"-block gap: "+state+
+                " startDiagnostics="+startDiagnostics);
             require(highestY[0]>startY+.40,
                 "The Hunter did not gain height over the unsupported "+gapWidth+"-block gap: "+state);
             require(furthestX[0]>farPlatformX+.45,

@@ -29,6 +29,7 @@ public final class BehaviorCheck {
         checkBodyPoseRestAnchors();
         checkBodyPoseArticulatedTransforms();
         checkBodyPoseRendererOffsets();
+        checkGapFootfallKinematics();
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
@@ -823,6 +824,23 @@ public final class BehaviorCheck {
         require(parentRotatedHead.distanceTo(renderedNeck)>.05&&
                 expectedHead.distanceTo(legacyDoubleApplied)>.005,
             "The regression pose must distinguish a single parent rotation from rotating the already-transformed neck twice");
+    }
+
+    private static void checkGapFootfallKinematics(){
+        BodyFrame frame=BodyFrame.of(Vec3.ZERO,net.minecraft.core.Direction.DOWN,0,0);
+        BodyPose normal=new BodyPose.Simulation().advance(frame,Hunter.TALL,Vec3.ZERO,
+            0,0,Hunter.IDLE,BodySupport.Sample.fromMask(0),1);
+        BodyPose stepping=new BodyPose.Simulation().advance(frame,Hunter.TALL,Vec3.ZERO,
+            0,0,Hunter.IDLE,BodySupport.Sample.fromMask(0),1,-1,
+            new Vec3(0,0,1),1.0);
+        Vec3 normalLeft=normal.appendages().get(AnatomyRegion.LEFT_FOOT).resolvedLocalCenter();
+        Vec3 steppingLeft=stepping.appendages().get(AnatomyRegion.LEFT_FOOT).resolvedLocalCenter();
+        Vec3 normalRight=normal.appendages().get(AnatomyRegion.RIGHT_FOOT).resolvedLocalCenter();
+        Vec3 steppingRight=stepping.appendages().get(AnatomyRegion.RIGHT_FOOT).resolvedLocalCenter();
+        require(steppingLeft.z>normalLeft.z+.25&&steppingLeft.y>normalLeft.y+.08,
+            "A one-block gap must lift and advance the trailing leg toward the landing support.");
+        require(steppingRight.distanceTo(normalRight)<.02,
+            "A one-block gap must move one leg while the other remains the supporting leg.");
     }
 
     private static void checkBodyPoseSimulation(){
