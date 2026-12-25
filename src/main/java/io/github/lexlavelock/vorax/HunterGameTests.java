@@ -1248,10 +1248,10 @@ public final class HunterGameTests {
             require(!nestedPose.headPathClear(Vec3.ZERO,java.util.List.of(retainedContact.worldBounds())),
                 "A valid nested head collider must remain part of the swept head collision.");
             BlockPos runtimeObstacle=BlockPos.containing(retainedContact.worldCenter());
-            helper.setBlock(runtimeObstacle,Blocks.STONE.defaultBlockState());
+            helper.getLevel().setBlock(runtimeObstacle,Blocks.STONE.defaultBlockState(),3);
             require(!ObstacleJump.clear(hunter,hunter.position(),hunter.position()),
                 "Ballistic head clearance must include runtime-registered head colliders, not only BodyPose regions.");
-            helper.setBlock(runtimeObstacle,Blocks.AIR.defaultBlockState());
+            helper.getLevel().setBlock(runtimeObstacle,Blocks.AIR.defaultBlockState(),3);
             require(hunter.unregisterProceduralAnatomyPart("runtime_head_mount")&&
                     hunter.anatomyPose().proceduralPart("runtime_head_contact").isEmpty(),
                 "Removing a procedural parent must unregister every descendant collider.");
