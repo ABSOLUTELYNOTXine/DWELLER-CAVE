@@ -3,6 +3,7 @@ package io.github.lexlavelock.vorax;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -1468,6 +1469,65 @@ public final class HunterGameTests {
                 "The remaining dynamic component must also unregister cleanly.");
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterRegistersDynamicAnatomyAtRuntime");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void hunterRestoresProceduralAnatomyAfterEntitySave(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            hunter.registerProceduralAnatomyPart("save_head_mount","skull",
+                2,2,2,new Vec3(0,1,0),new org.joml.Quaternionf(),
+                false,false,116,56);
+            hunter.registerProceduralAnatomyPart("save_head_contact","save_head_mount",
+                2,2,2,new Vec3(0,0,.25),new org.joml.Quaternionf(),
+                true,true,120,56);
+            hunter.registerProceduralAnatomyPart("save_torso_sensor","torso",
+                2,2,2,new Vec3(.1,0,0),new org.joml.Quaternionf(),
+                true,false,124,56);
+
+            CompoundTag saved=hunter.saveWithoutId(new CompoundTag());
+            Hunter restored=new Hunter(Vorax.TYPE.get(),helper.getLevel());
+            restored.load(saved);
+
+            AnatomyPose before=hunter.anatomyPose();
+            AnatomyPose after=restored.anatomyPose();
+            require(after.proceduralPartCount()==3,
+                "Saving and loading the Hunter must restore every registered procedural anatomy part.");
+            for(String id:java.util.List.of(
+                    "save_head_mount","save_head_contact","save_torso_sensor")){
+                AnatomyPose.DynamicPartPose original=before.proceduralPart(id).orElseThrow();
+                AnatomyPose.DynamicPartPose loaded=after.proceduralPart(id).orElseThrow();
+                require(original.parentId().equals(loaded.parentId())&&
+                        original.geometry().equals(loaded.geometry())&&
+                        original.hittable()==loaded.hittable()&&
+                        original.worldCollidable()==loaded.worldCollidable(),
+                    "Entity save/load must preserve model-part identity, geometry, hierarchy and collision policy: "+id);
+                require(original.worldCenter().distanceTo(loaded.worldCenter())<1.0e-6&&
+                        Math.abs(Math.abs(original.worldOrientation().dot(
+                            loaded.worldOrientation()))-1.0)<1.0e-5,
+                    "Entity save/load must preserve the solved parent-relative transform: "+id);
+            }
+
+            AnatomyPose.DynamicPartPose contact=after.proceduralPart("save_head_contact").orElseThrow();
+            org.joml.Vector3f axisVector=contact.worldOrientation().transform(
+                new org.joml.Vector3f(1,0,0));
+            Vec3 axis=new Vec3(axisVector.x,axisVector.y,axisVector.z).normalize();
+            AnatomyPose.RayHit hit=after.rayPick(
+                contact.worldCenter().subtract(axis.scale(.25)),
+                contact.worldCenter().add(axis.scale(.25))).orElse(null);
+            require(hit!=null&&"save_head_contact".equals(hit.partId()),
+                "A restored procedural mesh must retain its own nearest-part hitbox.");
+            require(!after.headPathClear(Vec3.ZERO,java.util.List.of(contact.worldBounds())),
+                "A restored skull-descendant collider must remain part of hard head collision.");
+            require(!after.part("save_torso_sensor").orElseThrow().worldCollidable(),
+                "A restored torso mesh must remain soft and must not become a terrain blocker.");
+
+            restored.discard();
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterRestoresProceduralAnatomyAfterEntitySave");
             helper.succeed();
         });
     }
