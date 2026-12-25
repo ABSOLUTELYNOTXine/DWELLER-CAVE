@@ -64,7 +64,7 @@ final class SkinMeshes {
     }
 
     static final float TEXEL=AnatomyGeometry.TEXEL,PLANT=Hunter.PAD_LIFT;
-    static final float EYE_RADIUS=AnatomyGeometry.EYE.width()*.5f;
+    static final float EYE_RADIUS=(float)(AnatomyGeometry.EYE.width()*.5);
     static final float SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
     static final float PAN=.5f*TEXEL,TILT=.125f*TEXEL;
 
