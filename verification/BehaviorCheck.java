@@ -1,6 +1,7 @@
 package io.github.lexlavelock.vorax;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -397,6 +398,50 @@ public final class BehaviorCheck {
             "Every foot and palm must have three independently tracked claws.");
     }
 
+    private static void checkSolvedModelMeshes(BodyPose body,AnatomyPose anatomy){
+        AnatomyPose.PartPose skull=anatomy.require(AnatomyRegion.SKULL);
+        List<AnatomyMeshCatalog.Component> face=AnatomyMeshCatalog.face(
+            body.jawHinge(),body.fringeAngle());
+        require(face.size()==15,
+            "The solved renderer graph must carry all fifteen authored face components.");
+        for(AnatomyMeshCatalog.Component component:face){
+            AnatomyPose.DynamicPartPose part=anatomy.modelPart(component.id()).orElse(null);
+            require(part!=null&&component.parentId().equals(part.parentId())&&
+                    component.geometry().equals(part.geometry()),
+                "Every rendered face component must resolve through its canonical graph identity: "+
+                    component.id());
+            Vec3 expectedCenter=body.articulatedAnchors().head().add(
+                AnatomyMeshCatalog.rotate(skull.localOrientation(),component.offsetFromSkull()));
+            org.joml.Quaternionf expectedOrientation=new org.joml.Quaternionf(
+                skull.localOrientation()).mul(component.orientationFromSkull()).normalize();
+            require(part.resolvedLocalCenter().distanceTo(expectedCenter)<1.0e-8&&
+                    Math.abs(Math.abs(part.localOrientation().dot(expectedOrientation))-1.0)<1.0e-5,
+                "The authoritative face hit shape must use the exact renderer articulation transform: "+
+                    component.id());
+        }
+
+        List<AnatomyMeshCatalog.AppendageComponent> claws=AnatomyMeshCatalog.appendageNails();
+        require(claws.size()==12,
+            "The solved renderer graph must carry all twelve appendage claw components.");
+        for(AnatomyMeshCatalog.AppendageComponent claw:claws){
+            AnatomyRegion parentRegion=AnatomyRegion.fromKey(claw.parentId());
+            require(parentRegion!=null,
+                "Every claw must attach to a canonical foot or palm region: "+claw.id());
+            AnatomyPose.PartPose parent=anatomy.require(parentRegion);
+            AnatomyPose.DynamicPartPose part=anatomy.modelPart(claw.id()).orElse(null);
+            require(part!=null&&claw.parentId().equals(part.parentId())&&
+                    claw.geometry().equals(part.geometry()),
+                "Every rendered claw must resolve through its canonical graph identity: "+claw.id());
+            Vec3 expectedCenter=parent.resolvedLocalCenter().add(
+                AnatomyMeshCatalog.rotate(parent.localOrientation(),claw.offsetFromPad()));
+            org.joml.Quaternionf expectedOrientation=new org.joml.Quaternionf(
+                parent.localOrientation()).mul(claw.orientationFromPad()).normalize();
+            require(part.resolvedLocalCenter().distanceTo(expectedCenter)<1.0e-8&&
+                    Math.abs(Math.abs(part.localOrientation().dot(expectedOrientation))-1.0)<1.0e-5,
+                "The authoritative claw hit shape must use the exact parent-pad transform: "+claw.id());
+        }
+    }
+
     private static void checkAnatomyPoseSnapshot(){
         AnatomyRegion[] appendageRegions={
             AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,
@@ -411,6 +456,7 @@ public final class BehaviorCheck {
             for(int posture=Hunter.TALL;posture<=Hunter.LOOM;posture++){
                 BodyPose body=BodyPose.rest(frame,posture);
                 AnatomyPose anatomy=body.anatomy();
+                checkSolvedModelMeshes(body,anatomy);
                 require(anatomy.regionCount()==19,
                     "the server pose must expose six central meshes, twelve appendages and the articulated jaw");
 

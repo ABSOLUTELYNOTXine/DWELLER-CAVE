@@ -311,7 +311,7 @@ public final class HunterGameTests {
                 else
                     for(int y=floorY-8;y<=floorY;y++)
                         helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
-                for(int y=floorY+1;y<=8;y++)
+                for(int y=floorY+1;y<=floorY+8;y++)
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
             }
         }
