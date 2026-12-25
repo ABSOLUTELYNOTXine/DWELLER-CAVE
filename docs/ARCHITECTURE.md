@@ -85,7 +85,7 @@ The entity consumes `Surface.Route` steps, checks immediate support and clearanc
 
 **`Pounce.java` and `ObstacleJump.java`**
 
-`Pounce` remains responsible for combat lunges and selected elevated drops. `ObstacleJump` is a separate non-combat ballistic controller for a low obstruction 2–9 blocks ahead. It solves a launch velocity and supported landing, validates the full swept head OBB path, then integrates the arc under gravity. The throw action has no flight-time exit: it remains active until the controller detects actual block support while descending. The existing procedural throw pose stays locked through flight and starts its recovery only after the synchronized LAND action.
+`Pounce` remains responsible for combat lunges and selected elevated drops. `ObstacleJump` is a separate non-combat ballistic controller for a true open floor gap measured between physical takeoff and far-side landing support boundaries. It accepts only a strict 2–9 block unsupported interval, and is considered only after repeated failure of ordinary `Surface` routing so a reachable detour remains preferred. It validates the full body-width landing footprint and the swept head path, including registered procedural head colliders, then integrates the arc under gravity. The throw action has no flight-time exit: it remains active until the controller detects actual block support while descending. The existing procedural throw pose stays locked through flight and starts its recovery only after the synchronized LAND action.
 
 ### Client rendering, body geometry, and motion
 
