@@ -285,6 +285,7 @@ public final class HunterGameTests {
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
             }
         }
+        sealHuntTestCorridor(helper);
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
@@ -315,6 +316,35 @@ public final class HunterGameTests {
             LOGGER.info("VORAX_GAMETEST_PASS: hunterAutomaticallyStartsGapJumpDuringHunt");
             helper.succeed();
         });
+    }
+
+    private static void sealHuntTestCorridor(GameTestHelper helper) {
+        ServerLevel level=helper.getLevel();
+        int minY=level.getMinBuildHeight(),maxY=level.getMaxBuildHeight();
+        for(int x=-1;x<=15;x++){
+            BlockPos north=helper.absolutePos(new BlockPos(x,0,1));
+            BlockPos south=helper.absolutePos(new BlockPos(x,0,10));
+            level.getChunkAt(north);
+            level.getChunkAt(south);
+            for(int y=minY;y<maxY;y++){
+                level.setBlock(new BlockPos(north.getX(),y,north.getZ()),
+                    Blocks.WATER.defaultBlockState(),2);
+                level.setBlock(new BlockPos(south.getX(),y,south.getZ()),
+                    Blocks.WATER.defaultBlockState(),2);
+            }
+        }
+        for(int z=2;z<=9;z++){
+            BlockPos west=helper.absolutePos(new BlockPos(-1,0,z));
+            BlockPos east=helper.absolutePos(new BlockPos(15,0,z));
+            level.getChunkAt(west);
+            level.getChunkAt(east);
+            for(int y=minY;y<maxY;y++){
+                level.setBlock(new BlockPos(west.getX(),y,west.getZ()),
+                    Blocks.WATER.defaultBlockState(),2);
+                level.setBlock(new BlockPos(east.getX(),y,east.getZ()),
+                    Blocks.WATER.defaultBlockState(),2);
+            }
+        }
     }
 
     private static ServerPlayer createHuntTestPlayer(GameTestHelper helper,BlockPos position) {
