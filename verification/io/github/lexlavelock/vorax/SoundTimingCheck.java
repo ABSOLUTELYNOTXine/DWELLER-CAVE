@@ -16,10 +16,10 @@ import java.util.zip.ZipFile;
 public final class SoundTimingCheck {
     private static final Pattern SOUND = Pattern.compile("vorax:([a-zA-Z0-9_]+)");
     private static final Pattern EVENT = Pattern.compile(
-        "\\\"([a-zA-Z0-9_]+)\\\"\\\\s*:\\s*\\\\{\\s*\\\"subtitle\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"\\s*,\\s*\\\"sounds\\\"\\s*:\\s*\\\\[(.*?)\\\\]",
+        "\"([a-zA-Z0-9_]+)\"\\s*:\\s*\\{\\s*\"subtitle\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"sounds\"\\s*:\\s*\\[(.*?)\\]",
         Pattern.DOTALL);
     private static final Pattern SUBTITLE = Pattern.compile(
-        "\\\"(subtitles\\\\.vorax\\\\.[a-zA-Z0-9_]+)\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
+        "\"(subtitles\\.vorax\\.[a-zA-Z0-9_]+)\"\\s*:\\s*\"([^\"]+)\"");
     private static final Set<String> NO_ENVELOPE = Set.of("bite0", "blow0", "rattle0", "scrape0");
 
     private SoundTimingCheck() {}
