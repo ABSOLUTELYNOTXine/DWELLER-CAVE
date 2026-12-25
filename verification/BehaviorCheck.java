@@ -313,6 +313,23 @@ public final class BehaviorCheck {
             "Jaw and fringe hitbox transforms must follow their articulation angles.");
         require(!AnatomyMeshCatalog.isReserved("runtime_sensor"),
             "Runtime anatomy must allow ids outside the fixed model catalogue.");
+        java.util.List<AnatomyMeshCatalog.AppendageComponent> nails=
+            AnatomyMeshCatalog.appendageNails();
+        require(nails.size()==12,
+            "The four rendered pads must expose twelve independently identified claw meshes.");
+        java.util.HashSet<String> nailIds=new java.util.HashSet<>();
+        int[] nailsPerPad=new int[4];
+        for(AnatomyMeshCatalog.AppendageComponent nail:nails){
+            require(nailIds.add(nail.id()),"Each nail must have a unique anatomical ID.");
+            require(AnatomyRegion.fromKey(nail.parentId())!=null,
+                "Every claw hitbox must be parented to a solved hand or foot mesh.");
+            require(nail.geometry().equals(
+                    nail.id().endsWith("_claw_center")?AnatomyGeometry.CLAW:AnatomyGeometry.SHORT_CLAW),
+                "Nail geometry must retain the exact authored center and side nail sizes.");
+            nailsPerPad[nail.padIndex()]++;
+        }
+        for(int count:nailsPerPad)require(count==3,
+            "Every foot and palm must have three independently tracked claws.");
     }
 
     private static void checkAnatomyPoseSnapshot(){
@@ -731,8 +748,11 @@ public final class BehaviorCheck {
     }
 
     private static void checkAnatomyGeometry(){
-        require(AnatomyGeometry.all().size()==23,
-            "the common anatomy catalog must retain every major mesh and decorative plane");
+        require(AnatomyGeometry.all().size()==24,
+            "the common anatomy catalogue must retain every major mesh, decorative plane and exact eye quad");
+        require(AnatomyGeometry.EYE.widthTexels()==.5&&
+                AnatomyGeometry.EYE.heightTexels()==.5&&AnatomyGeometry.EYE.depthTexels()==0,
+            "the exact eye quad must preserve its sub-texel dimensions without rounding");
         for(AnatomyGeometry.Shape shape:AnatomyGeometry.all()){
             require(shape.widthTexels()>0&&shape.heightTexels()>0&&shape.depthTexels()>=0,
                 "anatomy mesh dimensions must remain non-negative on the 12-pixel grid");

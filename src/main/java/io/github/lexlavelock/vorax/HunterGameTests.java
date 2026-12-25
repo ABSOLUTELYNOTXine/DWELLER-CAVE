@@ -1127,6 +1127,54 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
+    public static void hunterTracksEveryRenderedAppendageClaw(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            AnatomyPose pose=hunter.anatomyPose();
+            java.util.List<AnatomyMeshCatalog.AppendageComponent> claws=
+                AnatomyMeshCatalog.appendageNails();
+            require(claws.size()==12,"All four pads must expose twelve individual claw hitboxes.");
+            require(pose.modelPartCount()==15+12&&
+                    pose.collisionPartCount()==AnatomyRegion.all().size()+15+12,
+                "The fixed anatomy snapshot must contain every facial detail and every claw mesh.");
+
+            java.util.HashSet<String> ids=new java.util.HashSet<>();
+            for(AnatomyMeshCatalog.AppendageComponent claw:claws){
+                require(ids.add(claw.id()),"Each rendered claw must have a stable unique ID.");
+                AnatomyRegion parentRegion=AnatomyRegion.fromKey(claw.parentId());
+                require(parentRegion!=null,"Each claw must have a solved parent appendage.");
+                AnatomyPose.PartPose parent=pose.require(parentRegion);
+                AnatomyPose.DynamicPartPose hitbox=pose.modelPart(claw.id()).orElse(null);
+                require(hitbox!=null&&hitbox.hittable()&&!hitbox.worldCollidable(),
+                    "Each claw must independently receive a damage hitbox without duplicating hard block collision.");
+
+                Vec3 expectedCenter=parent.worldCenter().add(
+                    AnatomyMeshCatalog.rotate(parent.worldOrientation(),claw.offsetFromPad()));
+                org.joml.Quaternionf expectedOrientation=new org.joml.Quaternionf(
+                    parent.worldOrientation()).mul(claw.orientationFromPad()).normalize();
+                require(hitbox.worldCenter().distanceTo(expectedCenter)<1.0e-6&&
+                        Math.abs(Math.abs(hitbox.worldOrientation().dot(expectedOrientation))-1)<1.0e-5,
+                    "The claw hitbox must use the exact rendered parent transform and local offset: "+claw.id());
+                require(hitbox.geometry().equals(claw.geometry()),
+                    "The rendered claw and its hitbox must share the same mesh geometry: "+claw.id());
+
+                org.joml.Vector3f normal=hitbox.worldOrientation().transform(
+                    new org.joml.Vector3f(0,0,1));
+                Vec3 axis=new Vec3(normal.x,normal.y,normal.z).normalize();
+                Vec3 start=hitbox.worldCenter().subtract(axis.scale(.5));
+                Vec3 end=hitbox.worldCenter().add(axis.scale(.5));
+                require(hitbox.intersectionFraction(start,end).isPresent()&&
+                        pose.part(claw.id()).isPresent(),
+                    "A ray through every individual claw must resolve to that claw: "+claw.id());
+            }
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksEveryRenderedAppendageClaw");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 60)
     public static void hunterRegistersDynamicAnatomyAtRuntime(GameTestHelper helper) {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
