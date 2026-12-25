@@ -663,8 +663,14 @@ final class AnatomyPose {
         return false;
     }
 
+    private boolean isHeadAssemblyPart(String id){
+        return "skull".equals(id)||isPartDescendant(id,"skull");
+    }
+
     private boolean overlayCandidateWins(String candidateId,String currentId){
-        return isPartDescendant(candidateId,currentId)&&AnatomyMeshCatalog.isOverlay(candidateId);
+        return isHeadAssemblyPart(candidateId)&&isHeadAssemblyPart(currentId)&&
+            AnatomyMeshCatalog.isOverlay(candidateId)&&
+            !AnatomyMeshCatalog.isOverlay(currentId);
     }
 
     private boolean preferRayCandidate(String candidateId,String currentId){
