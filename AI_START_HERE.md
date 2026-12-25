@@ -4,15 +4,16 @@ Read this file before making changes to DWELLER-CAVE.
 
 ## Required reading order
 
-1. [README.md](README.md) — project identity, current runtime baseline, and goals.
-2. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
-3. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
-4. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
-5. [Anatomical hitboxes and head-only world collision audit](docs/SINGLE-HEAD-COLLIDER-AUDIT.md) — 19 damage regions, four solid head regions, landing-driven obstacle jumps, and native lower-jaw drips.
-6. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
-7. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
-8. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
-9. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
+1. [Hard project requirements](docs/PROJECT-HARD-REQUIREMENTS.md) — non-negotiable jump, accurate-hitbox, AABB and no-workaround rules.
+2. [README.md](README.md) — project identity, current runtime baseline, and goals.
+3. [Architecture audit](docs/ARCHITECTURE.md) — actual inherited implementation and known technical gaps.
+4. [Subsystem map](docs/SUBSYSTEM-MAP.md) — supporting class roles and data flow.
+5. [Raymond design](docs/RAYMOND-DESIGN.md) — target anatomy, collision, body physics, and obstacle-jump behavior.
+6. [Current anatomical-hitbox implementation audit](docs/SINGLE-HEAD-COLLIDER-AUDIT.md) — 19 damage regions, four solid head regions, landing-driven obstacle jumps, and native lower-jaw drips.
+7. [Behavior and environment](docs/BEHAVIOR-AND-ENVIRONMENT.md) — personalities, social memory, glass and obstruction behavior.
+8. [Roadmap](docs/ROADMAP.md) — implementation order and outstanding verification.
+9. [Contributing rules](CONTRIBUTING.md) — engineering and testing expectations.
+10. [Asset licensing](ASSET-LICENSES.md) — third-party media restrictions.
 
 ## Repository identity
 
@@ -39,9 +40,9 @@ Do not rename the mod ID, package, entity resource locations, commands, or confi
 ## Verified facts from source inspection
 
 - `Hunter` owns the primary server-side behavior state machine, perception, navigation and custom movement. It remains a large orchestration class and is an explicit staged-refactoring target.
-- The production Hunter is one root entity with 19 independently oriented anatomical OBBs. Player melee and projectile hit validation resolve the nearest exact region OBB, and embedded arrows retain that region's local transform. Only four separate head-region OBBs (`SKULL`, `MUZZLE`, `BRIDGE`, `JAW`) collide with world blocks; neck, torso, waist and limbs are damage-only / soft pose regions and never block movement. The root AABB is the broad-phase envelope around all 19 regions. There are no Forge `PartEntity` children or multipart probe.
+- The current implementation has 19 manually declared anatomical OBB regions and four head regions for world collision. This is an intermediate baseline, not the final accurate-hitbox system: procedural model-part creation is not yet automatically registering geometry-derived hitboxes, and some rendered details are not represented as independent regions. The approved target is specified in `docs/PROJECT-HARD-REQUIREMENTS.md`.
 - `Surface` provides the support-surface route graph for floors, walls and ceilings. Route state is keyed by both block position and attachment face.
-- `Pounce` handles combat lunges and selected elevated drops. `ObstacleJump` is a separate ballistic controller for low obstacles 2–9 blocks ahead. It validates a supported landing and full swept head OBB path, then holds the existing procedural throw pose until actual block contact on descent. Live animation feel remains unverified.
+- `Pounce` handles combat lunges and selected elevated drops. `ObstacleJump` measures the unsupported interval between actual floor-support boundaries; only a 2–9-block gap is eligible. Distance from Raymond to a wall is not the gap width. It validates supported takeoff/landing and the swept head geometry, then holds the procedural throw pose until actual landing contact. Forge GameTests now cover the 1 / 2 / 9 / 10 block width boundaries and a two-block flight; full AI automation and live visuals remain unverified.
 - `GlassBreaching` plans posture-sized openings through tagged glass. Its impact progression has server GameTest coverage; visual alignment, diagonal approaches and full posture behavior still need live verification.
 - `Skin` coordinates the procedural model and remains a large pose / geometry / visual-clearance module. Extracted modules include `SkinMotion`, `SkinAttention`, `SkinPosture`, `SkinKinematics`, `SkinMeshes`, `SkinMeshRenderer`, and `SkinFaceRenderer`. Keep further extraction staged and behavior-preserving.
 - `BodyPose` advances bounded, damped server-side head → neck → torso center and angular spring chains in the shared six-direction `BodyFrame`. The client interpolates synchronized centers and quaternions using the same parent-pivot order. This is not yet a complete planted-limb contact solver; in-game calibration is still open.
@@ -56,11 +57,11 @@ Source inspection does not prove that a feature works in a live game. Record aut
 
 - Server owns AI, navigation, movement decisions, body simulation, and damage.
 - Client rendering may interpolate synchronized body state but may not decide authoritative gameplay.
-- Keep 19 independent anatomical OBBs for region damage and arrow attachment, but allow only the four individual head-region OBBs to collide with terrain. Soft body regions must never become block blockers. Do not reintroduce Forge multipart child entities or a multipart probe.
+- Keep independent per-model-part accurate hit geometry. Only the actual head geometry may block terrain; soft body regions must never become block blockers. Model-part hitboxes must be created and removed with runtime procedural parts. Do not reintroduce Forge multipart child entities or a multipart probe.
 - Obstacle-clearing jumps must be distinct from combat pounce and elevated drop-leap behavior.
 - Preserve the custom `Surface` graph unless tests demonstrate a replacement is correct.
 - Trace every sound cue before reducing the sound bank. Do not redistribute third-party media without a license that permits it.
-- Do not introduce temporary hacks, fake behavior, or broad rewrites that discard working systems.
+- Temporary hacks, fake behavior, compatibility blocklists, placeholder hitboxes and bandaids are prohibited. Implement the correct source-of-truth system and preserve working behavior.
 
 ## Implementation and verification workflow
 

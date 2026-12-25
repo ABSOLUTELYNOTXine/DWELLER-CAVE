@@ -237,9 +237,13 @@ final class Skin extends EntityRenderer<Hunter> {
         motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);
         motion.poseHeadOffset=motion.poseHeadOffset.lerp(head,blend);
 
-        Quaternionf torsoOrientation=trackedTorso.localOrientation();
-        Quaternionf neckOrientation=trackedNeck.localOrientation();
-        Quaternionf headOrientation=trackedHead.localOrientation();
+        // The PartPose quaternion aligns an OBB's mesh axis to its solved
+        // segment. The renderer needs the skeleton's root-relative joint
+        // rotations instead; composing the link-alignment quaternion again
+        // bends the entire procedural spine a second time.
+        Quaternionf torsoOrientation=trackedBodyPose.torso().localOrientation();
+        Quaternionf neckOrientation=trackedBodyPose.neck().localOrientation();
+        Quaternionf headOrientation=trackedBodyPose.head().localOrientation();
         if(!motion.poseOrientationsReady){
             motion.poseTorsoOrientation.set(torsoOrientation);
             motion.poseNeckOrientation.set(neckOrientation);

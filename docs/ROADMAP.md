@@ -31,14 +31,14 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Sequence glass breaching into one validated block per procedural strike; GameTest #791 verifies one impact cannot erase the next block.
 - [x] Route closed wooden doors through the staged multi-hit mining sequence; remove the instant shoulder-destruction shortcut.
 - [ ] In-game verify the three profiles and glass openings across low, upright, wall and ceiling postures, including diagonal approaches.
-- [ ] In-game verify the actual landing-driven obstacle jump and held procedural throw pose from stalking, hunting and retreat states without combat damage.
+- [ ] In-game verify the measured 2–9-block open-gap jump, landing and held procedural throw pose from stalking, hunting and retreat states without combat damage.
 - [x] Add cautious familiar-shelter door breaking for curious individuals.
 - [x] Use the same staged mining path for closed wooden doors instead of a one-tick shoulder shortcut.
 - [x] Open wooden trapdoors and fence gates without breaking them; preserve iron/redstone restrictions.
 - [x] Slow movement through obstructing cobwebs rather than destroying them.
 - [ ] In-game verify door momentum and upper/lower-half memory, remembered door persistence, curious door inspection, curious-phase trapdoor/gate/glass reactions, mechanism restrictions, cobweb movement, posture-sized glass depth, diagonal obstacle-jump geometry, and takeoff / landing / recovery.
-- [x] Add a dedicated ballistic obstacle-jump controller separate from combat pounce; only accepts an obstruction 2–9 blocks ahead.
-- [x] Validate the full swept single-head-OBB trajectory and a supported landing surface.
+- [ ] Replace the old low-obstacle controller with a dedicated ballistic open-gap controller; measure the unsupported distance between actual support boundaries and accept only 2–9 blocks inclusive.
+- [ ] Reject gaps under 2 blocks, over 9 blocks, obstructed arcs, missing takeoff support and unsafe landing footprints; verify each boundary in Forge GameTests.
 - [x] Keep the existing procedural throw pose active for the whole airborne interval; release it only after descending block contact.
 - [x] Verify Surface route topology from floor to wall and onto the ceiling while retaining the requested support face at every node (Forge GameTest #805).
 - [x] Verify the live Hunter movement controller traverses floor → wall → ceiling in a Forge world test, retaining support contact and compact posture dimensions (Forge GameTest #426).
@@ -61,7 +61,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Reuse the existing occlusion-aware `Corner` / `PEEK` system for aggressive micro-appearances: rear-biased corner selection, 6-9 tick preparation, 22-30 tick exposure, three-tick mutual eye-contact reaction, and a 28-tick retract/retry interval when unnoticed. Deterministic timing checks and Forge GameTests cover the route opening, sealed divider, full corner wall and eye-pocket clearance.
 - [x] Add the dedicated behind-player freeze response after mutual eye contact; the six-tick transition is policy-tested and emits the existing throat-rattle sound as a separate positional cue.
 - [ ] In-game verify the micro-appearance, freeze timing, throat-rattle playback and overlap with the following challenge in a live client.
-- [x] Give all 19 `AnatomyRegion` values independent damage-only OBBs for exact melee/projectile hit detection; only the four head regions may collide with blocks.
+- [x] Give the current 19 `AnatomyRegion` values independent OBBs; only the four head regions may collide with blocks. This fixed list is not the approved final model-part registry.
 - [x] Restrict hard block collision to the four separate head-region OBBs; resolve direct player/projectile hits against all 19 per-region OBBs and attach arrows to the struck region's local frame.
 
 ## 3. Refactor without losing the working creature
@@ -87,9 +87,11 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
 - [x] Move UV-bearing `ModelPart.Cube` definitions, the shape-to-mesh registry, and eye/socket texel constants into `SkinMeshes`; keep `Skin` focused on pose and submission.
-- [x] Define 19 stable `AnatomyRegion` keys and acyclic parent chains; resolve each as an independent damage OBB through the shared server-authored `AnatomyPose`. Only the four separate head-region OBBs participate in hard physical world collision.
+- [x] Define the current 19 stable `AnatomyRegion` keys and acyclic parent chains through the shared server-authored `AnatomyPose`.
+- [ ] Replace manually enumerated anatomy regions and duplicated shape/offset tables with a shared model-part geometry registry. Every rendered model part, including runtime-created procedural details, must automatically own exact geometry-derived hit geometry and follow the same hierarchical transforms.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
-- [x] Add shared oriented-mesh AABB, point-containment, finite-segment intersection, and earliest segment-hit fraction math from `AnatomyGeometry.Shape`; verify rotated broad bounds and narrow-phase hits / misses.
+- [x] Add OBB narrow-phase math for current cuboid regions; verify rotated bounds and ray hits / misses.
+- [ ] Extend exact hit geometry to every rendered part; decorative planes, teeth, claws and dynamically spawned model pieces must not be silently omitted or replaced by an approximate root AABB.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
@@ -108,7 +110,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Preserve the last perceived head yaw/pitch after GAZE is cleared; continue bounded independent head searches around the remembered bearing (BehaviorCheck).
 - [ ] In-game verify that head direction remains natural after sight breaks and during targetless autonomous wandering.
 - [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
-- [x] Add a server-authoritative `AnatomyPose` for all 19 primary mesh regions: WAIST, TORSO, NECK, SKULL, MUZZLE, BRIDGE, JAW, and both arms / legs. Limb positions use shared deterministic two-bone IK; JAW uses the synchronized server spring and the renderer's two-stage hinge transform.
+- [x] Add a server-authoritative `AnatomyPose` for the current 19 primary mesh regions; limb positions use shared deterministic two-bone IK and the jaw uses the synchronized hinge.
+- [ ] Make the authoritative pose a runtime model-part graph, not a fixed enum. Adding/removing a procedural part must register/unregister its own geometry and transform automatically.
 - [x] Replace the 19-region damage router with one exact head-OBB test for direct player melee and projectiles; the root remains the sole damage entity.
 - [ ] In a live dedicated-server/client world verify ordinary entity targeting, actual `Player.attack` selection against the head OBB, tracking across chunk changes, and fluid / push behavior.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
@@ -127,16 +130,15 @@ The earlier multipart prototype was superseded and removed. Current verification
 - [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.
 - [ ] Test every posture, turn, wall contact, ceiling contact, and transition.
 
-## 6. Obstacle-clearing jump
+## 6. Open-gap jump
 
-- [x] Detect when repeated incomplete surface-route searches are blocked by a finite obstacle.
-- [x] Classify the obstacle by collision height, width, direction, landing surface, and approach clearance.
-- [x] Search nearby support-surface cells for a reachable landing beyond the obstruction.
-- [x] Validate the staged takeoff, swept tucked-body volume, world border, loaded chunks, fluids, and final support.
-- [x] Commit only after the complete candidate arc passes validation.
-- [x] Add cooldown, failure recovery, and route replanning.
-- [x] Keep this maneuver separate from attack pounce and elevated drop-leap behavior.
-- [x] Validate head/neck clearance on both combat spring and elevated drop-leap trajectories.
+- [ ] Detect an actual unsupported floor interval directly between Raymond and the committed destination.
+- [ ] Measure the physical gap from the takeoff support boundary to the opposite landing support boundary, not distance to an obstacle or the near edge.
+- [ ] Jump only when the measured open gap is 2–9 blocks wide inclusive and ordinary surface navigation cannot cross that same interval.
+- [ ] Never trigger this maneuver for a sub-2-block gap, a gap wider than 9 blocks, or an ordinary block / door / trapdoor / gate / cobweb / glass obstacle.
+- [ ] Require a supported takeoff, a body-sized landing footprint and a complete swept head-geometry path free of blocks, fluids, unloaded chunks and world-border violations.
+- [ ] Keep gap crossing separate from combat pounce, non-damaging, and landing-driven; retain the procedural throw pose until actual support contact.
+- [ ] Add Forge GameTests for widths 1, 2, 9 and 10 blocks, invalid landing surfaces, ceilings, intermediate walls and runtime AI selection.
 
 ## 7. Audio and presentation
 

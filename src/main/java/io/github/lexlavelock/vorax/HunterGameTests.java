@@ -17,8 +17,8 @@ import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Server-side integration coverage for a single oriented head collider, ballistic obstacle
- * jumps, synchronized anatomy poses and ordinary creature behavior.
+ * Server-side integration coverage for anatomical hit geometry, measured open-gap jumps,
+ * synchronized procedural poses and ordinary creature behavior.
  */
 @GameTestHolder(Vorax.ID)
 public final class HunterGameTests {
@@ -28,69 +28,69 @@ public final class HunterGameTests {
     private HunterGameTests() {}
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 100)
-    public static void obstacleJumpPlansOneBlockRise(GameTestHelper helper) {
-        // A full-width one-block wall forces Surface to describe an ascending
-        // lip. The jump planner must produce a clear arc that lands beyond it.
-        for (int x = 0; x <= 12; x++) {
-            for (int z = 0; z <= 12; z++) {
-                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
+    public static void gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps(GameTestHelper helper) {
+        int[] widths = {1, 2, 9, 10};
+        int[] lanes = {2, 5, 8, 11};
+
+        for(int i=0;i<widths.length;i++){
+            int width=widths[i], lane=lanes[i];
+            for(int z=lane-1;z<=lane+1;z++){
+                for(int x=0;x<=3;x++)
+                    helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+                for(int x=4+width;x<=18;x++)
+                    helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             }
         }
-        for (int z = 0; z <= 12; z++) {
-            helper.setBlock(new BlockPos(5, 2, z), Blocks.STONE.defaultBlockState());
-        }
 
-        Hunter hunter = helper.spawn(Vorax.TYPE.get(), new BlockPos(2, 2, 6));
-        hunter.setNoAi(true);
-        hunter.setNoGravity(true);
-        hunter.setNoGravity(true);
-        hunter.setYRot(-90.0F);
-        hunter.setYHeadRot(-90.0F);
+        helper.runAtTickTime(1,()->{
+            for(int i=0;i<widths.length;i++){
+                int width=widths[i], lane=lanes[i];
+                Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,lane));
+                hunter.setNoAi(true);
+                hunter.setNoGravity(true);
+                hunter.setYRot(-90.0F);
+                hunter.setYHeadRot(-90.0F);
+                hunter.setOnGround(true);
 
-        helper.runAtTickTime(1, () -> {
-            hunter.setOnGround(true);
-            BlockPos destination = helper.absolutePos(new BlockPos(10, 2, 6));
-            ObstacleJump.Result attempt = ObstacleJump.findDetailed(hunter, destination);
-            ObstacleJump plan = attempt.plan();
-            require(plan != null, "One-block jump planner rejected the clear wall: " + attempt.rejection());
-            require(plan.apex() >= 1.0 && plan.apex() <= 1.6,
-                "The one-block jump must clear the obstacle without exceeding the bounded apex.");
-            require(plan.end().x > 5.0,
-                "The jump landing must be beyond the far side of the obstacle.");
-
-            require(plan.launchVelocity().y>0&&plan.flightTime()>=3&&plan.flightTime()<=24,
-                "The planner must produce a finite ballistic launch solution.");
-            Vec3 prior=plan.at(0);
-            for(double time=.5;time<plan.flightTime();time+=.5){
-                Vec3 next=plan.at(time);
-                require(ObstacleJump.clear(hunter,prior,next),
-                    "Every swept section of the ballistic arc must clear blocks and fluids.");
-                prior=next;
+                BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
+                ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
+                boolean inRange=width>=2&&width<=9;
+                if(inRange){
+                    require(attempt.plan()!=null,
+                        width+"-block gap must be jumpable: "+attempt.rejection());
+                    require(Math.abs(attempt.plan().gapWidth()-width)<.02,
+                        "Measured unsupported distance must equal the actual "+width+
+                            "-block gap: "+attempt.plan().gapWidth());
+                    require(attempt.plan().flightTime()>=3&&attempt.plan().flightTime()<=24,
+                        "The accepted gap needs a finite bounded ballistic flight.");
+                    require(attempt.plan().apex()<=1.60&&attempt.plan().apex()>0,
+                        "The gap arc must stay inside the bounded apex.");
+                }else{
+                    require(attempt.plan()==null,
+                        width+"-block gap must not trigger a jump: "+attempt.plan());
+                }
             }
-            require(ObstacleJump.clear(hunter,prior,plan.end()),
-                "The ballistic trajectory must end at its landing point.");
-
-            LOGGER.info("VORAX_GAMETEST_PASS: obstacleJumpPlansOneBlockRise");
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps");
             helper.succeed();
         });
     }
 
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
-    public static void hunterExecutesObstacleJumpOverOneBlockRise(GameTestHelper helper) {
-        for(int x=0;x<=12;x++)for(int z=0;z<=12;z++)
+    public static void hunterExecutesGapJumpAcrossTwoBlockGap(GameTestHelper helper) {
+        for(int x=0;x<=3;x++)for(int z=2;z<=10;z++)
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-        for(int z=0;z<=12;z++)
-            helper.setBlock(new BlockPos(5,2,z),Blocks.STONE.defaultBlockState());
+        for(int x=6;x<=12;x++)for(int z=2;z<=10;z++)
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
 
-        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(2,2,6));
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,6));
         hunter.setNoGravity(true);
         BlockPos destination=helper.absolutePos(new BlockPos(10,2,6));
         boolean[] started={false},sawJump={false},sawLanding={false};
         boolean[] throwWhileAirborne={false},prematureExit={false},landedOnBlock={false};
         double startY=hunter.getY();
-        double farWallX=helper.absolutePos(new BlockPos(6,2,6)).getX();
+        double farPlatformX=helper.absolutePos(new BlockPos(6,2,6)).getX();
         double[] highestY={startY},furthestX={hunter.getX()};
         StringBuilder trace=new StringBuilder();
 
@@ -130,22 +130,22 @@ public final class HunterGameTests {
             String state="position="+hunter.position()+" highestY="+highestY[0]+
                 " furthestX="+furthestX[0]+" sawJump="+sawJump[0]+
                 " throwWhileAirborne="+throwWhileAirborne[0]+" prematureExit="+prematureExit[0]+
-                " sawLanding="+sawLanding[0]+" landedOnBlock="+landedOnBlock[0]+" action="+hunter.action()+
-                " trace="+trace;
-            require(sawJump[0],"The controller never entered OBSTACLE_JUMP: "+state);
-            require(highestY[0]>startY+.75,
-                "The Hunter did not gain enough height relative to its actual world-space start: "+state);
-            require(furthestX[0]>farWallX+.5,
-                "The Hunter did not move its head collider beyond the far wall face at "+farWallX+": "+state);
+                " sawLanding="+sawLanding[0]+" landedOnBlock="+landedOnBlock[0]+
+                " action="+hunter.action()+" trace="+trace;
+            require(started[0]&&sawJump[0],"The controller never entered OBSTACLE_JUMP over a real gap: "+state);
+            require(highestY[0]>startY+.40,
+                "The Hunter did not gain height over the unsupported gap: "+state);
+            require(furthestX[0]>farPlatformX+.45,
+                "The head collider did not clear the far platform edge: "+state);
             require(throwWhileAirborne[0]&&!prematureExit[0],
-                "The procedural throw pose must remain active during the entire unsupported flight: "+state);
+                "The procedural throw pose must remain active throughout unsupported flight: "+state);
             require(sawLanding[0]&&landedOnBlock[0],
-                "The throw state may end only after actual support contact with a block: "+state);
-            require(hunter.getX()>farWallX+.5,
-                "The Hunter must finish beyond the far side of the obstacle: "+state);
+                "The throw state may end only after actual landing support: "+state);
+            require(hunter.getX()>farPlatformX+.45,
+                "The Hunter must finish on the far platform: "+state);
             require(Math.abs(hunter.getY()-startY)<.22,
-                "The Hunter did not settle back onto its original landing floor at "+startY+": "+state);
-            LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesObstacleJumpOverOneBlockRise");
+                "The Hunter did not settle at the landing surface height: "+state);
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcrossTwoBlockGap");
             helper.succeed();
         });
     }

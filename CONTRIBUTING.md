@@ -13,8 +13,9 @@ DWELLER-CAVE is being developed as an open, reusable Cave Dweller project. Contr
 
 - Gameplay decisions, movement, and damage are server-authoritative.
 - Client rendering may interpolate synchronized state; it must not become the source of gameplay truth.
-- Damage validation uses 19 independent anatomical region OBBs. Hard world collision uses only the four separate head-region OBBs; neck, torso, waist and limbs must not block terrain or alter locomotion. The root AABB is only the broad-phase envelope around the full rig.
-- Keep obstacle jumping separate from attack pounce and elevated drop-leap behavior.
+- Every rendered model part must own accurate geometry-derived hit geometry, registered and removed with its runtime model-part lifecycle. The existing fixed 19-region OBB implementation is only a baseline. Hard world collision uses head geometry only; soft body parts must not block terrain. The vanilla root AABB is non-authoritative and cannot confirm hits or clip movement.
+- Gap jumping is only for a directly encountered open floor gap measured at 2–9 blocks wide inclusive; never confuse gap width with distance to an obstacle. Keep it separate from attack pounce and elevated drop-leap behavior.
+- Never use temporary patches, fake hitboxes, placeholder behavior, manual duplicate geometry tables or workarounds. Implement the correct shared model/pose source of truth.
 - Prefer explicit state and deterministic failure handling over unexplained teleports, invulnerability, or hidden recovery shortcuts.
 - Avoid expanding the responsibilities of `Hunter` and `VoraxClient`. Extract cohesive systems when touching those areas.
 - Do not replace the custom `Surface` graph with vanilla ground navigation without demonstrating that the required wall and ceiling behavior is preserved.

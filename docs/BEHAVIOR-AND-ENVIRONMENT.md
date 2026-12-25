@@ -78,15 +78,17 @@ These are design requirements, not all completed features:
 - Cobwebs: the current locomotion slows while the body overlaps a cobweb instead of tearing down unrelated webs.
 - Low obstacles: continue to use the existing support-surface step/climb route logic; it still needs more in-game characterization.
 - Low obstacles: step or climb over them when the existing movement system can do so.
-- Obstacle jumps: a separate `ObstacleJump` planner considers a grounded, non-combat hop when the direct route to the destination is blocked by a finite low obstruction 2–9 blocks ahead and a supported landing can be found. It remains separate from combat `Pounce` and uses its own cooldown and landing recovery. The current walk path attempts this direct-obstruction check before its next support-route refresh, so this is not restricted to a failed `Surface` route.
+- Gap jumps: a separate `ObstacleJump` planner is reserved for a direct, simple open floor gap that interrupts the route to the committed target. It must measure the unsupported interval between the takeoff and far-side support boundaries; only a measured width from 2 through 9 blocks inclusive is eligible. Distance to a wall or obstacle is not a gap measurement. The jump is not used for ordinary blocks or mechanisms that can be traversed by their dedicated movement/interactions.
 
 All destructive behavior must respect `mobGriefing`, Forge destruction hooks, block entity restrictions, and block-specific protections. The entity must not destroy surrounding wall material simply because it wants to pass through glass.
 
-## Obstacle jump implementation
+## Open-gap jump implementation
 
-`ObstacleJump` is separate from the inherited combat `Pounce` type. It is only considered while grounded on a floor in a locomotion phase (stalking, hunting, retreating, or banking), upright and idle, when a finite direct-path obstruction is detected. It skips doors, trapdoors, gates, cobwebs, and tagged glass so their dedicated interactions remain authoritative.
+`ObstacleJump` is separate from combat `Pounce`. It only applies while Raymond is grounded on a floor and the direct pursuit line contains a simple open gap with no continuous support surface. The gap width is the horizontal distance between the physical takeoff and landing support boundaries, measured along the travel direction. Eligibility is inclusive at 2 and 9 blocks; narrower and wider gaps are rejected.
 
-The planner checks collision-shape height and thickness, requires room for the head before takeoff, searches nearby floor cells beyond the obstruction, and evaluates a staged vertical takeoff / horizontal crossing / landing trajectory using the four separate head-region OBBs. For diagonal approaches, distances to the near and far faces are projected by dividing the axis displacement by the direction component, with tests for both travel signs. Each segment must stay inside loaded chunks and the world border, avoid block collision and liquid, and end above a valid support surface. A failed plan or interrupted trajectory clears the state and applies a cooldown. The action has no target damage or attack effect.
+The controller requires a stable takeoff edge, a supported landing footprint on the far side, loaded chunks, world-border validity, no fluid or intervening head obstruction, and a clear swept path for the authoritative head geometry. Ordinary obstacles, doors, trapdoors, gates, cobwebs and tagged glass remain the responsibility of normal navigation or their dedicated interactions. The jump is non-combat, has no attack damage, and ends only after descent onto actual landing support; the procedural throw pose remains active for the unsupported interval.
+
+The existing fixed-obstacle implementation did not meet this requirement and must not be retained as a fallback. Forge GameTests must cover 1-, 2-, 9- and 10-block gaps plus unsafe landings and blocked arcs.
 
 ## Wildlife prey
 
@@ -98,7 +100,7 @@ When no player target is committed, Raymond can investigate adult villagers, cow
 - Once a prey is selected, routine scans must not silently switch it to another player. The lock ends when the target becomes invalid or its evidence expires.
 - Keep wildlife prey separate from the ServerPlayer target field: adult villagers, cows, and sheep use dark-cave eligibility, support-frame vision, reachable surface routes, bounded target commitment, and profile-specific observe / bite behavior. Wildlife never enters player-only grabs, social memory, or execution state.
 - Targetless wandering should alternate short movement with pauses, head/ear scanning, listening, and sniffing.
-- Keep 19 independent damage-only anatomical OBBs, one for each major model region. Only the four separate head-region OBBs may collide with blocks; neck, torso, waist and limbs must never alter world movement physics.
+- Keep accurate geometry-derived hitboxes for every actual model part, with transforms shared by rendering and hit queries. Only actual head geometry may collide with terrain; neck, torso, waist and limbs remain soft and must never alter world movement physics. The current fixed 19-region implementation is an incomplete baseline, not the final dynamic part registry.
 - Keep arrows embedded visually in the struck part and make them follow that part's authoritative transform; do not turn arrow embedding into a physical blocker.
 
 ## Verification still required
@@ -111,7 +113,7 @@ A successful build is not in-game proof. Test each profile separately in a dispo
 - that a sudden approach can produce both retreat and defensive reactions;
 - that a curious grab releases gently and does not inherit the ordinary throw;
 - that aggressive recognition does not create a wall-penetrating shortcut;
-- that obstacle jumps only occur over finite low obstacles, never over gaps or through ceilings;
+- that gap jumps occur only across open gaps 2–9 blocks wide, never over ordinary obstacles or wider gaps, and reject obstructed trajectories and unsafe landing platforms;
 - that a cancelled / obstructed jump recovers without leaving the creature in an airborne action;
 - that glass openings scale in both cross-section and depth with posture, clearing the whole body for floor, wall and ceiling travel directions;
 - that multi-layer glass is handled without destroying stone, wood or other surrounding blocks;

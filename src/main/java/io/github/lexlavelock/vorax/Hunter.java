@@ -2444,9 +2444,8 @@ public final class Hunter extends Monster {
     private void clearPath(){path.clear();edge=null;planned=null;nextPlan=0;blockedRouteTicks=0;}
     private void walk(double speed){
         if(goal==null)return;
-        // A valid low-obstacle arc takes priority over stepping onto the
-        // obstruction through the surface graph. The planner itself checks
-        // the complete swept volume and only accepts a clear landing.
+        // A supported 2-9 block floor gap is considered before route refresh.
+        // The planner measures both support edges and validates the full landing arc.
         if(tickCount>=nextObstacleJump&&startObstacleJump())return;
         if(edge!=null&&atNode(edge,Vec3.atBottomCenterOf(edge.pos()).subtract(position())))edge=null;
         // A stair has a transient, unsupported lip. Keep its landing
@@ -2628,10 +2627,7 @@ public final class Hunter extends Monster {
         return startObstacleJump(goal);
     }
     boolean startObstacleJump(BlockPos destination){
-        boolean preparedRise=edge!=null&&edge.face()==Direction.DOWN&&edge.grade()==1;
-        boolean stableLaunch=preparedRise
-            ?side()==Direction.DOWN&&grade()==0&&entry()==0&&!bracing()
-            :stable();
+        boolean stableLaunch=stable();
         if(destination==null||obstacleJump!=null||jump!=null||!locomotionJumpPhase()||side()!=Direction.DOWN||
             !hasSupportAtAnchor()||action()!=IDLE||!stableLaunch||!upright()||block!=null||
             held!=null||biteTarget!=null||roaming!=null||ambush!=null||
@@ -2678,12 +2674,15 @@ public final class Hunter extends Monster {
         return true;
     }
 
-    private double supportingSurfaceY(double x,double z,double feetY){
+    double supportingSurfaceY(double x,double z,double feetY){
         int blockX=Mth.floor(x),blockZ=Mth.floor(z);
         int highest=Mth.floor(feetY+.001),lowest=Mth.floor(feetY-2.01);
         for(int y=highest;y>=lowest;y--){
             BlockPos pos=new BlockPos(blockX,y,blockZ);
+            if(!level().isInWorldBounds(pos)||!level().hasChunkAt(pos)||
+                !level().getWorldBorder().isWithinBounds(pos))return Double.NaN;
             BlockState state=level().getBlockState(pos);
+            if(!state.getFluidState().isEmpty())continue;
             VoxelShape shape=state.getCollisionShape(level(),pos,CollisionContext.of(this));
             if(shape.isEmpty())continue;
             for(AABB local:shape.toAabbs()){

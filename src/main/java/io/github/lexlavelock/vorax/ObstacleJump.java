@@ -1,172 +1,232 @@
 package io.github.lexlavelock.vorax;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.FenceGateBlock;
-import net.minecraft.world.level.block.TrapDoorBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Ballistic launch solution for crossing one low obstacle.
- * The estimated flight time validates the arc only; runtime state ends on block contact.
+ * Server-authoritative ballistic plan for crossing one continuous, unsupported
+ * floor gap. The gap is measured between the actual support boundaries along
+ * the intended travel line, not by the distance to an obstacle.
  */
-record ObstacleJump(Vec3 start,Vec3 end,BlockPos obstacle,Vec3 launchVelocity,double apex) {
-    static final double GRAVITY=.08;
+record ObstacleJump(
+    Vec3 start,
+    Vec3 end,
+    BlockPos takeoffEdge,
+    BlockPos landingCell,
+    double gapWidth,
+    Vec3 launchVelocity,
+    double apex
+) {
+    static final double GRAVITY = .08;
+    private static final double MIN_GAP_WIDTH = 2.0;
+    private static final double MAX_GAP_WIDTH = 9.0;
+    private static final double MAX_TAKEOFF_DISTANCE = 1.35;
+    private static final double LANDING_MARGIN = .55;
+    private static final double MAX_HORIZONTAL_SPEED = .90;
+    private static final double MAX_APEX = 1.60;
+    private static final double MIN_APEX = .55;
+    private static final double SAMPLE_STEP = .125;
+    private static final int BOUNDARY_STEPS = 16;
 
-    double flightTime(){
-        double vertical=launchVelocity.y;
-        double deltaY=end.y-start.y;
-        double discriminant=vertical*vertical-2.0*GRAVITY*deltaY;
-        if(discriminant<0)return Double.NaN;
-        return (vertical+Math.sqrt(discriminant))/GRAVITY;
-    }
-
-    Vec3 at(double ticks){
-        double time=Math.max(0,ticks);
-        return start.add(
-            launchVelocity.x*time,
-            launchVelocity.y*time-.5*GRAVITY*time*time,
-            launchVelocity.z*time);
-    }
-
-    private static boolean excluded(BlockState state){
-        return state.is(Blocks.COBWEB)||state.getBlock() instanceof DoorBlock||
-            state.getBlock() instanceof TrapDoorBlock||state.getBlock() instanceof FenceGateBlock||
-            state.is(GlassBreaching.BREACHABLE_GLASS);
-    }
-
-    record Result(ObstacleJump plan,String rejection){}
-
-    static ObstacleJump find(Hunter hunter,BlockPos target){
-        return findDetailed(hunter,target).plan();
-    }
-
-    static Result findDetailed(Hunter hunter,BlockPos target){
-        if(target==null)return new Result(null,"target-null");
-
-        Vec3 start=hunter.position();
-        Vec3 destination=Vec3.atCenterOf(target);
-        Vec3 direction=destination.subtract(start).multiply(1,0,1);
-        double routeDistance=direction.horizontalDistance();
-        if(routeDistance<2.2||routeDistance>40)
-            return new Result(null,"route-distance: "+routeDistance);
-        direction=direction.normalize();
-        if(!hunter.headAlignedForJump(destination))
-            return new Result(null,"head-not-aligned-with-jump-direction");
-
-        Vec3 rayStart=start.add(0,.42,0);
-        Vec3 rayEnd=destination.add(0,.42,0);
-        BlockHitResult hit=hunter.level().clip(new ClipContext(rayStart,rayEnd,
-            ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,hunter));
-        if(hit.getType()!=HitResult.Type.BLOCK)return new Result(null,"no-block-on-forward-ray");
-
-        BlockPos obstacle=hit.getBlockPos();
-        BlockState state=hunter.level().getBlockState(obstacle);
-        if(state.isAir())return new Result(null,"ray-hit-air");
-        if(excluded(state))return new Result(null,"excluded-obstacle: "+state);
-        if(state.hasBlockEntity())return new Result(null,"obstacle-has-block-entity");
-        if(!state.getFluidState().isEmpty())return new Result(null,"obstacle-is-fluid");
-
-        var shape=state.getCollisionShape(hunter.level(),obstacle);
-        if(shape.isEmpty())return new Result(null,"empty-obstacle-shape");
-        AABB local=shape.bounds();
-        Direction.Axis travelAxis=hit.getDirection().getAxis();
-        if(!travelAxis.isHorizontal())return new Result(null,"vertical-hit-face: "+hit.getDirection());
-        double axisDirection=travelAxis==Direction.Axis.X?direction.x:direction.z;
-        if(Math.abs(axisDirection)<.05)return new Result(null,"ray-not-aligned-with-hit-axis");
-
-        double height=local.maxY;
-        double depth=travelAxis==Direction.Axis.X?local.getXsize():local.getZsize();
-        double width=travelAxis==Direction.Axis.X?local.getZsize():local.getXsize();
-        if(height<.18||height>1.35)return new Result(null,"obstacle-height: "+height);
-        if(depth<.1||depth>1.01)return new Result(null,"obstacle-depth: "+depth);
-        if(width>1.0)return new Result(null,"obstacle-width: "+width);
-
-        double entryPlane=travelAxis==Direction.Axis.X
-            ?obstacle.getX()+(axisDirection>0?local.minX:local.maxX)
-            :obstacle.getZ()+(axisDirection>0?local.minZ:local.maxZ);
-        double exitPlane=travelAxis==Direction.Axis.X
-            ?obstacle.getX()+(axisDirection>0?local.maxX:local.minX)
-            :obstacle.getZ()+(axisDirection>0?local.maxZ:local.minZ);
-        double startAxis=travelAxis==Direction.Axis.X?start.x:start.z;
-        double entryDistance=TraversalGeometry.projectedAxisDistance(entryPlane,startAxis,axisDirection);
-        double exitDistance=TraversalGeometry.projectedAxisDistance(exitPlane,startAxis,axisDirection);
-        double hitDistance=hit.getLocation().subtract(start).dot(direction);
-        if(entryDistance<2.0)return new Result(null,"obstacle-closer-than-two-blocks: "+entryDistance);
-        if(entryDistance>9.0)return new Result(null,"obstacle-farther-than-nine-blocks: "+entryDistance);
-        if(exitDistance<=entryDistance)return new Result(null,"invalid-obstacle-depth");
-        if(hitDistance<1.8)return new Result(null,"ray-hit-too-close: "+hitDistance);
-
-        Surface support=new Surface(hunter.level());
-        boolean foundLanding=false,blockedArc=false;
-        double firstLanding=exitDistance+.88;
-        for(double travel=firstLanding;travel<=exitDistance+1.65;travel+=.25){
-            Vec3 approximate=start.add(direction.scale(travel));
-            BlockPos landingCell=support.nearFloor(BlockPos.containing(approximate),1);
-            if(landingCell==null)continue;
-            Vec3 finish=Vec3.atBottomCenterOf(landingCell);
-            Vec3 displacement=finish.subtract(start);
-            double forward=displacement.dot(direction);
-            double lateral=displacement.subtract(direction.scale(forward)).horizontalDistance();
-            if(forward<exitDistance+.82||forward>exitDistance+1.8||lateral>.42||
-                finish.y<start.y-.25||finish.y>start.y+.58)continue;
-
-            double bodyHalf=.38;
-            if(entryDistance-bodyHalf<1.35||exitDistance+bodyHalf+.30>forward)continue;
-            double requiredApex=obstacle.getY()+height-start.y+.14;
-            if(requiredApex<.30||requiredApex>1.60)continue;
-
-            foundLanding=true;
-            double horizontalDistance=displacement.horizontalDistance();
-            double minimumApexForReach=GRAVITY*Math.pow(horizontalDistance/.90,2)/8.0;
-            double apex=Math.max(requiredApex,minimumApexForReach);
-            if(apex>1.60)continue;
-
-            double verticalVelocity=Math.sqrt(2.0*GRAVITY*apex);
-            double discriminant=verticalVelocity*verticalVelocity-
-                2.0*GRAVITY*(finish.y-start.y);
-            if(discriminant<0)continue;
-            double flightTime=(verticalVelocity+Math.sqrt(discriminant))/GRAVITY;
-            if(!Double.isFinite(flightTime)||flightTime<3||flightTime>24)continue;
-            Vec3 horizontalVelocity=displacement.multiply(1,0,1).scale(1.0/flightTime);
-            if(horizontalVelocity.horizontalDistance()>.90)continue;
-            Vec3 launchVelocity=horizontalVelocity.add(0,verticalVelocity,0);
-            ObstacleJump plan=new ObstacleJump(start,finish,obstacle.immutable(),launchVelocity,apex);
-
-            boolean clear=true;
-            double priorTime=0;
-            Vec3 prior=plan.at(priorTime);
-            for(double time=.5;time<flightTime;time+=.5){
-                Vec3 next=plan.at(time);
-                if(!clear(hunter,prior,next)){
-                    clear=false;blockedArc=true;break;
-                }
-                prior=next;
-                priorTime=time;
-            }
-            if(clear&&!clear(hunter,prior,plan.end())){
-                clear=false;
-                blockedArc=true;
-            }
-            if(clear)return new Result(plan,"accepted");
+    private record Support(boolean loaded, double surfaceY) {
+        boolean onLevel(double referenceY) {
+            return loaded && Double.isFinite(surfaceY) &&
+                surfaceY >= referenceY - .45 && surfaceY <= referenceY + .35;
         }
-        if(blockedArc)return new Result(null,"all-ballistic-landings-blocked-by-swept-collision");
-        if(foundLanding)return new Result(null,"no-ballistic-landing-within-speed-and-apex-bounds");
-        return new Result(null,"no-landing-cell-within-bounds");
     }
 
-    static boolean clear(Hunter hunter,Vec3 from,Vec3 to){
-        if(hunter==null||from==null||to==null)return false;
-        AnatomyPose startPose=hunter.bodyPose().anatomy()
+    record Result(ObstacleJump plan, String rejection) {}
+
+    double flightTime() {
+        double discriminant = launchVelocity.y * launchVelocity.y -
+            2.0 * GRAVITY * (end.y - start.y);
+        if (discriminant < 0) return Double.NaN;
+        return (launchVelocity.y + Math.sqrt(discriminant)) / GRAVITY;
+    }
+
+    Vec3 at(double ticks) {
+        double time = Math.max(0, ticks);
+        return start.add(
+            launchVelocity.x * time,
+            launchVelocity.y * time - .5 * GRAVITY * time * time,
+            launchVelocity.z * time
+        );
+    }
+
+    static ObstacleJump find(Hunter hunter, BlockPos target) {
+        return findDetailed(hunter, target).plan();
+    }
+
+    static Result findDetailed(Hunter hunter, BlockPos target) {
+        if (hunter == null || target == null) return reject("missing-hunter-or-target");
+
+        Vec3 start = hunter.position();
+        Vec3 destination = Vec3.atCenterOf(target);
+        Vec3 direction = destination.subtract(start).multiply(1, 0, 1);
+        double routeDistance = direction.horizontalDistance();
+        if (routeDistance < 2.0 || routeDistance > 48.0)
+            return reject("route-distance-outside-gap-search-range");
+        direction = direction.normalize();
+
+        if (!hunter.headAlignedForJump(destination))
+            return reject("head-not-aligned-with-gap");
+        if (!hunter.hasSupportAtAnchor())
+            return reject("takeoff-anchor-not-supported");
+
+        Support initial = supportAt(hunter, start, start.y);
+        if (!initial.onLevel(start.y) || Math.abs(initial.surfaceY - start.y) > .075)
+            return reject("takeoff-surface-not-continuous");
+
+        double scanLimit = Math.min(routeDistance,
+            MAX_TAKEOFF_DISTANCE + MAX_GAP_WIDTH + LANDING_MARGIN + .25);
+        double previousDistance = 0;
+        double gapStart = Double.NaN;
+        double gapEnd = Double.NaN;
+        boolean insideGap = false;
+
+        for (double distance = SAMPLE_STEP; distance <= scanLimit + 1.0e-7;
+             distance += SAMPLE_STEP) {
+            Vec3 point = start.add(direction.scale(distance));
+            Support support = supportAt(hunter, point, start.y);
+            if (!support.loaded) return reject("gap-scan-enters-unloaded-or-out-of-bounds-area");
+            boolean supported = support.onLevel(start.y);
+
+            if (!insideGap) {
+                if (supported) {
+                    previousDistance = distance;
+                    continue;
+                }
+                gapStart = boundary(hunter, start, direction, previousDistance,
+                    distance, start.y, true);
+                if (!Double.isFinite(gapStart)) return reject("takeoff-edge-could-not-be-resolved");
+                if (gapStart > MAX_TAKEOFF_DISTANCE + .01)
+                    return reject("gap-is-not-yet-at-the-takeoff-edge");
+                insideGap = true;
+            } else if (supported) {
+                gapEnd = boundary(hunter, start, direction, previousDistance,
+                    distance, start.y, false);
+                if (!Double.isFinite(gapEnd)) return reject("landing-edge-could-not-be-resolved");
+                break;
+            }
+
+            previousDistance = distance;
+        }
+
+        if (!Double.isFinite(gapStart) || !Double.isFinite(gapEnd))
+            return reject("no-opposite-supported-edge-found");
+
+        double gapWidth = gapEnd - gapStart;
+        if (gapWidth < MIN_GAP_WIDTH - .001)
+            return reject("gap-narrower-than-two-blocks: " + gapWidth);
+        if (gapWidth > MAX_GAP_WIDTH + .001)
+            return reject("gap-wider-than-nine-blocks: " + gapWidth);
+
+        double landingDistance = gapEnd + LANDING_MARGIN;
+        if (routeDistance < landingDistance + .20)
+            return reject("destination-does-not-reach-the-far-landing-platform");
+
+        Vec3 forward = direction;
+        Vec3 lateral = new Vec3(-direction.z, 0, direction.x);
+        Vec3 landingPoint = start.add(forward.scale(landingDistance));
+        Support landingSupport = supportAt(hunter, landingPoint, start.y);
+        if (!landingSupport.onLevel(start.y))
+            return reject("landing-center-has-no-supported-floor");
+
+        double landingY = landingSupport.surfaceY;
+        for (double forwardOffset : new double[]{-.22, 0, .22}) {
+            for (double lateralOffset : new double[]{-.22, 0, .22}) {
+                Vec3 sample = landingPoint
+                    .add(forward.scale(forwardOffset))
+                    .add(lateral.scale(lateralOffset));
+                Support foot = supportAt(hunter, sample, start.y);
+                if (!foot.onLevel(start.y) || Math.abs(foot.surfaceY - landingY) > .10)
+                    return reject("landing-platform-does-not-support-the-full-footprint");
+            }
+        }
+
+        Vec3 finish = new Vec3(landingPoint.x, landingY, landingPoint.z);
+        Vec3 displacement = finish.subtract(start);
+        double horizontalDistance = displacement.horizontalDistance();
+        double verticalDelta = finish.y - start.y;
+        if (verticalDelta < -.45 || verticalDelta > .35)
+            return reject("landing-height-outside-safe-gap-range");
+
+        double selectedApex = Double.NaN;
+        double verticalVelocity = Double.NaN;
+        double flightTime = Double.NaN;
+        for (double candidate = MIN_APEX; candidate <= MAX_APEX + 1.0e-7;
+             candidate += .025) {
+            if (candidate <= verticalDelta + .08) continue;
+            double velocityY = Math.sqrt(2.0 * GRAVITY * candidate);
+            double discriminant = velocityY * velocityY - 2.0 * GRAVITY * verticalDelta;
+            if (discriminant < 0) continue;
+            double time = (velocityY + Math.sqrt(discriminant)) / GRAVITY;
+            if (!Double.isFinite(time) || time < 3.0 || time > 24.0) continue;
+            if (horizontalDistance / time > MAX_HORIZONTAL_SPEED) continue;
+            selectedApex = candidate;
+            verticalVelocity = velocityY;
+            flightTime = time;
+            break;
+        }
+        if (!Double.isFinite(selectedApex))
+            return reject("gap-exceeds-bounded-jump-range");
+
+        Vec3 horizontalVelocity = displacement.multiply(1, 0, 1).scale(1.0 / flightTime);
+        Vec3 launchVelocity = horizontalVelocity.add(0, verticalVelocity, 0);
+        BlockPos takeoffCell = BlockPos.containing(start.add(direction.scale(gapStart)));
+        BlockPos landingCell = BlockPos.containing(finish.x, finish.y - 1.0e-4, finish.z);
+        ObstacleJump plan = new ObstacleJump(
+            start, finish, takeoffCell.immutable(), landingCell.immutable(),
+            gapWidth, launchVelocity, selectedApex
+        );
+
+        Vec3 previous = plan.at(0);
+        for (double time = .25; time < flightTime; time += .25) {
+            Vec3 next = plan.at(time);
+            if (!clear(hunter, previous, next))
+                return reject("ballistic-gap-arc-intersects-head-obstruction");
+            previous = next;
+        }
+        if (!clear(hunter, previous, plan.end()))
+            return reject("landing-arc-intersects-head-obstruction");
+
+        return new Result(plan, "accepted-gap-width-" + gapWidth);
+    }
+
+    private static Support supportAt(Hunter hunter, Vec3 point, double referenceY) {
+        BlockPos column = BlockPos.containing(point.x, referenceY, point.z);
+        if (!hunter.level().isInWorldBounds(column) ||
+            !hunter.level().hasChunkAt(column) ||
+            !hunter.level().getWorldBorder().isWithinBounds(column)) {
+            return new Support(false, Double.NaN);
+        }
+        double surface = hunter.supportingSurfaceY(point.x, point.z, referenceY + .10);
+        return new Support(true, surface);
+    }
+
+    private static double boundary(Hunter hunter, Vec3 origin, Vec3 direction,
+                                   double low, double high, double referenceY,
+                                   boolean lowIsSupported) {
+        for (int step = 0; step < BOUNDARY_STEPS; step++) {
+            double middle = (low + high) * .5;
+            Support support = supportAt(hunter, origin.add(direction.scale(middle)), referenceY);
+            if (!support.loaded) return Double.NaN;
+            if (support.onLevel(referenceY) == lowIsSupported) low = middle;
+            else high = middle;
+        }
+        return (low + high) * .5;
+    }
+
+    private static Result reject(String reason) {
+        return new Result(null, reason);
+    }
+
+    static boolean clear(Hunter hunter, Vec3 from, Vec3 to) {
+        if (hunter == null || from == null || to == null) return false;
+        AnatomyPose startPose = hunter.bodyPose().anatomy()
             .translated(from.subtract(hunter.position()));
         return AnatomyCollision.headPathClearForMovement(
-            hunter.level(),hunter,startPose,to.subtract(from));
+            hunter.level(), hunter, startPose, to.subtract(from)
+        );
     }
 }
