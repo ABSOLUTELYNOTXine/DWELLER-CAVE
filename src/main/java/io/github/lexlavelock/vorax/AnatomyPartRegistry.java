@@ -59,7 +59,7 @@ final class AnatomyPartRegistry {
         if(definitions.containsKey(definition.id()))
             throw new IllegalStateException("Procedural anatomy part already registered: "+definition.id());
         requireParent(definition.parentId());
-        requireHeadCollisionScope(definition);
+        requireHeadCollisionScope(definition,definitions);
         definitions.put(definition.id(),definition);
     }
 
@@ -67,18 +67,11 @@ final class AnatomyPartRegistry {
         if(definition==null||!definitions.containsKey(definition.id()))
             throw new IllegalArgumentException("Cannot update an unregistered procedural anatomy part");
         requireParent(definition.parentId());
-        requireHeadCollisionScope(definition);
-        String parent=definition.parentId();
-        int remaining=definitions.size()+AnatomyRegion.all().size()+1;
-        while(!ROOT.equals(parent)&&AnatomyRegion.fromKey(parent)==null&&remaining-->0){
-            if(parent.equals(definition.id()))
-                throw new IllegalArgumentException("Procedural anatomy parent cycle: "+definition.id());
-            Definition ancestor=definitions.get(parent);
-            if(ancestor==null)throw new IllegalArgumentException("Unknown procedural anatomy parent: "+parent);
-            parent=ancestor.parentId();
-        }
-        if(remaining<=0)
-            throw new IllegalArgumentException("Procedural anatomy parent cycle: "+definition.id());
+        Map<String,Definition> candidate=new LinkedHashMap<>(definitions);
+        candidate.put(definition.id(),definition);
+        requireAcyclicParentChain(definition.id(),candidate);
+        for(Definition part:candidate.values())
+            requireHeadCollisionScope(part,candidate);
         definitions.put(definition.id(),definition);
     }
 
@@ -202,7 +195,21 @@ final class AnatomyPartRegistry {
             throw new IllegalArgumentException("Unknown procedural anatomy parent: "+parent);
     }
 
-    private void requireHeadCollisionScope(Definition definition){
+    private static void requireAcyclicParentChain(String id,Map<String,Definition> parts){
+        Set<String> visited=new LinkedHashSet<>();
+        String parent=parts.get(id).parentId();
+        while(!ROOT.equals(parent)&&AnatomyRegion.fromKey(parent)==null){
+            if(!visited.add(parent)||parent.equals(id))
+                throw new IllegalArgumentException("Procedural anatomy parent cycle: "+id);
+            Definition ancestor=parts.get(parent);
+            if(ancestor==null)
+                throw new IllegalArgumentException("Unknown procedural anatomy parent: "+parent);
+            parent=ancestor.parentId();
+        }
+    }
+
+    private static void requireHeadCollisionScope(
+            Definition definition,Map<String,Definition> parts){
         if(!definition.worldCollidable())return;
         String parent=definition.parentId();
         int remaining=MAX_PARTS+AnatomyRegion.all().size()+1;
@@ -212,7 +219,7 @@ final class AnatomyPartRegistry {
                 if(region==AnatomyRegion.SKULL||region.isDescendantOf(AnatomyRegion.SKULL))return;
                 break;
             }
-            Definition ancestor=definitions.get(parent);
+            Definition ancestor=parts.get(parent);
             if(ancestor==null)break;
             parent=ancestor.parentId();
         }
