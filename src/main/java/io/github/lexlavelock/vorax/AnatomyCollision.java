@@ -75,7 +75,7 @@ final class AnatomyCollision {
         if(broad.isEmpty())return null;
         AABB bounds=broad.get();
         if(!level.getWorldBorder().isWithinBounds(bounds)||!loaded(level,bounds))
-            return new Contact(null,bounds);
+            return new Contact(null,null,bounds);
         return firstContact(startPose,endPose,blockShapes(level,entity,bounds));
     }
 
@@ -86,12 +86,19 @@ final class AnatomyCollision {
             AnatomyPose.PartPose end=endPose.region(region).orElse(null);
             if(start==null||end==null)continue;
             for(AABB obstacle:obstacles)
-                if(start.sweptIntersects(end,obstacle))return new Contact(region,obstacle);
+                if(start.sweptIntersects(end,obstacle))return new Contact(region,region.key(),obstacle);
+        }
+        for(String id:startPose.proceduralPartIds()){
+            AnatomyPose.DynamicPartPose start=startPose.proceduralPart(id).orElse(null);
+            AnatomyPose.DynamicPartPose end=endPose.proceduralPart(id).orElse(null);
+            if(start==null||end==null||!start.worldCollidable()||!end.worldCollidable())continue;
+            for(AABB obstacle:obstacles)
+                if(start.sweptIntersects(end,obstacle))return new Contact(null,id,obstacle);
         }
         return null;
     }
 
-    record Contact(AnatomyRegion region,AABB obstacle){}
+    record Contact(AnatomyRegion region,String partId,AABB obstacle){}
     record Movement(Vec3 requested,Vec3 allowed,Vec3 actual,Contact contact){}
     private record ClipResult(Vec3 allowed,Contact contact){}
 

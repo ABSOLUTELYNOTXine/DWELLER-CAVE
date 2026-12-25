@@ -30,6 +30,7 @@ public final class BehaviorCheck {
         checkBodyPoseArticulatedTransforms();
         checkBodyPoseRendererOffsets();
         checkGapFootfallKinematics();
+        checkDynamicAnatomyRegistry();
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
@@ -841,6 +842,36 @@ public final class BehaviorCheck {
             "A one-block gap must lift and advance the trailing leg toward the landing support.");
         require(steppingRight.distanceTo(normalRight)<.02,
             "A one-block gap must move one leg while the other remains the supporting leg.");
+    }
+
+    private static void checkDynamicAnatomyRegistry(){
+        BodyFrame frame=BodyFrame.of(Vec3.ZERO,net.minecraft.core.Direction.DOWN,0,0);
+        AnatomyPose base=BodyPose.rest(frame,Hunter.TALL).anatomy();
+        AnatomyPartRegistry registry=new AnatomyPartRegistry();
+        AnatomyGeometry.Shape shape=new AnatomyGeometry.Shape(2,2,2);
+        registry.register(new AnatomyPartRegistry.Definition("addon_root","root",shape,
+            new Vec3(4,0,0),new org.joml.Quaternionf(),true,false,0,0));
+        registry.register(new AnatomyPartRegistry.Definition("addon_child","addon_root",shape,
+            new Vec3(0,1,0),new org.joml.Quaternionf(),true,false,8,0));
+        AnatomyPose extended=base.withProceduralParts(registry);
+        AnatomyPose.DynamicPartPose root=extended.proceduralPart("addon_root").orElseThrow();
+        AnatomyPose.DynamicPartPose child=extended.proceduralPart("addon_child").orElseThrow();
+        require(extended.proceduralPartCount()==2,
+            "Each procedural mesh component must receive an independent pose and hitbox.");
+        require(child.worldCenter().distanceTo(root.worldCenter().add(0,1,0))<1.0e-6,
+            "Nested procedural components must compose their parent transform and local offset.");
+        Vec3 direction=frame.right();
+        AnatomyPose.RayHit hit=extended.rayPick(
+            child.worldCenter().subtract(direction),child.worldCenter().add(direction)).orElseThrow();
+        require("addon_child".equals(hit.partId()),
+            "Anatomical ray-picking must return the stable ID of a dynamically registered part.");
+        AnatomyPartRegistry restored=AnatomyPartRegistry.decode(registry.encode());
+        require(restored.size()==2&&restored.get("addon_child")!=null,
+            "The procedural registry must retain part IDs, geometry and parent references after save/load.");
+        require(registry.remove("addon_root")&&registry.size()==0,
+            "Removing a procedural parent must remove all child definitions with it.");
+        require(base.withProceduralParts(registry).proceduralPartCount()==0,
+            "A removed part must not remain in the next solved anatomy snapshot.");
     }
 
     private static void checkBodyPoseSimulation(){

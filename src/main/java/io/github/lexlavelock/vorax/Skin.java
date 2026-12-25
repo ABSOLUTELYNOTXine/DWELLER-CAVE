@@ -198,10 +198,34 @@ final class Skin extends EntityRenderer<Hunter> {
             stack.translate(visual.x-pos.x,visual.y-pos.y,visual.z-pos.z);
         }
         pose(h,m,t,partial,dt,source);
+        renderProceduralParts(h,visual);
         if(visual!=pos)stack.popPose();
         matrix.popPose();buffer=null;outer=null;clearance=null;
         super.render(h,yaw,partial,stack,source,packed);
     }
+    private void renderProceduralParts(Hunter hunter,Vec3 renderOrigin){
+        var parts=hunter.anatomyPose().proceduralParts();
+        if(parts.isEmpty())return;
+        org.joml.Matrix4f inverseRoot=new org.joml.Matrix4f(matrix.last().pose()).invert();
+        org.joml.Quaternionf rootOrientation=matrix.last().pose()
+            .getNormalizedRotation(new org.joml.Quaternionf());
+        org.joml.Quaternionf inverseOrientation=rootOrientation.conjugate().normalize();
+        for(AnatomyPose.DynamicPartPose part:parts){
+            Vec3 relative=part.worldCenter().subtract(renderOrigin);
+            org.joml.Vector3f local=new org.joml.Vector3f(
+                (float)relative.x,(float)relative.y,(float)relative.z);
+            inverseRoot.transformPosition(local);
+            org.joml.Quaternionf localOrientation=new org.joml.Quaternionf(inverseOrientation)
+                .mul(part.worldOrientation()).normalize();
+            matrix.pushPose();
+            matrix.translate(local.x,local.y,local.z);
+            matrix.mulPose(localOrientation);
+            meshRenderer.fixed(new SkinMeshes.Part(
+                part.textureU(),part.textureV(),part.geometry()),false);
+            matrix.popPose();
+        }
+    }
+
     private void updateBodyPoseOffsets(Hunter hunter,SkinMotion motion,Vec3 position,float partial,float dt){
         float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
         BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());

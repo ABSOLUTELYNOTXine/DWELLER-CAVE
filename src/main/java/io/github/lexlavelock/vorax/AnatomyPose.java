@@ -340,6 +340,10 @@ final class AnatomyPose {
 
     int collisionPartCount(){return collisionParts().size()+proceduralParts.size();}
     int proceduralPartCount(){return proceduralParts.size();}
+    java.util.Set<String> proceduralPartIds(){return proceduralParts.keySet();}
+    Optional<DynamicPartPose> proceduralPart(String id){
+        return Optional.ofNullable(proceduralParts.get(id));
+    }
 
     Optional<PartTransform> part(String id){
         if(id==null)return Optional.empty();

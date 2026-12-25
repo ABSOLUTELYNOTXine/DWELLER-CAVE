@@ -197,7 +197,7 @@ record ObstacleJump(
             return reject("no-head-clear-ballistic-arc-within-apex-limit:no-candidate-tested");
         AnatomyCollision.Contact contact=closestClearance.contact();
         String blocker=contact==null?"none":
-            contact.region()+":"+contact.obstacle();
+            contact.partId()+":"+contact.obstacle();
         return reject("no-head-clear-ballistic-arc-within-apex-limit" +
             ":best-apex="+closestClearance.apex()+
             ":blocked-at-tick="+closestClearance.blockedAt()+

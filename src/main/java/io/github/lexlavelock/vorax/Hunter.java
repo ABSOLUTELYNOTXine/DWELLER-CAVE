@@ -92,8 +92,14 @@ public final class Hunter extends Monster {
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> EMBEDDED_ARROWS=
         SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> PROCEDURAL_ANATOMY=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.COMPOUND_TAG);
     private final AnatomicalArrowAttachments anatomicalArrows=new AnatomicalArrowAttachments();
+    private AnatomyPartRegistry proceduralAnatomy=new AnatomyPartRegistry();
+    private final AnatomyPartRegistry.Cache proceduralAnatomyCache=new AnatomyPartRegistry.Cache();
     private static final EntityDataAccessor<Boolean> POSE_READY=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> HIT_PART=
+        SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> HIT_REGION=data(), HIT_SEQUENCE=data();
     private static final EntityDataAccessor<Integer> LAST_BLOOD_DAMAGE_TICK=data();
     static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
@@ -391,7 +397,53 @@ public final class Hunter extends Monster {
         noPhysics=true;
     }
 
-    AnatomyPose anatomyPose(){return bodyPose().anatomy();}
+    AnatomyPose anatomyPose(){
+        return bodyPose().anatomy().withProceduralParts(
+            proceduralAnatomyCache.get(entityData.get(PROCEDURAL_ANATOMY)));
+    }
+
+    public void registerProceduralAnatomyPart(
+            String id,String parentId,int widthTexels,int heightTexels,int depthTexels,
+            Vec3 localOffset,org.joml.Quaternionf localOrientation,
+            boolean hittable,boolean worldCollidable,int textureU,int textureV){
+        requireServerAnatomyMutation();
+        proceduralAnatomy.register(new AnatomyPartRegistry.Definition(
+            id,parentId,new AnatomyGeometry.Shape(widthTexels,heightTexels,depthTexels),
+            localOffset,localOrientation,hittable,worldCollidable,textureU,textureV));
+        syncProceduralAnatomy();
+    }
+
+    public void updateProceduralAnatomyPart(
+            String id,String parentId,int widthTexels,int heightTexels,int depthTexels,
+            Vec3 localOffset,org.joml.Quaternionf localOrientation,
+            boolean hittable,boolean worldCollidable,int textureU,int textureV){
+        requireServerAnatomyMutation();
+        proceduralAnatomy.update(new AnatomyPartRegistry.Definition(
+            id,parentId,new AnatomyGeometry.Shape(widthTexels,heightTexels,depthTexels),
+            localOffset,localOrientation,hittable,worldCollidable,textureU,textureV));
+        syncProceduralAnatomy();
+    }
+
+    public boolean unregisterProceduralAnatomyPart(String id){
+        requireServerAnatomyMutation();
+        boolean removed=proceduralAnatomy.remove(id);
+        if(removed)syncProceduralAnatomy();
+        return removed;
+    }
+
+    private void requireServerAnatomyMutation(){
+        if(level().isClientSide)
+            throw new IllegalStateException("Procedural anatomy is authoritative on the server");
+    }
+
+    private void syncProceduralAnatomy(){
+        entityData.set(PROCEDURAL_ANATOMY,proceduralAnatomy.encode());
+    }
+
+    String lastHitPartId(){
+        String id=entityData.get(HIT_PART);
+        return id.isEmpty()?null:id;
+    }
 
     Optional<AnatomyPose.RayHit> pickAnatomicalHitbox(Vec3 worldStart,Vec3 worldEnd){
         return anatomyPose().rayPick(worldStart,worldEnd);
@@ -464,7 +516,9 @@ public final class Hunter extends Monster {
         entityData.define(POSE_JAW_HINGE,.065f);
         entityData.define(POSE_APPENDAGES,new CompoundTag());
         entityData.define(EMBEDDED_ARROWS,new CompoundTag());
-        entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);entityData.define(HIT_SEQUENCE,0);
+        entityData.define(PROCEDURAL_ANATOMY,new CompoundTag());
+        entityData.define(POSE_READY,false);entityData.define(HIT_REGION,-1);
+        entityData.define(HIT_PART,"");entityData.define(HIT_SEQUENCE,0);
         entityData.define(LAST_BLOOD_DAMAGE_TICK,-1);
         entityData.define(EAR,1);entityData.define(GAZE,-1);entityData.define(GRADE,0);entityData.define(CAPTIVE,-1);entityData.define(ARM,-1);
     }
@@ -691,7 +745,8 @@ public final class Hunter extends Monster {
         if(accepted&&!level().isClientSide&&getHealth()<before)
             entityData.set(LAST_BLOOD_DAMAGE_TICK,tickCount);
         if(accepted&&!level().isClientSide&&resolvedHit!=null){
-            entityData.set(HIT_REGION,resolvedHit.region().ordinal());
+            entityData.set(HIT_REGION,resolvedHit.region()==null?-1:resolvedHit.region().ordinal());
+            entityData.set(HIT_PART,resolvedHit.partId());
             entityData.set(HIT_SEQUENCE,entityData.get(HIT_SEQUENCE)+1);
             if(direct instanceof Arrow arrow)anatomicalArrows.attach(arrow,resolvedHit,anatomyPose());
         }
@@ -727,6 +782,7 @@ public final class Hunter extends Monster {
         tag.putInt("MawTime",phaseAge);tag.putInt("Watch",watchFor);
         tag.putBoolean("Feinted",feinted);tag.putInt("Stares",stares);
         anatomicalArrows.save(tag);
+        tag.put("ProceduralAnatomy",proceduralAnatomy.encode());
         if(lastKnown!=null)tag.putLong("Trail",BlockPos.containing(lastKnown).asLong());
     }
     public void readAdditionalSaveData(CompoundTag tag){
@@ -734,6 +790,8 @@ public final class Hunter extends Monster {
         entityData.set(TEMPERAMENT,BehaviorProfile.fromId(tag.contains("MawTemperament")?tag.getInt("MawTemperament"):BehaviorProfile.ORDINARY.id()).id());
         socialMemory.load(tag);
         anatomicalArrows.load(tag);
+        proceduralAnatomy=AnatomyPartRegistry.decode(tag.getCompound("ProceduralAnatomy"));
+        entityData.set(PROCEDURAL_ANATOMY,proceduralAnatomy.encode());
         encounterSpawn=tag.contains("EncounterSpawn")?tag.getBoolean("EncounterSpawn"):tag.contains("Trail");
         var power=getAttribute(Attributes.ATTACK_DAMAGE);
         if(power!=null&&power.getBaseValue()==6)power.setBaseValue(Vorax.DAMAGE);
