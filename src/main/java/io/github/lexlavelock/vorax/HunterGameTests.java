@@ -33,6 +33,12 @@ public final class HunterGameTests {
         int[] widths = {1, 2, 9, 10};
         int[] lanes = {2, 5, 8, 11};
 
+        // Load every chunk touched by the fixture before changing blocks.
+        // GameTest templates may sit at a chunk edge; writes into an
+        // unavailable neighboring chunk are not part of a valid gap fixture.
+        for(int x=0;x<=18;x++)for(int z=1;z<=12;z++)
+            helper.getLevel().getChunkAt(helper.absolutePos(new BlockPos(x,1,z)));
+
         for(int i=0;i<widths.length;i++){
             int width=widths[i], lane=lanes[i];
             for(int z=lane-1;z<=lane+1;z++){
