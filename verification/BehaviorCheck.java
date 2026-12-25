@@ -22,6 +22,7 @@ public final class BehaviorCheck {
         checkAnatomyGeometry();
         checkAnatomyKinematics();
         checkAnatomyRegions();
+        checkAnatomyMeshCatalog();
         checkAnatomyShapeQueries();
         checkAnatomyPoseSnapshot();
         checkBodyFrames();
@@ -271,6 +272,47 @@ public final class BehaviorCheck {
             "left and right appendages must never collapse to one logical region");
         require(AnatomyRegion.fromKey("unknown")==null&&AnatomyRegion.fromKey(null)==null,
             "unknown persisted region keys must not resolve to an arbitrary body part");
+    }
+
+    private static void checkAnatomyMeshCatalog(){
+        java.util.List<AnatomyMeshCatalog.Component> closed=AnatomyMeshCatalog.face(.065,.16);
+        java.util.List<AnatomyMeshCatalog.Component> articulated=AnatomyMeshCatalog.face(.92,1.08);
+        require(closed.size()==15&&articulated.size()==closed.size(),
+            "The rendered face must contain fifteen independently identified mesh components.");
+        java.util.HashSet<String> ids=new java.util.HashSet<>();
+        for(AnatomyMeshCatalog.Component part:closed){
+            require(ids.add(part.id()),"Every face mesh must have its own stable hitbox identifier.");
+            require(part.parentId()!=null&&!part.parentId().isBlank(),
+                "Every face mesh must declare its parent articulation.");
+            require(part.geometry()!=null&&part.geometry().width()>0&&part.geometry().height()>0,
+                "Every facial mesh must have explicit geometry.");
+            require(AnatomyMeshCatalog.isReserved(part.id()),
+                "Built-in facial mesh identifiers must be reserved against runtime shadowing.");
+            require(!part.eye()||part.geometry().equals(AnatomyGeometry.EYE),
+                "Eye quad hitboxes must use the exact sub-texel eye shape.");
+        }
+        AnatomyMeshCatalog.Component leftEye=closed.stream()
+            .filter(part->part.id().equals("left_eye")).findFirst().orElseThrow();
+        AnatomyMeshCatalog.Component rightEye=closed.stream()
+            .filter(part->part.id().equals("right_eye")).findFirst().orElseThrow();
+        require(leftEye.geometry().widthTexels()==.5&&leftEye.geometry().heightTexels()==.5&&
+                leftEye.geometry().depthTexels()==0&&rightEye.geometry().equals(leftEye.geometry()),
+            "Each eye radius must map to an exact half-texel planar hitbox.");
+        AnatomyMeshCatalog.Component closedMouth=closed.stream()
+            .filter(part->part.id().equals("mouth")).findFirst().orElseThrow();
+        AnatomyMeshCatalog.Component openMouth=articulated.stream()
+            .filter(part->part.id().equals("mouth")).findFirst().orElseThrow();
+        AnatomyMeshCatalog.Component closedFringe=closed.stream()
+            .filter(part->part.id().equals("fringe")).findFirst().orElseThrow();
+        AnatomyMeshCatalog.Component openFringe=articulated.stream()
+            .filter(part->part.id().equals("fringe")).findFirst().orElseThrow();
+        require(closedMouth.offsetFromSkull().distanceTo(openMouth.offsetFromSkull())>.02&&
+                closedFringe.offsetFromSkull().distanceTo(openFringe.offsetFromSkull())>.01&&
+                Math.abs(closedFringe.orientationFromSkull().dot(
+                    openFringe.orientationFromSkull()))<.999,
+            "Jaw and fringe hitbox transforms must follow their articulation angles.");
+        require(!AnatomyMeshCatalog.isReserved("runtime_sensor"),
+            "Runtime anatomy must allow ids outside the fixed model catalogue.");
     }
 
     private static void checkAnatomyPoseSnapshot(){

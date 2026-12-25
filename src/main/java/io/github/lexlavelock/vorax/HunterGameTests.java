@@ -877,7 +877,7 @@ public final class HunterGameTests {
             AnatomyPose.PartPose contacted=pose.require(contactingRegion[0]);
             require(contacted.sweptIntersects(contacted.translated(translation),obstacle),
                 "The selected body region must intersect the obstacle with its own OBB.");
-            require(pose.collisionPartCount()==AnatomyRegion.all().size(),
+            require(pose.collisionPartCount()==AnatomyRegion.all().size()+pose.modelPartCount(),
                 "All nineteen independently tracked region hitboxes must remain registered.");
             helper.getLevel().setBlock(bodyBlock[0],Blocks.STONE.defaultBlockState(),3);
             require(AnatomyCollision.headPathClearForMovement(
@@ -923,7 +923,7 @@ public final class HunterGameTests {
             require(!hunter.isMultipartEntity(),"Hunter must not expose multipart child entities.");
             require(hunter.getBoundingBox().equals(hunter.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(hunter.position())),
                 "The service root AABB must preserve the configured entity dimensions.");
-            require(pose.collisionPartCount()==AnatomyRegion.all().size(),
+            require(pose.collisionPartCount()==AnatomyRegion.all().size()+pose.modelPartCount(),
                 "Every authored anatomical region must own its own physical OBB.");
 
             for(AnatomyRegion region:AnatomyRegion.all()){
@@ -1069,12 +1069,59 @@ public final class HunterGameTests {
                 require(part.contains(part.worldCenter()),
                     "Each head feature must retain its own tracked physical OBB: "+region.key());
             }
-            require(anatomy.collisionPartCount()==AnatomyRegion.all().size(),
+            require(anatomy.collisionPartCount()==AnatomyRegion.all().size()+anatomy.modelPartCount(),
                 "All main body and appendage regions must publish independent collision volumes.");
             require(anatomy.region(AnatomyRegion.JAW).isPresent(),
                 "The animated jaw must publish its server-shared hinge transform.");
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPublishesTwelveLinkedAppendagePoses");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
+    public static void hunterTracksEveryRenderedFaceMeshComponent(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            AnatomyPose pose=hunter.anatomyPose();
+            BodyPose body=hunter.bodyPose();
+            java.util.List<AnatomyMeshCatalog.Component> expected=
+                AnatomyMeshCatalog.face(body.jawHinge(),body.fringeAngle());
+            require(expected.size()==15&&pose.modelPartCount()==expected.size(),
+                "Each separately rendered facial mesh must have exactly one independent hitbox.");
+            require(pose.collisionPartCount()==AnatomyRegion.all().size()+expected.size(),
+                "Every primary anatomy region and every facial mesh must be independently targetable.");
+
+            java.util.HashSet<String> ids=new java.util.HashSet<>();
+            for(AnatomyMeshCatalog.Component component:expected){
+                require(ids.add(component.id()),"Face component IDs must remain unique.");
+                AnatomyPose.DynamicPartPose hitbox=pose.modelPart(component.id()).orElse(null);
+                require(hitbox!=null&&hitbox.hittable()&&!hitbox.worldCollidable(),
+                    "A facial mesh must have its own damage hitbox without becoming a duplicate world blocker: "+
+                        component.id());
+                require(hitbox.geometry().equals(component.geometry()),
+                    "Rendered mesh dimensions and hitbox geometry must share one component definition: "+
+                        component.id());
+                Vec3 expectedCenter=pose.require(AnatomyRegion.SKULL).worldCenter().add(
+                    AnatomyMeshCatalog.rotate(
+                        pose.require(AnatomyRegion.SKULL).worldOrientation(),
+                        component.offsetFromSkull()));
+                require(hitbox.worldCenter().distanceTo(expectedCenter)<1.0e-6,
+                    "The hitbox must use the exact rendered component offset: "+component.id());
+
+                org.joml.Vector3f axisVector=hitbox.worldOrientation().transform(
+                    new org.joml.Vector3f(0,0,1));
+                Vec3 axis=new Vec3(axisVector.x,axisVector.y,axisVector.z).normalize();
+                Vec3 start=hitbox.worldCenter().subtract(axis.scale(1.5));
+                Vec3 end=hitbox.worldCenter().add(axis.scale(1.5));
+                require(hitbox.intersectionFraction(start,end).isPresent(),
+                    "A ray through the component center must hit its own geometry: "+component.id());
+                require(pose.part(component.id()).isPresent(),
+                    "The shared anatomy lookup must expose built-in face mesh IDs: "+component.id());
+            }
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksEveryRenderedFaceMeshComponent");
             helper.succeed();
         });
     }
