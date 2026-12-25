@@ -29,11 +29,27 @@ final class AnatomyMeshCatalog {
         }
     }
 
+    record AppendageComponent(String id,String parentId,int padIndex,
+                              AnatomyGeometry.Shape geometry,Vec3 offsetFromPad,
+                              Quaternionf orientationFromPad){
+        AppendageComponent{
+            if(id==null||id.isBlank()||parentId==null||padIndex<0||padIndex>3||
+                geometry==null||offsetFromPad==null||orientationFromPad==null)
+                throw new IllegalArgumentException("Incomplete appendage mesh component");
+            orientationFromPad=new Quaternionf(orientationFromPad).normalize();
+        }
+        @Override public Quaternionf orientationFromPad(){
+            return new Quaternionf(orientationFromPad);
+        }
+    }
+
     private AnatomyMeshCatalog(){}
 
     static boolean isReserved(String id){
         if(id==null)return false;
         for(Component component:face(.065,.16))if(component.id().equals(id))return true;
+        for(AppendageComponent component:appendageNails())
+            if(component.id().equals(id))return true;
         return false;
     }
 
@@ -98,6 +114,31 @@ final class AnatomyMeshCatalog {
             new Vec3(-SOCKET_X,SOCKET_Y,EYE_DEPTH),new Quaternionf(),false,true);
         add(result,"right_eye","skull",AnatomyGeometry.EYE,
             new Vec3(SOCKET_X,SOCKET_Y,EYE_DEPTH),new Quaternionf(),false,true);
+        return List.copyOf(result);
+    }
+
+    static List<AppendageComponent> appendageNails(){
+        ArrayList<AppendageComponent> result=new ArrayList<>(12);
+        Quaternionf nailOrientation=new Quaternionf().rotationX((float)(-Math.PI*.5));
+        String[] parents={"left_foot","right_foot","left_palm","right_palm"};
+        for(int padIndex=0;padIndex<parents.length;padIndex++){
+            boolean hand=padIndex>=2;
+            double front=(hand?AnatomyGeometry.PALM.height():AnatomyGeometry.FOOT.depth())*.5;
+            double top=(hand?AnatomyGeometry.PALM.depth():AnatomyGeometry.FOOT.height())*.5;
+            for(int digit=-1;digit<=1;digit++){
+                AnatomyGeometry.Shape geometry=digit==0
+                    ?AnatomyGeometry.CLAW:AnatomyGeometry.SHORT_CLAW;
+                double x=hand
+                    ?digit==0?(padIndex==2?-.5:.5):1.5*digit
+                    :digit;
+                Vec3 offset=new Vec3(0,top,front).add(rotate(nailOrientation,
+                    new Vec3(x*TEXEL,-geometry.height()*.5,0)));
+                String name=digit<0?"left":digit>0?"right":"center";
+                result.add(new AppendageComponent(
+                    parents[padIndex]+"_claw_"+name,parents[padIndex],padIndex,
+                    geometry,offset,nailOrientation));
+            }
+        }
         return List.copyOf(result);
     }
 
