@@ -238,7 +238,7 @@ final class AnatomyPose {
         addLink(regions,frame,supportRotation,AnatomyRegion.WAIST,hip,hip,spine,torsoLocal);
         addLink(regions,frame,supportRotation,AnatomyRegion.TORSO,spine,spine,neckPivot,torsoLocal);
         addLink(regions,frame,supportRotation,AnatomyRegion.NECK,neckPivot,neckPivot,headPivot,neckJointLocal);
-        Vec3 skullCenter=pose.head().localCenter();
+        Vec3 skullCenter=headPivot;
         addPoint(regions,frame,supportRotation,AnatomyRegion.SKULL,
             skullCenter,headPivot,skullLocal);
 

@@ -394,7 +394,7 @@ public final class BehaviorCheck {
                 require(waist.anchorLocalCenter().equals(hip)&&
                         torso.anchorLocalCenter().distanceTo(spine)<1.0e-8&&
                         neck.anchorLocalCenter().distanceTo(neckPivot)<1.0e-8&&
-                        skull.anchorLocalCenter().equals(body.head().localCenter()),
+                        skull.anchorLocalCenter().distanceTo(headPivot)<1.0e-9,
                     "each central mesh must retain the proximal anchor used by the model rig");
                 require(waist.resolvedLocalCenter().distanceTo(waistCenter)<1.0e-8&&
                         torso.resolvedLocalCenter().distanceTo(torsoCenter)<1.0e-8&&
@@ -830,6 +830,11 @@ public final class BehaviorCheck {
             "authoritative neck anchor must rotate around the torso pivot first");
         require(pose.headAnchorLocal().distanceTo(expectedHead)<1.0e-6,
             "authoritative head anchor must rotate around the transformed neck pivot");
+        AnatomyPose articulatedAnatomy=pose.anatomy();
+        AnatomyPose.PartPose articulatedSkull=articulatedAnatomy.require(AnatomyRegion.SKULL);
+        require(articulatedSkull.resolvedLocalCenter().distanceTo(expectedHead)<1.0e-9&&
+                articulatedSkull.worldCenter().distanceTo(frame.toWorld(expectedHead))<1.0e-9,
+            "the skull hitbox centre must use the exact composed parent-joint anchor of the rendered skull");
         require(pose.neckWorld().distanceTo(frame.toWorld(expectedNeck))<1.0e-6&&
                 pose.headWorld().distanceTo(frame.toWorld(expectedHead))<1.0e-6,
             "multipart world centers must use the composed root-relative joint transforms");
@@ -904,6 +909,10 @@ public final class BehaviorCheck {
             .require(AnatomyRegion.SKULL).localOrientation();
         require(Math.abs(Math.abs(expectedAim.dot(aimedAnatomy))-1)<1.0e-5,
             "Server head yaw, pitch and roll must be part of the same orientation used by the skull hitbox.");
+        AnatomyPose.PartPose aimedSkull=aimed.anatomy().require(AnatomyRegion.SKULL);
+        require(aimedSkull.resolvedLocalCenter().distanceTo(aimed.headAnchorLocal())<1.0e-9&&
+                aimedSkull.worldCenter().distanceTo(frame.toWorld(aimed.headAnchorLocal()))<1.0e-9,
+            "the aimed skull hitbox must remain at the exact rendered skull anchor after parent rotations");
 
         Vec3 suspension=new Vec3(.04,.13,-.08);
         BodyPose suspended=aimed.withHeadCenter(aimed.head().localCenter().add(suspension));
