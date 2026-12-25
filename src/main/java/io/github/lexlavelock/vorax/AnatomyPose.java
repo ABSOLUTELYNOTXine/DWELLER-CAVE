@@ -663,6 +663,10 @@ final class AnatomyPose {
         return false;
     }
 
+    private boolean overlayCandidateWins(String candidateId,String currentId){
+        return isPartDescendant(candidateId,currentId)&&AnatomyMeshCatalog.isOverlay(candidateId);
+    }
+
     private boolean preferRayCandidate(String candidateId,String currentId){
         if(isPartDescendant(candidateId,currentId))return true;
         if(isPartDescendant(currentId,candidateId))return false;
@@ -692,9 +696,11 @@ final class AnatomyPose {
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
             if(fraction.isPresent()){
                 double candidate=fraction.getAsDouble();
-                if(candidate<nearest-RAY_TIE_EPSILON||
-                    Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
-                        (selectedId==null||preferRayCandidate(region.key(),selectedId))){
+                if(selectedId==null||overlayCandidateWins(region.key(),selectedId)||
+                    !overlayCandidateWins(selectedId,region.key())&&
+                        (candidate<nearest-RAY_TIE_EPSILON||
+                            Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
+                                preferRayCandidate(region.key(),selectedId))){
                     nearest=candidate;
                     selectedRegion=region;
                     selectedId=region.key();
@@ -706,9 +712,11 @@ final class AnatomyPose {
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
             if(fraction.isPresent()){
                 double candidate=fraction.getAsDouble();
-                if(candidate<nearest-RAY_TIE_EPSILON||
-                    Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
-                        (selectedId==null||preferRayCandidate(part.id(),selectedId))){
+                if(selectedId==null||overlayCandidateWins(part.id(),selectedId)||
+                    !overlayCandidateWins(selectedId,part.id())&&
+                        (candidate<nearest-RAY_TIE_EPSILON||
+                            Math.abs(candidate-nearest)<=RAY_TIE_EPSILON&&
+                                preferRayCandidate(part.id(),selectedId))){
                     nearest=candidate;
                     selectedRegion=null;
                     selectedId=part.id();
