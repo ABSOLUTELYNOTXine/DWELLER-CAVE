@@ -398,6 +398,49 @@ public final class BehaviorCheck {
             "Every foot and palm must have three independently tracked claws.");
     }
 
+    private static void checkProceduralPartsFollowSolvedPose(){
+        BodyFrame frame=BodyFrame.of(new Vec3(7,68,-11),net.minecraft.core.Direction.DOWN,19,0);
+        AnatomyPartRegistry registry=new AnatomyPartRegistry();
+        Vec3 localOffset=new Vec3(.25,.10,.20);
+        org.joml.Quaternionf localRotation=new org.joml.Quaternionf().rotationY(.22);
+        registry.register(new AnatomyPartRegistry.Definition(
+            "follow_head_pose","skull",new AnatomyGeometry.Shape(2,2,2),
+            localOffset,localRotation,true,true,116,56));
+
+        BodyPose tall=BodyPose.rest(frame,Hunter.TALL);
+        BodyPose low=BodyPose.rest(frame,Hunter.LOW);
+        AnatomyPose tallPose=tall.anatomy().withProceduralParts(registry);
+        AnatomyPose lowPose=low.anatomy().withProceduralParts(registry);
+        AnatomyPose.DynamicPartPose tallPart=tallPose.proceduralPart("follow_head_pose").orElseThrow();
+        AnatomyPose.DynamicPartPose lowPart=lowPose.proceduralPart("follow_head_pose").orElseThrow();
+        AnatomyPose.PartTransform tallParent=tallPose.part("skull").orElseThrow();
+        AnatomyPose.PartTransform lowParent=lowPose.part("skull").orElseThrow();
+
+        Vec3 tallOffset=tallPart.resolvedLocalCenter().subtract(tallParent.resolvedLocalCenter());
+        org.joml.Vector3f tallLocal=new org.joml.Vector3f(
+            (float)tallOffset.x,(float)tallOffset.y,(float)tallOffset.z);
+        tallParent.localOrientation().invert().transform(tallLocal);
+        Vec3 lowOffset=lowPart.resolvedLocalCenter().subtract(lowParent.resolvedLocalCenter());
+        org.joml.Vector3f lowLocal=new org.joml.Vector3f(
+            (float)lowOffset.x,(float)lowOffset.y,(float)lowOffset.z);
+        lowParent.localOrientation().invert().transform(lowLocal);
+
+        require(new Vec3(tallLocal.x,tallLocal.y,tallLocal.z).distanceTo(localOffset)<1.0e-7&&
+                new Vec3(lowLocal.x,lowLocal.y,lowLocal.z).distanceTo(localOffset)<1.0e-7,
+            "A runtime mesh must retain its exact parent-local transform in every supplied solved pose.");
+        require(tallPart.worldCenter().distanceTo(lowPart.worldCenter())>.1,
+            "A runtime mesh must follow its parent when the supplied solved posture changes.");
+
+        org.joml.Quaternionf expectedTallLocal=new org.joml.Quaternionf(tallParent.localOrientation())
+            .mul(localRotation).normalize();
+        org.joml.Quaternionf expectedLowLocal=new org.joml.Quaternionf(lowParent.localOrientation())
+            .mul(localRotation).normalize();
+        org.joml.Quaternionf expectedTallWorld=BodyPose.combineOrientation(frame.rotation(),expectedTallLocal);
+        org.joml.Quaternionf expectedLowWorld=BodyPose.combineOrientation(frame.rotation(),expectedLowLocal);
+        require(Math.abs(Math.abs(tallPart.worldOrientation().dot(expectedTallWorld))-1)<1.0e-5&&
+                Math.abs(Math.abs(lowPart.worldOrientation().dot(expectedLowWorld))-1)<1.0e-5,
+            "A runtime mesh orientation must be composed from the current parent orientation.");
+    }
     private static void checkPostureRemapping(){
         BodyFrame frame=BodyFrame.of(new Vec3(12,64,-8),net.minecraft.core.Direction.DOWN,37,0);
         BodyPose rest=BodyPose.rest(frame,Hunter.TALL);
@@ -480,6 +523,7 @@ public final class BehaviorCheck {
 
     private static void checkAnatomyPoseSnapshot(){
         checkPostureRemapping();
+        checkProceduralPartsFollowSolvedPose();
         AnatomyRegion[] appendageRegions={
             AnatomyRegion.LEFT_UPPER_ARM,AnatomyRegion.LEFT_FOREARM,AnatomyRegion.LEFT_PALM,
             AnatomyRegion.RIGHT_UPPER_ARM,AnatomyRegion.RIGHT_FOREARM,AnatomyRegion.RIGHT_PALM,

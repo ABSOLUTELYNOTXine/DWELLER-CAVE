@@ -226,13 +226,16 @@ final class Skin extends EntityRenderer<Hunter> {
             stack.translate(visual.x-pos.x,visual.y-pos.y,visual.z-pos.z);
         }
         pose(h,m,t,partial,dt,source);
-        renderProceduralParts(h,visual);
+        renderProceduralParts(h,m,visual);
         if(visual!=pos)stack.popPose();
         matrix.popPose();buffer=null;outer=null;clearance=null;
         super.render(h,yaw,partial,stack,source,packed);
     }
-    private void renderProceduralParts(Hunter hunter,Vec3 renderOrigin){
-        var parts=hunter.anatomyPose().proceduralParts();
+    private void renderProceduralParts(Hunter hunter,SkinMotion motion,Vec3 renderOrigin){
+        AnatomyPose solvedPose=motion.anatomyPose;
+        if(solvedPose==null)
+            throw new IllegalStateException("Procedural anatomy rendered before the current pose was solved");
+        var parts=hunter.anatomyPose(solvedPose).proceduralParts();
         if(parts.isEmpty())return;
         org.joml.Matrix4f inverseRoot=new org.joml.Matrix4f(matrix.last().pose()).invert();
         org.joml.Quaternionf rootOrientation=matrix.last().pose()

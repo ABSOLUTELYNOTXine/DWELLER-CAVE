@@ -405,7 +405,12 @@ public final class Hunter extends Monster {
     }
 
     private AnatomyPose anatomyPose(BodyPose pose){
-        return pose.anatomy().withProceduralParts(
+        return anatomyPose(pose.anatomy());
+    }
+
+    AnatomyPose anatomyPose(AnatomyPose solvedPose){
+        if(solvedPose==null)throw new IllegalArgumentException("Missing solved anatomy pose");
+        return solvedPose.withProceduralParts(
             proceduralAnatomyCache.get(entityData.get(PROCEDURAL_ANATOMY)));
     }
 
