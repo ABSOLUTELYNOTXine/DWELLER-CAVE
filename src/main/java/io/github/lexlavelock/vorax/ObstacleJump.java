@@ -26,7 +26,8 @@ record ObstacleJump(
     private static final double MAX_APEX = 1.60;
     private static final double MIN_APEX = .55;
     private static final double SAMPLE_STEP = .125;
-    private static final int BOUNDARY_STEPS = 16;
+    private static final int BOUNDARY_STEPS = 24;
+    private static final int LANDING_FOOTPRINT_SUBDIVISIONS = 4;
 
     private record Support(boolean loaded, double surfaceY) {
         boolean onLevel(double referenceY) {
@@ -102,7 +103,7 @@ record ObstacleJump(
                 gapStart = boundary(hunter, start, direction, previousDistance,
                     distance, start.y, true);
                 if (!Double.isFinite(gapStart)) return reject("takeoff-edge-could-not-be-resolved");
-                if (gapStart > MAX_TAKEOFF_DISTANCE + .01)
+                if (gapStart > MAX_TAKEOFF_DISTANCE)
                     return reject("gap-is-not-yet-at-the-takeoff-edge");
                 insideGap = true;
             } else if (supported) {
@@ -121,9 +122,9 @@ record ObstacleJump(
                 ", limit=" + scanLimit + ", route=" + routeDistance);
 
         double gapWidth = gapEnd - gapStart;
-        if (gapWidth < MIN_GAP_WIDTH - .001)
+        if (gapWidth < MIN_GAP_WIDTH)
             return reject("gap-narrower-than-two-blocks: " + gapWidth);
-        if (gapWidth > MAX_GAP_WIDTH + .001)
+        if (gapWidth > MAX_GAP_WIDTH)
             return reject("gap-wider-than-nine-blocks: " + gapWidth);
 
         double landingDistance = gapEnd + LANDING_MARGIN;
@@ -137,9 +138,13 @@ record ObstacleJump(
         if (!landingSupport.onLevel(start.y))
             return reject("landing-center-has-no-supported-floor");
 
-        double landingY = landingSupport.surfaceY;
-        for (double forwardOffset : new double[]{-.22, 0, .22}) {
-            for (double lateralOffset : new double[]{-.22, 0, .22}) {
+        double landingHalfWidth = landingFootprintRadius(hunter);
+        for (int forwardIndex = 0; forwardIndex <= LANDING_FOOTPRINT_SUBDIVISIONS; forwardIndex++) {
+            double forwardOffset = -landingHalfWidth +
+                2.0 * landingHalfWidth * forwardIndex / LANDING_FOOTPRINT_SUBDIVISIONS;
+            for (int lateralIndex = 0; lateralIndex <= LANDING_FOOTPRINT_SUBDIVISIONS; lateralIndex++) {
+                double lateralOffset = -landingHalfWidth +
+                    2.0 * landingHalfWidth * lateralIndex / LANDING_FOOTPRINT_SUBDIVISIONS;
                 Vec3 sample = landingPoint
                     .add(forward.scale(forwardOffset))
                     .add(lateral.scale(lateralOffset));
@@ -203,6 +208,14 @@ record ObstacleJump(
             ":blocked-at-tick="+closestClearance.blockedAt()+
             ":condition="+closestClearance.condition()+
             ":blocker="+blocker);
+    }
+
+    static double landingFootprintRadius(Hunter hunter) {
+        if (hunter == null) throw new IllegalArgumentException("Missing Hunter landing footprint");
+        double width = hunter.getBbWidth();
+        if (!Double.isFinite(width) || width <= 0)
+            throw new IllegalStateException("Hunter has an invalid landing footprint width: " + width);
+        return width * .5;
     }
 
     private static Support supportAt(Hunter hunter, Vec3 point, double referenceY) {
