@@ -88,10 +88,13 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Extract all 23 authored mesh dimensions into client-independent `AnatomyGeometry`; preserve exact texel-to-block conversion and zero-depth decorative planes across renderer and geometry code.
 - [x] Move UV-bearing `ModelPart.Cube` definitions, the shape-to-mesh registry, and eye/socket texel constants into `SkinMeshes`; keep `Skin` focused on pose and submission.
 - [x] Define the current 19 stable `AnatomyRegion` keys and acyclic parent chains through the shared server-authored `AnatomyPose`.
+- [x] Add 15 individually identified facial mesh hit shapes and 12 individually identified claw hit shapes from shared `AnatomyGeometry` / `AnatomyMeshCatalog` definitions; verify each component's geometry and pose in Forge GameTests.
+- [x] Share the muzzle, bridge and jaw mesh transforms between `SkinFaceRenderer` and `AnatomyPose`; verify the jaw hitbox follows the full hinge angle across multiple gape values.
+- [x] Add a server-authoritative procedural-part registry with parent transforms, register/update/remove, descendant cleanup, NBT encoding/decoding and synchronized pose snapshots.
 - [ ] Replace manually enumerated anatomy regions and duplicated shape/offset tables with a shared model-part geometry registry. Every rendered model part, including runtime-created procedural details, must automatically own exact geometry-derived hit geometry and follow the same hierarchical transforms.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add OBB narrow-phase math for current cuboid regions; verify rotated bounds and ray hits / misses.
-- [ ] Extend exact hit geometry to every rendered part; decorative planes, teeth, claws and dynamically spawned model pieces must not be silently omitted or replaced by an approximate root AABB.
+- [ ] Complete the generic renderer-owned model-part graph so every arbitrary rendered/runtime part automatically registers and unregisters geometry from its actual lifecycle. The current 19 primary regions, 15 facial components and 12 claws are covered by explicit catalogues; do not treat those catalogues as the final generic lifecycle.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
 - [x] Add posture-dependent `BodyPose` rest anchors for torso, neck, and head, with broad-phase bounds and tests across all support faces and postures.
 - [x] Add server-tick spring offsets driven by root movement, head/body heading difference, and major action state; synchronize local segment centers.
@@ -112,7 +115,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [ ] Decide the head-first turning response: current root yaw follows 52% of the remaining angle per tick (capped at 13 degrees in STALK / 26 degrees otherwise), while the head can add render-time motion.
 - [x] Add a server-authoritative `AnatomyPose` for the current 19 primary mesh regions; limb positions use shared deterministic two-bone IK and the jaw uses the synchronized hinge.
 - [ ] Make the authoritative pose a runtime model-part graph, not a fixed enum. Adding/removing a procedural part must register/unregister its own geometry and transform automatically.
-- [x] Replace the 19-region damage router with one exact head-OBB test for direct player melee and projectiles; the root remains the sole damage entity.
+- [x] Replace the 19-primary-region damage router with nearest-part anatomical ray resolution for direct player melee and projectiles; the root remains the sole damage entity.
 - [ ] In a live dedicated-server/client world verify ordinary entity targeting, actual `Player.attack` selection against the head OBB, tracking across chunk changes, and fluid / push behavior.
 - [ ] Visually calibrate segment rotation composition during wall/ceiling transitions, tight tunnels, attack poses and clearance fallback.
 - [ ] Keep the model anatomically connected at extreme poses and in narrow tunnels.
@@ -120,10 +123,10 @@ This roadmap distinguishes completed repository preparation from features that s
 ## 5. Single head collider and direct-hit validation
 
 - [x] Replace the body-sized / multipart world blocker with four independent head-region OBBs; keep 19 per-region damage OBBs on one root entity.
-- [x] Store the broad-phase AABB envelope around all 19 OBBs on the root entity and disable vanilla full-body block collision; perform terrain movement with swept head-region OBBs only.
+- [x] Keep the vanilla root AABB as a non-authoritative service envelope, expand culling/pick bounds to include solved anatomy, and disable vanilla full-body block collision; perform terrain movement with swept head-region OBBs only.
 - [x] Validate direct player-melee and projectile hits against that same head OBB. Neck, torso, arms and legs are procedural pose data, not separate hitboxes.
 - [ ] Verify ordinary targeting, fluid behavior, entity pushes, tracking and multiplayer in a live dedicated client/server world.
-The earlier multipart prototype was superseded and removed. Current verification covers one root entity, 19 independent region OBBs, head-only hard world collision, one broad-phase AABB envelope, and custom swept collision. Connected-client targeting and tracking remain open as listed above.
+The earlier multipart prototype was superseded and removed. Current verification covers one root entity, 19 primary region OBBs, 15 facial components, 12 claws, dynamic procedural-part registration, head-only hard world collision, anatomy-aware culling/pick bounds, and custom swept collision. Connected-client targeting and tracking remain open as listed above.
 
 - [ ] Validate client ray selection and the full networked `Player.attack` path on a real remote client.
 - [x] Keep one root damage entity with 19 independent anatomical region hitboxes; restrict hard block collision to the four separate head regions and keep the soft body non-blocking.
@@ -138,7 +141,7 @@ The earlier multipart prototype was superseded and removed. Current verification
 - [ ] Never trigger this maneuver for a sub-2-block gap, a gap wider than 9 blocks, or an ordinary block / door / trapdoor / gate / cobweb / glass obstacle.
 - [ ] Require a supported takeoff, a body-sized landing footprint and a complete swept head-geometry path free of blocks, fluids, unloaded chunks and world-border violations.
 - [ ] Keep gap crossing separate from combat pounce, non-damaging, and landing-driven; retain the procedural throw pose until actual support contact.
-- [ ] Add Forge GameTests for widths 1, 2, 9 and 10 blocks, invalid landing surfaces, ceilings, intermediate walls and runtime AI selection.
+- [ ] Add Forge GameTests for invalid landing surfaces narrower than the current body footprint, ceilings, intermediate walls, unloaded/border/fluid rejection, and runtime AI selection. Existing GameTests cover widths 1, 2, 9 and 10, blocked head trajectories, and actual 2- and 9-block flights.
 
 ## 7. Audio and presentation
 
