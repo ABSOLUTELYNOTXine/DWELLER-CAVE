@@ -307,6 +307,9 @@ public final class BehaviorCheck {
                 require(definition.renderKind()==AnatomyModelCatalog.RenderKind.EYE_QUAD&&
                         definition.geometry()==AnatomyGeometry.EYE,
                     "Only the two planar eye parts may bypass cuboid mesh compilation.");
+                require(Math.abs(definition.textureU()-37.5f)<1.0e-6f&&
+                        Math.abs(definition.textureV()-49.5f)<1.0e-6f,
+                    "Eye quads must use the authored half-texel UV centre from the shared definition.");
             }
         }
         for(AnatomyRegion anatomyRegion:AnatomyRegion.all()){

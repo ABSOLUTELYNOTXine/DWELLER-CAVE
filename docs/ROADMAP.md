@@ -98,6 +98,8 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Verify anatomical arrow attachment persistence, updated-part pose following, direction preservation and release after part removal with a Forge GameTest.
 - [x] Merge primary regions, built-in rendered details, and runtime procedural parts into one immutable per-tick model-part graph. Ray picking, world bounds, swept anatomy, head-only sweeps and first-contact resolution use one part interface and parent traversal.
 - [x] Centralize stable IDs, the nineteen primary region geometries and parent keys, all built-in detail geometries, and atlas UV origins in one client-independent `AnatomyModelCatalog`; make `AnatomyRegion`, `SkinMeshes`, and face/claw definitions consume those definitions.
+- [x] Remove duplicated face/claw geometry and parent IDs from articulation recipes; derive both from the canonical model-part ID while retaining only animated offsets, rotations and render-layer flags.
+- [x] Store the exact half-texel eye-quad UV centre in the canonical definition and use it in the client quad renderer.
 - [ ] Replace explicit primary-region and mesh-catalogue declarations with a renderer-owned lifecycle that automatically emits geometry, hierarchy, and collision policy for every created part.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add OBB narrow-phase math for current cuboid regions; verify rotated bounds and ray hits / misses.

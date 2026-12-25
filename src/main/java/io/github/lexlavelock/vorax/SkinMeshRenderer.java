@@ -8,6 +8,10 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 
 /** Submits solved mesh transforms and eye quads; owns no pose or clearance state. */
 final class SkinMeshRenderer {
+    private static final AnatomyModelCatalog.Definition EYE=AnatomyModelCatalog.mesh("left_eye");
+    private static final float EYE_U=EYE.textureU()/128f;
+    private static final float EYE_V=EYE.textureV()/64f;
+
     private final Skin skin;
 
     SkinMeshRenderer(Skin skin){
@@ -39,7 +43,7 @@ final class SkinMeshRenderer {
 
     private void eyeCorner(PoseStack.Pose pose,float x,float y){
         skin.buffer.vertex(pose.pose(),x,y,0).color(255,255,255,255)
-            .uv(37.5f/128f,49.5f/64f)
+            .uv(EYE_U,EYE_V)
             .overlayCoords(OverlayTexture.NO_OVERLAY)
             .uv2(LightTexture.FULL_BRIGHT)
             .normal(pose.normal(),0,1,0)

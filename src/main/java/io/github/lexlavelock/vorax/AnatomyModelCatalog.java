@@ -12,13 +12,17 @@ final class AnatomyModelCatalog {
     enum RenderKind { CUBOID, EYE_QUAD }
 
     record Definition(String id,String parentId,AnatomyGeometry.Shape geometry,
-                      int textureU,int textureV,boolean primaryRegion,RenderKind renderKind) {
+                      float textureU,float textureV,boolean primaryRegion,RenderKind renderKind) {
         Definition {
             if(id==null||id.isBlank()||parentId==null||parentId.isBlank()||
                     geometry==null||renderKind==null)
                 throw new IllegalArgumentException("Incomplete model-part definition");
-            if(textureU<0||textureU>127||textureV<0||textureV>63)
+            if(!Float.isFinite(textureU)||!Float.isFinite(textureV)||
+                    textureU<0||textureU>=128||textureV<0||textureV>=64)
                 throw new IllegalArgumentException("Model-part UV origin is outside the atlas: "+id);
+            if(renderKind==RenderKind.CUBOID&&
+                    (textureU!=(int)textureU||textureV!=(int)textureV))
+                throw new IllegalArgumentException("Cuboid atlas origins must use whole texels: "+id);
             if(renderKind==RenderKind.EYE_QUAD&&geometry.depth()!=0)
                 throw new IllegalArgumentException("A planar eye must not have cuboid depth: "+id);
         }
@@ -89,7 +93,8 @@ final class AnatomyModelCatalog {
     }
 
     private static void addEye(List<Definition> parts,String id,String parent){
-        parts.add(new Definition(id,parent,AnatomyGeometry.EYE,0,0,false,RenderKind.EYE_QUAD));
+        parts.add(new Definition(id,parent,AnatomyGeometry.EYE,37.5f,49.5f,
+            false,RenderKind.EYE_QUAD));
     }
 
     private static void validateDefinitions(List<Definition> parts){
@@ -160,5 +165,10 @@ final class AnatomyModelCatalog {
         if(definition==null)
             throw new IllegalArgumentException("No cuboid model-part definition for geometry: "+geometry);
         return definition;
+    }
+
+    static boolean isDetail(String id){
+        Definition definition=BY_ID.get(id);
+        return definition!=null&&!definition.primaryRegion();
     }
 }

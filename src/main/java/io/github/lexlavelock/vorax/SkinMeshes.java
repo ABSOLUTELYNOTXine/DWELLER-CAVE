@@ -20,8 +20,8 @@ final class SkinMeshes {
             if(definition.renderKind()!=AnatomyModelCatalog.RenderKind.CUBOID)
                 throw new IllegalArgumentException("Model part is not a cuboid mesh: "+definition.id());
             id=definition.id();
-            textureU=definition.textureU();
-            textureV=definition.textureV();
+            textureU=(int)definition.textureU();
+            textureV=(int)definition.textureV();
             AnatomyGeometry.Shape shape=definition.geometry();
             mesh=new ModelPart.Cube(textureU,textureV,
                 (float)(-shape.widthTexels()/2),(float)(-shape.heightTexels()/2),(float)(-shape.depthTexels()/2),
@@ -64,7 +64,7 @@ final class SkinMeshes {
     }
 
     static final float TEXEL=AnatomyGeometry.TEXEL,PLANT=Hunter.PAD_LIFT;
-    static final float EYE_RADIUS=(float)(AnatomyGeometry.EYE.width()*.5);
+    static final float EYE_RADIUS=(float)(AnatomyModelCatalog.mesh("left_eye").geometry().width()*.5);
     static final float SOCKET_X=2*TEXEL,SOCKET_Y=.5f*TEXEL;
     static final float PAN=.5f*TEXEL,TILT=.125f*TEXEL;
 
