@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import net.minecraft.world.phys.AABB;
@@ -16,6 +17,13 @@ import org.joml.Vector3f;
  * Every tracked anatomical region owns an independent oriented box.
  */
 final class AnatomyPose {
+    interface PartTransform{
+        String id();
+        Vec3 worldCenter();
+        Quaternionf worldOrientation();
+        AnatomyGeometry.Shape geometry();
+    }
+
     record PartPose(
         AnatomyRegion region,
         Vec3 anchorLocalCenter,
@@ -24,7 +32,7 @@ final class AnatomyPose {
         Quaternionf localOrientation,
         Quaternionf worldOrientation,
         AnatomyGeometry.Shape geometry
-    ){
+    ) implements PartTransform {
         PartPose {
             if(region==null||anchorLocalCenter==null||resolvedLocalCenter==null||
                 worldCenter==null||geometry==null)
@@ -40,6 +48,8 @@ final class AnatomyPose {
         @Override public Quaternionf worldOrientation(){
             return new Quaternionf(worldOrientation);
         }
+
+        @Override public String id(){return region.key();}
 
         AABB worldBounds(){
             return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);
@@ -83,19 +93,116 @@ final class AnatomyPose {
         }
     }
 
-    record RayHit(AnatomyRegion region,double fraction,Vec3 point){
-        RayHit {
-            if(region==null||point==null||!Double.isFinite(fraction)||fraction<0||fraction>1)
+    record DynamicPartPose(
+        String id,
+        String parentId,
+        AnatomyGeometry.Shape geometry,
+        Vec3 resolvedLocalCenter,
+        Vec3 worldCenter,
+        Quaternionf localOrientation,
+        Quaternionf worldOrientation,
+        boolean hittable,
+        boolean worldCollidable,
+        int textureU,
+        int textureV
+    ) implements PartTransform{
+        DynamicPartPose{
+            if(id==null||parentId==null||geometry==null||resolvedLocalCenter==null||worldCenter==null)
+                throw new IllegalArgumentException("Incomplete procedural anatomy pose");
+            localOrientation=copyNormalized(localOrientation);
+            worldOrientation=copyNormalized(worldOrientation);
+        }
+        @Override public Quaternionf localOrientation(){return new Quaternionf(localOrientation);}
+        @Override public Quaternionf worldOrientation(){return new Quaternionf(worldOrientation);}
+        AABB worldBounds(){return AnatomyGeometry.worldBounds(geometry,worldCenter,worldOrientation);}
+        OptionalDouble intersectionFraction(Vec3 start,Vec3 end){
+            return AnatomyGeometry.intersectionFraction(geometry,worldCenter,worldOrientation,start,end);
+        }
+        AABB sweptBounds(DynamicPartPose end){
+            if(end==null)throw new IllegalArgumentException("Missing end pose for "+id);
+            double radius=Math.sqrt(
+                Math.pow(geometry.width()*.5,2)+Math.pow(geometry.height()*.5,2)+
+                Math.pow(geometry.depth()*.5,2));
+            Vec3 first=worldCenter,second=end.worldCenter;
+            return new AABB(Math.min(first.x,second.x)-radius,
+                Math.min(first.y,second.y)-radius,Math.min(first.z,second.z)-radius,
+                Math.max(first.x,second.x)+radius,
+                Math.max(first.y,second.y)+radius,Math.max(first.z,second.z)+radius);
+        }
+        boolean sweptIntersects(DynamicPartPose end,AABB obstacle){
+            return end!=null&&obstacle!=null&&AnatomyGeometry.sweptIntersectsAabb(
+                geometry,worldCenter,end.worldCenter,worldOrientation,end.worldOrientation,obstacle);
+        }
+        DynamicPartPose translated(Vec3 displacement){
+            return new DynamicPartPose(id,parentId,geometry,resolvedLocalCenter,
+                worldCenter.add(displacement),localOrientation,worldOrientation,
+                hittable,worldCollidable,textureU,textureV);
+        }
+    }
+
+    record RayHit(AnatomyRegion region,String partId,double fraction,Vec3 point){
+        RayHit(AnatomyRegion region,double fraction,Vec3 point){
+            this(region,region==null?null:region.key(),fraction,point);
+        }
+        RayHit{
+            if(partId==null||partId.isBlank()||point==null||
+                !Double.isFinite(fraction)||fraction<0||fraction>1)
                 throw new IllegalArgumentException("Invalid anatomy ray hit");
         }
     }
 
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
+    private final Map<String,DynamicPartPose> proceduralParts;
 
     private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions){
+        this(frame,regions,Map.of());
+    }
+
+    private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions,
+                        Map<String,DynamicPartPose> proceduralParts){
         this.frame=frame;
         this.regions=Map.copyOf(regions);
+        this.proceduralParts=Map.copyOf(proceduralParts);
+    }
+
+    AnatomyPose withProceduralParts(AnatomyPartRegistry registry){
+        if(registry==null||registry.size()==0)return this;
+        Map<String,DynamicPartPose> resolved=new LinkedHashMap<>();
+        Quaternionf supportRotation=frame.rotation();
+        for(AnatomyPartRegistry.Definition definition:registry.ordered()){
+            Vec3 parentCenter;
+            Quaternionf parentOrientation;
+            if(AnatomyPartRegistry.ROOT.equals(definition.parentId())){
+                parentCenter=Vec3.ZERO;
+                parentOrientation=new Quaternionf();
+            }else{
+                AnatomyRegion staticParent=AnatomyRegion.fromKey(definition.parentId());
+                if(staticParent!=null){
+                    PartPose parent=regions.get(staticParent);
+                    if(parent==null)throw new IllegalStateException(
+                        "Procedural anatomy parent has no solved pose: "+definition.parentId());
+                    parentCenter=parent.resolvedLocalCenter();
+                    parentOrientation=parent.localOrientation();
+                }else{
+                    DynamicPartPose parent=resolved.get(definition.parentId());
+                    if(parent==null)throw new IllegalStateException(
+                        "Procedural anatomy parent was not resolved: "+definition.parentId());
+                    parentCenter=parent.resolvedLocalCenter();
+                    parentOrientation=parent.localOrientation();
+                }
+            }
+            Vec3 localCenter=parentCenter.add(rotate(parentOrientation,definition.localOffset()));
+            Quaternionf localOrientation=new Quaternionf(parentOrientation)
+                .mul(definition.localOrientation()).normalize();
+            Quaternionf worldOrientation=BodyPose.combineOrientation(supportRotation,localOrientation);
+            resolved.put(definition.id(),new DynamicPartPose(
+                definition.id(),definition.parentId(),definition.geometry(),localCenter,
+                frame.toWorld(localCenter),localOrientation,worldOrientation,
+                definition.hittable(),definition.worldCollidable(),
+                definition.textureU(),definition.textureV()));
+        }
+        return new AnatomyPose(frame,new EnumMap<>(regions),resolved);
     }
 
     static AnatomyPose fromBodyPose(BodyPose pose){
@@ -194,6 +301,12 @@ final class AnatomyPose {
         return AnatomyKinematics.orientationAlongY(start,end,fallback);
     }
 
+    private static Vec3 rotate(Quaternionf rotation,Vec3 value){
+        Vector3f transformed=rotation.transform(new Vector3f(
+            (float)value.x,(float)value.y,(float)value.z));
+        return new Vec3(transformed.x,transformed.y,transformed.z);
+    }
+
     private static Quaternionf copyNormalized(Quaternionf value){
         if(value==null||!Float.isFinite(value.x)||!Float.isFinite(value.y)||
             !Float.isFinite(value.z)||!Float.isFinite(value.w))
@@ -215,15 +328,31 @@ final class AnatomyPose {
         return List.copyOf(result);
     }
 
+    List<DynamicPartPose> proceduralParts(){
+        return List.copyOf(proceduralParts.values());
+    }
+
     AABB worldBounds(){
         AABB result=null;
         for(PartPose part:collisionParts())
             result=result==null?part.worldBounds():result.minmax(part.worldBounds());
+        for(DynamicPartPose part:proceduralParts.values()){
+            AABB bounds=part.worldBounds();
+            result=result==null?bounds:result.minmax(bounds);
+        }
         if(result==null)throw new IllegalStateException("The solved anatomy has no physical regions");
         return result;
     }
 
-    int collisionPartCount(){return collisionParts().size();}
+    int collisionPartCount(){return collisionParts().size()+proceduralParts.size();}
+    int proceduralPartCount(){return proceduralParts.size();}
+
+    Optional<PartTransform> part(String id){
+        if(id==null)return Optional.empty();
+        AnatomyRegion fixed=AnatomyRegion.fromKey(id);
+        if(fixed!=null)return Optional.ofNullable(regions.get(fixed));
+        return Optional.ofNullable(proceduralParts.get(id));
+    }
 
     AnatomyPose translated(Vec3 displacement){
         if(displacement==null||!Double.isFinite(displacement.x)||
@@ -235,7 +364,10 @@ final class AnatomyPose {
                 part.resolvedLocalCenter(),part.worldCenter().add(displacement),
                 part.localOrientation(),part.worldOrientation(),part.geometry()));
         }
-        return new AnatomyPose(frame.translated(displacement),translated);
+        Map<String,DynamicPartPose> moved=new LinkedHashMap<>();
+        for(DynamicPartPose part:proceduralParts.values())
+            moved.put(part.id(),part.translated(displacement));
+        return new AnatomyPose(frame.translated(displacement),translated,moved);
     }
 
     AnatomyPose rebasedTo(BodyFrame nextFrame){
@@ -250,7 +382,16 @@ final class AnatomyPose {
             rebased.put(part.region(),new PartPose(part.region(),part.anchorLocalCenter(),
                 part.resolvedLocalCenter(),center,part.localOrientation(),orientation,part.geometry()));
         }
-        return new AnatomyPose(nextFrame,rebased);
+        Map<String,DynamicPartPose> moved=new LinkedHashMap<>();
+        for(DynamicPartPose part:proceduralParts.values()){
+            Vec3 offset=part.worldCenter().subtract(frame.origin());
+            Vec3 center=nextFrame.origin().add(rotate(delta,offset));
+            Quaternionf orientation=new Quaternionf(delta).mul(part.worldOrientation()).normalize();
+            moved.put(part.id(),new DynamicPartPose(part.id(),part.parentId(),part.geometry(),
+                part.resolvedLocalCenter(),center,part.localOrientation(),orientation,
+                part.hittable(),part.worldCollidable(),part.textureU(),part.textureV()));
+        }
+        return new AnatomyPose(nextFrame,rebased,moved);
     }
 
     Optional<PartPose> region(AnatomyRegion region){
@@ -299,6 +440,12 @@ final class AnatomyPose {
             else continue;
             result=result==null?swept:result.minmax(swept);
         }
+        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
+            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
+            AABB swept=start!=null&&end!=null?start.sweptBounds(end):
+                start!=null?start.worldBounds():end.worldBounds();
+            result=result==null?swept:result.minmax(swept);
+        }
         return Optional.ofNullable(result);
     }
 
@@ -306,6 +453,10 @@ final class AnatomyPose {
         if(endPose==null||obstacle==null)return false;
         for(AnatomyRegion region:AnatomyRegion.all()){
             PartPose start=regions.get(region),end=endPose.regions.get(region);
+            if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
+        }
+        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
+            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
             if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
         }
         return false;
@@ -327,6 +478,13 @@ final class AnatomyPose {
         return anatomyPathClear(translated(translation),obstacles);
     }
 
+    private static java.util.Set<String> unionIds(Map<String,DynamicPartPose> first,
+                                                    Map<String,DynamicPartPose> second){
+        java.util.Set<String> ids=new java.util.LinkedHashSet<>(first.keySet());
+        ids.addAll(second.keySet());
+        return ids;
+    }
+
     Optional<AABB> sweptHeadBounds(Vec3 translation){
         if(translation==null||!Double.isFinite(translation.x)||
             !Double.isFinite(translation.y)||!Double.isFinite(translation.z))
@@ -337,6 +495,11 @@ final class AnatomyPose {
                 AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
             PartPose part=regions.get(region);
             if(part==null)continue;
+            AABB bounds=part.worldBounds().minmax(part.translated(translation).worldBounds());
+            result=result==null?bounds:result.minmax(bounds);
+        }
+        for(DynamicPartPose part:proceduralParts.values()){
+            if(!part.worldCollidable())continue;
             AABB bounds=part.worldBounds().minmax(part.translated(translation).worldBounds());
             result=result==null?bounds:result.minmax(bounds);
         }
@@ -354,6 +517,12 @@ final class AnatomyPose {
             AABB swept=start.sweptBounds(end);
             result=result==null?swept:result.minmax(swept);
         }
+        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
+            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
+            if(start==null||end==null||!start.worldCollidable()||!end.worldCollidable())continue;
+            AABB swept=start.sweptBounds(end);
+            result=result==null?swept:result.minmax(swept);
+        }
         return Optional.ofNullable(result);
     }
 
@@ -364,6 +533,11 @@ final class AnatomyPose {
                 AnatomyRegion.BRIDGE,AnatomyRegion.JAW)){
             PartPose start=regions.get(region),end=endPose.regions.get(region);
             if(start!=null&&end!=null&&start.sweptIntersects(end,obstacle))return true;
+        }
+        for(String id:unionIds(proceduralParts,endPose.proceduralParts)){
+            DynamicPartPose start=proceduralParts.get(id),end=endPose.proceduralParts.get(id);
+            if(start!=null&&end!=null&&start.worldCollidable()&&end.worldCollidable()&&
+                start.sweptIntersects(end,obstacle))return true;
         }
         return false;
     }
@@ -390,6 +564,8 @@ final class AnatomyPose {
             PartPose part=regions.get(region);
             if(part!=null&&part.sweptIntersects(part.translated(translation),obstacle))return true;
         }
+        for(DynamicPartPose part:proceduralParts.values())
+            if(part.worldCollidable()&&part.sweptIntersects(part.translated(translation),obstacle))return true;
         return false;
     }
 
@@ -397,19 +573,30 @@ final class AnatomyPose {
     Optional<RayHit> rayPick(Vec3 worldStart,Vec3 worldEnd){
         if(worldStart==null||worldEnd==null)return Optional.empty();
         double nearest=Double.POSITIVE_INFINITY;
-        AnatomyRegion selected=null;
+        AnatomyRegion selectedRegion=null;
+        String selectedId=null;
         for(AnatomyRegion region:AnatomyRegion.all()){
             PartPose part=regions.get(region);
-            if(part==null||part.geometry().depth()<=0)continue;
+            if(part==null)continue;
             OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
             if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
                 nearest=fraction.getAsDouble();
-                selected=region;
+                selectedRegion=region;
+                selectedId=region.key();
             }
         }
-        if(selected==null)return Optional.empty();
+        for(DynamicPartPose part:proceduralParts.values()){
+            if(!part.hittable())continue;
+            OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
+            if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
+                nearest=fraction.getAsDouble();
+                selectedRegion=null;
+                selectedId=part.id();
+            }
+        }
+        if(selectedId==null)return Optional.empty();
         Vec3 point=worldStart.add(worldEnd.subtract(worldStart).scale(nearest));
-        return Optional.of(new RayHit(selected,nearest,point));
+        return Optional.of(new RayHit(selectedRegion,selectedId,nearest,point));
     }
 
     int regionCount(){return regions.size();}
