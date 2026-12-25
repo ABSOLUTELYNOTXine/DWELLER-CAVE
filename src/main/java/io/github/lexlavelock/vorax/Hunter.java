@@ -2468,7 +2468,7 @@ public final class Hunter extends Monster {
         if(edge==null&&!path.isEmpty())edge=path.removeFirst();
         // A cached route may have lost its floor, or gained a barricade.
         // Check only the immediate destination. Stair lips have no floor.
-        if(edge!=null&&edge.grade()==0&&(path.isEmpty()||path.getFirst().grade()!=-1)){
+        if(edge!=null&&!edge.acrossGap()&&edge.grade()==0&&(path.isEmpty()||path.getFirst().grade()!=-1)){
             var cell=level().getBlockState(edge.pos());
             if(!cell.getFluidState().isEmpty()||!cell.getCollisionShape(level(),edge.pos()).isEmpty()||
                 !sturdy(edge.pos().relative(edge.face()),edge.face().getOpposite())){

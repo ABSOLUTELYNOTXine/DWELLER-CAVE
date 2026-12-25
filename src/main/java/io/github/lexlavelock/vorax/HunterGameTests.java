@@ -678,6 +678,42 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 50)
+    public static void surfaceRouteUsesContinuousFootfallAcrossOneBlockGap(GameTestHelper helper) {
+        for(int x=0;x<=10;x++)for(int z=1;z<=7;z++){
+            if(x!=3)helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            for(int y=2;y<=5;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+        for(int z=1;z<=7;z++)
+            for(int y=-6;y<=5;y++)
+                helper.setBlock(new BlockPos(3,y,z),Blocks.AIR.defaultBlockState());
+
+        helper.runAtTickTime(1,()->{
+            BlockPos start=helper.absolutePos(new BlockPos(2,2,4));
+            BlockPos gap=helper.absolutePos(new BlockPos(3,2,4));
+            BlockPos landing=helper.absolutePos(new BlockPos(4,2,4));
+            BlockPos destination=helper.absolutePos(new BlockPos(8,2,4));
+            Surface.Route route=new Surface(helper.getLevel()).find(start,destination,false,4096);
+            require(route.reached(),"The floor route must stay connected across a single unsupported cell.");
+            require(route.steps().stream().anyMatch(step->step.acrossGap()&&step.pos().equals(gap)),
+                "The route must explicitly represent the one-block unsupported footfall.");
+            require(route.steps().stream().anyMatch(step->step.pos().equals(landing)&&!step.acrossGap()),
+                "The footfall must land on the next supported block.");
+            require(route.steps().stream().noneMatch(step->step.acrossGap()&&step.grade()!=0),
+                "A one-block gap must remain a walking step, not a jump or stair transition.");
+
+            Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(2,2,4));
+            hunter.setNoAi(true);
+            hunter.setYRot(-90);
+            hunter.setYHeadRot(-90);
+            ObstacleJump.Result jump=ObstacleJump.findDetailed(hunter,destination);
+            require(jump.plan()==null,"The 1-block gap must not start an obstacle jump.");
+            LOGGER.info("VORAX_GAMETEST_PASS: surfaceRouteUsesContinuousFootfallAcrossOneBlockGap");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
     public static void hunterHeadCollisionUsesSolvedAnatomy(GameTestHelper helper) {
         for(int x=0;x<=8;x++)for(int z=0;z<=8;z++){

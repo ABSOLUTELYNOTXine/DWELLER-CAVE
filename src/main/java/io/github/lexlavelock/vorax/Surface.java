@@ -64,11 +64,13 @@ public final class Surface {
         if((mask&WALLS)!=0)return last.getOpposite();
         return (mask&FLOOR)!=0?Direction.DOWN:Direction.UP;
     }
-    public record Step(BlockPos pos, Direction face, int grade) {
-        Step(BlockPos p,Direction face){this(p,face,0);}
+    public record Step(BlockPos pos, Direction face, int grade, boolean acrossGap) {
+        public Step(BlockPos pos,Direction face,int grade){this(pos,face,grade,false);}
+        Step(BlockPos p,Direction face){this(p,face,0,false);}
     }
     public record Route(ArrayDeque<Step> steps,boolean reached,double cost,int expanded){}
-    private record Node(BlockPos pos,Direction face,Node from,BlockPos via,double cost,double rank) implements Comparable<Node> {
+    private record Node(BlockPos pos,Direction face,Node from,BlockPos via,
+                        boolean acrossGap,double cost,double rank) implements Comparable<Node> {
         public int compareTo(Node other){int order=Double.compare(rank,other.rank);
             return order!=0?order:Double.compare(other.cost,cost);}
     }
@@ -130,13 +132,27 @@ public final class Surface {
         }
         if(g>=costs.get(dest,side))return;
         costs.put(dest,side,g);
-        queue.add(new Node(dest,side,from,via,g,g+distance(dest,goal)*1.22));
+        queue.add(new Node(dest,side,from,via,false,g,g+distance(dest,goal)*1.22));
     }
+
+    private void offerAcrossGap(Node from,BlockPos gap,BlockPos landing){
+        if(spider||from.face!=Direction.DOWN||!open(gap)||!open(landing)||
+            (support(gap)&FLOOR)!=0||(support(landing)&FLOOR)==0||
+            !open(gap.above())||!open(gap.above(2))||
+            !open(landing.above())||!open(landing.above(2)))return;
+        double g=from.cost+2.0;
+        Direction side=Direction.DOWN;
+        if(g>=costs.get(landing,side))return;
+        costs.put(landing,side,g);
+        queue.add(new Node(landing,side,from,gap,true,g,
+            g+distance(landing,goal)*1.22));
+    }
+
     public Route find(BlockPos start,BlockPos end,boolean preferCling,int budget){
         goal=end; spider=preferCling; expanded=0;
         costs.clear();queue.clear();
         int mask=support(start);
-        var best=new Node(start,mask==0?Direction.DOWN:face(mask,Direction.DOWN,spider),null,null,0,0);
+        var best=new Node(start,mask==0?Direction.DOWN:face(mask,Direction.DOWN,spider),null,null,false,0,0);
         queue.add(best); costs.put(start,best.face,0.0);
         double nearest=distance(start,goal);
         while(!queue.isEmpty()&&expanded<budget){
@@ -152,6 +168,7 @@ public final class Surface {
                 BlockPos q=p.relative(dir);
                 if(open(q)){
                     offer(a,q,null,1);
+                    if(a.face==Direction.DOWN)offerAcrossGap(a,q,q.relative(dir));
                     if(open(q.below()))offer(a,q.below(),q,1.9);
                 } else if(cell(q)==SOLID&&open(p.above()))offer(a,q.above(),p.above(),1.96);
             }
@@ -176,10 +193,13 @@ public final class Surface {
         }
         var path=new ArrayDeque<Step>();
         for(Node a=best;a.from!=null;a=a.from){
-            boolean stair=a.via!=null&&a.from.face==Direction.DOWN&&a.face==Direction.DOWN;
+            boolean stair=a.via!=null&&!a.acrossGap&&
+                a.from.face==Direction.DOWN&&a.face==Direction.DOWN;
             boolean up=stair&&a.via.getY()>a.from.pos.getY();
             path.addFirst(new Step(a.pos,a.face,stair&&!up?-1:0));
-            if(a.via!=null){
+            if(a.acrossGap){
+                path.addFirst(new Step(a.via,Direction.DOWN,0,true));
+            }else if(a.via!=null){
                 Direction lip=Direction.fromDelta(a.pos.getX()-a.from.pos.getX(),0,a.pos.getZ()-a.from.pos.getZ());
                 path.addFirst(stair?new Step(a.via,Direction.DOWN,up?1:0):
                     new Step(a.via,a.via.getY()>a.from.pos.getY()?lip:lip.getOpposite()));
