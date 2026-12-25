@@ -853,6 +853,15 @@ public final class BehaviorCheck {
                     aimed.anatomy().require(AnatomyRegion.SKULL).worldCenter().add(
                         frame.vectorToWorld(expectedHeadAnchorShift)))<1.0e-6,
             "Server head suspension must move the rendered skull and its hitbox through the same parent-joint transforms");
+        BodyPose.ArticulatedAnchors anchors=suspended.articulatedAnchors();
+        AnatomyPose resolved=suspended.anatomy();
+        require(resolved.require(AnatomyRegion.WAIST).resolvedLocalCenter().distanceTo(
+                    anchors.torso().lerp(anchors.spine(),.5))<1.0e-9&&
+                resolved.require(AnatomyRegion.TORSO).resolvedLocalCenter().distanceTo(
+                    anchors.spine().lerp(anchors.neck(),.5))<1.0e-9&&
+                resolved.require(AnatomyRegion.NECK).resolvedLocalCenter().distanceTo(
+                    anchors.neck().lerp(anchors.head(),.5))<1.0e-9,
+            "Waist, torso and neck render links must use the same resolved endpoints as their hitboxes");
     }
 
     private static void checkGapFootfallKinematics(){

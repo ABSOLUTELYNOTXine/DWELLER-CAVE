@@ -213,10 +213,11 @@ final class AnatomyPose {
         // rendered BODY mesh. Skin.pose places WAIST from hip -> spine and
         // BODY from spine -> neck, then builds the neck from that pivot to
         // the corrected skull centre. Keep those same segment endpoints.
-        Vec3 hip=pose.torso().localCenter();
-        Vec3 neckPivot=pose.neckAnchorLocal();
-        Vec3 headPivot=pose.headAnchorLocal();
-        Vec3 spine=hip.lerp(neckPivot,.36);
+        BodyPose.ArticulatedAnchors anchors=pose.articulatedAnchors();
+        Vec3 hip=anchors.torso();
+        Vec3 neckPivot=anchors.neck();
+        Vec3 headPivot=anchors.head();
+        Vec3 spine=anchors.spine();
 
         Quaternionf torsoLocal=pose.torso().localOrientation();
         Quaternionf neckLocal=pose.neck().localOrientation();

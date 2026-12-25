@@ -13,14 +13,11 @@ final class SkinMotion {
     Quaternionf rotation;
     Vec3 pos;
 
-    Vec3 poseTorsoOffset=Vec3.ZERO,poseNeckOffset=Vec3.ZERO,poseHeadOffset=Vec3.ZERO;
+    BodyPose.ArticulatedAnchors poseAnchors;
     Quaternionf poseTorsoOrientation=new Quaternionf();
     Quaternionf poseNeckOrientation=new Quaternionf();
     Quaternionf poseHeadOrientation=new Quaternionf();
-    boolean poseOffsetsReady,poseOrientationsReady;
-    float previousPoseJawHinge=.065f,currentPoseJawHinge=.065f,poseJawHinge=.065f;
-    int poseJawHingeTick=Integer.MIN_VALUE;
-    boolean poseJawHingeReady;
+    float poseJawHinge=.065f;
 
     final Matrix4f inverse=new Matrix4f();
     final Vector3f look=new Vector3f();

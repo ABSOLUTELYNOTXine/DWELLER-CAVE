@@ -236,16 +236,24 @@ final class BodyPose {
     Segment head(){return head;}
 
     /** The same torso -> neck -> head pivot order used by the procedural renderer. */
-    Vec3 neckAnchorLocal(){
-        return rotateAround(torso.localCenter,neck.localCenter,torso.localOrientation());
+    record ArticulatedAnchors(Vec3 torso,Vec3 spine,Vec3 neck,Vec3 head){
+        ArticulatedAnchors {
+            if(torso==null||spine==null||neck==null||head==null)
+                throw new IllegalArgumentException("Incomplete articulated anchors");
+        }
     }
 
-    Vec3 headAnchorLocal(){
-        Vec3 neckPivot=neckAnchorLocal();
+    ArticulatedAnchors articulatedAnchors(){
+        Vec3 hip=torso.localCenter();
+        Vec3 neckPivot=rotateAround(hip,neck.localCenter(),torso.localOrientation());
         Vec3 headAfterTorso=rotateAround(
-            torso.localCenter,head.localCenter,torso.localOrientation());
-        return rotateAround(neckPivot,headAfterTorso,neck.localOrientation());
+            hip,head.localCenter(),torso.localOrientation());
+        Vec3 headPivot=rotateAround(neckPivot,headAfterTorso,neck.localOrientation());
+        return new ArticulatedAnchors(hip,hip.lerp(neckPivot,.36),neckPivot,headPivot);
     }
+
+    Vec3 neckAnchorLocal(){return articulatedAnchors().neck();}
+    Vec3 headAnchorLocal(){return articulatedAnchors().head();}
 
     Vec3 torsoWorld(){return frame.toWorld(torso.localCenter);}
     Vec3 neckWorld(){return frame.toWorld(neckAnchorLocal());}

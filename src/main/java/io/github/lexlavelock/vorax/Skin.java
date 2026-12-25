@@ -124,6 +124,17 @@ final class Skin extends EntityRenderer<Hunter> {
         bone.set(matrix.last().pose());bone.fit(clearance);
         matrix.popPose();
     }
+    private void limbExact(Rig.Box bone,Vec3 start,Vec3 end){
+        Vec3 direction=end.subtract(start);
+        float length=(float)direction.length();
+        if(length<1.0e-4f)
+            throw new IllegalStateException("An articulated model segment collapsed");
+        matrix.pushPose();
+        matrix.translate((start.x+end.x)*.5,(start.y+end.y)*.5,(start.z+end.z)*.5);
+        matrix.mulPose(rot.rotationTo(0,1,0,direction.x/length,direction.y/length,direction.z/length));
+        bone.set(matrix.last().pose());
+        matrix.popPose();
+    }
     private void draw(Rig.Box bone){
         matrix.pushPose();matrix.last().pose().set(bone.pose);
         meshRenderer.fixed(mesh(bone.part),false);matrix.popPose();
@@ -140,8 +151,7 @@ final class Skin extends EntityRenderer<Hunter> {
         return SkinKinematics.joint(clearance,root,tip,pole,upper,lower);
     }
     static Quaternionf orientation(Hunter h,float partial){
-        float yaw=Mth.rotLerp(partial,h.yRotO,h.getYRot());
-        return BodyFrame.of(h.getPosition(partial),h.side(),yaw,h.aim()).rotation();
+        return h.bodyPose().frame().rotation();
     }
     public void render(Hunter h,float yaw,float partial,PoseStack stack,MultiBufferSource source,int packed){
         if(h.isInvisible())return;
@@ -173,14 +183,15 @@ final class Skin extends EntityRenderer<Hunter> {
         m.fall=Mth.lerp(partial,gait.oldFall,gait.fall);
         m.grade=Mth.lerp(smooth,m.grade,h.grade());
         if(h.action()!=m.action){m.action=h.action();m.actionStart=t;}
-        Quaternionf desired=orientation(h,partial);
-        if(m.rotation==null){m.rotation=desired;m.heading=h.getYRot();}
-        else m.rotation.slerp(desired,damp(dt,m.action==Hunter.LEAP||m.action==Hunter.OBSTACLE_JUMP?.48f:.25f));
+        Quaternionf desired=h.bodyPose().frame().rotation();
+        if(m.rotation==null)m.rotation=new Quaternionf(desired);
+        else m.rotation.set(desired);
         float angle=Mth.rotLerp(partial,h.yRotO,h.getYRot());
         m.heading=Mth.rotLerp(damp(dt,.188f),m.heading,angle);
         m.turn=Mth.lerp(damp(dt,.39f),m.turn,Mth.clamp(-Mth.wrapDegrees(angle-m.heading)*.015f,-.84f,.84f));
         clearance=m.contacts;
-        Vec3 visual=clearance.prepare(h,pos,m.rotation);
+        clearance.prepareFixedRoot(h,pos,m.rotation);
+        Vec3 visual=pos;
         m.clock=t;m.pos=visual;
         SkinAttention.advance(h,m,partial,dt,t);
         updateBodyPoseOffsets(h,m,pos,partial,dt);
@@ -227,59 +238,13 @@ final class Skin extends EntityRenderer<Hunter> {
     }
 
     private void updateBodyPoseOffsets(Hunter hunter,SkinMotion motion,Vec3 position,float partial,float dt){
-        float yaw=Mth.rotLerp(partial,hunter.yRotO,hunter.getYRot());
-        BodyFrame frame=BodyFrame.of(position,hunter.side(),yaw,hunter.aim());
-        BodyPose restBodyPose=BodyPose.rest(frame,hunter.body());
         BodyPose trackedBodyPose=hunter.bodyPose();
-        BodyPose.LocalDisplacement displacement=trackedBodyPose.localDisplacementFrom(restBodyPose);
-        float incomingJawHinge=(float)Math.max(0.0,Math.min(1.12,trackedBodyPose.jawHinge()));
-        if(!motion.poseJawHingeReady){
-            motion.previousPoseJawHinge=incomingJawHinge;
-            motion.currentPoseJawHinge=incomingJawHinge;
-            motion.poseJawHingeReady=true;
-            motion.poseJawHingeTick=hunter.tickCount;
-        }else if(motion.poseJawHingeTick!=hunter.tickCount||
-                Math.abs(motion.currentPoseJawHinge-incomingJawHinge)>.0001f){
-            motion.previousPoseJawHinge=motion.currentPoseJawHinge;
-            motion.currentPoseJawHinge=incomingJawHinge;
-            motion.poseJawHingeTick=hunter.tickCount;
-        }
-        motion.poseJawHinge=Mth.lerp(Mth.clamp(partial,0.0f,1.0f),
-            motion.previousPoseJawHinge,motion.currentPoseJawHinge);
+        motion.poseAnchors=trackedBodyPose.articulatedAnchors();
+        motion.poseJawHinge=(float)Math.max(0,Math.min(1.12,trackedBodyPose.jawHinge()));
         updateAppendageSnapshots(motion,trackedBodyPose.appendages(),hunter.tickCount,partial);
-        // These are root-local joint translations. Do not derive them from
-        // parent-transformed OBB anchors: the renderer applies the torso and
-        // neck joint rotations below, so transformed anchor deltas would be
-        // rotated a second time and fold the spine away from its solved pose.
-        Vec3 torso=displacement.torso();
-        Vec3 neck=displacement.neck();
-        Vec3 head=displacement.head();
-        float blend=motion.poseOffsetsReady?damp(dt,.58f):1;
-        motion.poseTorsoOffset=motion.poseTorsoOffset.lerp(torso,blend);
-        motion.poseNeckOffset=motion.poseNeckOffset.lerp(neck,blend);
-        motion.poseHeadOffset=motion.poseHeadOffset.lerp(head,blend);
-
-        // The PartPose quaternion aligns an OBB's mesh axis to its solved
-        // segment. The renderer needs the skeleton's root-relative joint
-        // rotations instead; composing the link-alignment quaternion again
-        // bends the entire procedural spine a second time.
-        Quaternionf torsoOrientation=trackedBodyPose.torso().localOrientation();
-        Quaternionf neckOrientation=trackedBodyPose.neck().localOrientation();
-        Quaternionf headOrientation=trackedBodyPose.head().localOrientation();
-        if(!motion.poseOrientationsReady){
-            motion.poseTorsoOrientation.set(torsoOrientation);
-            motion.poseNeckOrientation.set(neckOrientation);
-            motion.poseHeadOrientation.set(headOrientation);
-            motion.poseOrientationsReady=true;
-        }else{
-            motion.poseTorsoOrientation.set(BodyPose.interpolateOrientation(
-                motion.poseTorsoOrientation,torsoOrientation,blend));
-            motion.poseNeckOrientation.set(BodyPose.interpolateOrientation(
-                motion.poseNeckOrientation,neckOrientation,blend));
-            motion.poseHeadOrientation.set(BodyPose.interpolateOrientation(
-                motion.poseHeadOrientation,headOrientation,blend));
-        }
-        motion.poseOffsetsReady=true;
+        motion.poseTorsoOrientation.set(trackedBodyPose.torso().localOrientation());
+        motion.poseNeckOrientation.set(trackedBodyPose.neck().localOrientation());
+        motion.poseHeadOrientation.set(trackedBodyPose.head().localOrientation());
     }
     private void updateAppendageSnapshots(SkinMotion motion,
             Map<AnatomyRegion,BodyPose.MeshPose> incoming,int tick,float partial){
@@ -669,23 +634,15 @@ final class Skin extends EntityRenderer<Hunter> {
             neck=neck.lerp(v(0,1.26+.12*clamp,.34+.57*clamp),m.leaping);
             torque*=1-.86*m.leaping;roll*=1-.81*m.leaping;
         }
-        // Add server-authored low-frequency offsets without replacing
-        // the client gait, contact and action layers above.
-        hip=hip.add(m.poseTorsoOffset);
-        neck=neck.add(m.poseNeckOffset);
-        // The torso's root-relative rotation carries the neck and everything
-        // above it around the pelvis without replacing the procedural gait.
-        neck=BodyPose.rotateAround(hip,neck,m.poseTorsoOrientation);
-        hip=clearance.joint(hip,.24);
-        float leanIn=Stride.ease(m.stare)*(1-Math.max(m.slot,m.low));
-        neck=neck.add(.042*m.restSide*leanIn,-.095*leanIn,.13*leanIn);
-        neck=clearance.joint(within(hip,neck,1.02),.26);
-        Vec3 spine=hip.lerp(neck,.36).add(-.037*m.turn,.049*(run+c),-.043*u);
-        float turn=(float)(torque*(1-m.slot)*(1-m.brace));
+        BodyPose.ArticulatedAnchors anchors=m.poseAnchors;
+        if(anchors==null)
+            throw new IllegalStateException("Hunter render has no authoritative body pose");
+        hip=anchors.torso();
+        neck=anchors.neck();
+        Vec3 spine=anchors.spine();
         Rig rig=m.rig;
-        limb(rig.hips,hip,spine,turn*.31f);
-        limb(rig.chest,spine,neck,turn*.86f);
-        rig.core(clearance);
+        limbExact(rig.hips,hip,spine);
+        limbExact(rig.chest,spine,neck);
         for(int sign:SIDES){
             int i=sign<0?0:1;
             float stride=Stride.cycle(m.phase,i);
@@ -824,74 +781,12 @@ final class Skin extends EntityRenderer<Hunter> {
             paw(foot,i,rig.foot[i]);
             arm(h,shoulder,sign,swing,m,t,wind,cut);
         }
-        Vec3 skull=neck.add(-.03*rest+.22*sin(m.neckYaw),
-            .267*u+.087*rise+.159*b+.1*c+.073*extended-.067*sniff+.057*breath
-            -.092*run*u-.078*sin(m.neckPitch)+.065*m.load,
-            .354+.136*c+.068*b+.068*sniff-.038*m.coil+.136*scream-.286*(1-cos(m.neckYaw))*u-.21*cast);
-        // Isolate the stare from a portion of each ground impact.
-        skull=skull.add(-.54*tip-.07*m.counter*room,.48*braceKnee+.068*m.heft*room,-.063*brake*room);
-        // Don't cancel the rise with an equal and opposite neck movement.
-        // One beat of follow-through after the foot catches, with a small
-        // lateral recoil. Stairs still use the world-height filter below.
-        skull=skull.lerp(neck.add(.078*sin(m.neckYaw),.271,.458),sprint);
-        double bob=(rock+.76*sprint)*(1-.56*m.slope);
-        skull=skull.add(.042*m.jerk*(walking+sprint),
-            -.039*sin(2*s-1.99)*bob+.029*m.jerk*(walking+sprint),
-            .049*cos(2*s-1.7)*bob+.055*m.jerk*(walking+sprint));
-        skull=skull.lerp(neck.add(.012*pull,.239,.412),prowl);
-        // Hang the muzzle between the arms. Let the chest buckle under
-        // the head, with a slow off-axis roll interrupted by a short recoil.
-        float cant=sin(.087*t*m.tempo+m.offset)+.45f*sin(.192*t+m.offset);
-        skull=skull.lerp(v(.021*sin(m.neckYaw)-.046*wrench+.018*cant,
-            .608+.013*m.breathing-.025*catchLoad,.39+.091*catchLoad+.037*m.jerk),m.slot);
-        skull=skull.lerp(neck.add(0,.205+.095*m.draw,.23-.16*slam),work*(1-m.slot));
-        if(m.emerge>0)skull=skull.lerp(neck.add(0,.171+.143*m.stepIn,.37+.063*m.drag),m.emerge);
         float through=h.cue==Hunter.BREACH_CUE&&m.action==Hunter.ROARING?scream:0;
-        if(through>0&&m.sight!=null){
-            // Look up from between the wrists while the ribs remain low.
-            skull=skull.add(0,.102*through*(m.slot+m.brace),.155*through*(m.slot+m.brace));
-        }
-        if(m.bite>0){
-            if(m.sight!=null)m.biteEye=Mth.clamp((float)m.sight.y,1.38f,3.24f);
-            skull=skull.lerp(v(0,m.biteEye+.36-.088*m.chomp,.255-.152*m.hoist+.544*m.chomp),m.bite);
-        }
-        skull=skull.lerp(v(m.supper.x*.65,2.11+.92*m.mealHeight+.084*m.chewing-.23*m.swallow,Math.min(.51,m.supper.z-.79)+.21*m.swallow),m.feeding);
-        skull=skull.lerp(v(.86*Math.signum(peek),2.32+.98*rise+.018*m.breathing,.41),leanWeight);
-        // Reserve room for the lower jaw before it opens over a raised chest.
-        if(cast>0)skull=skull.add(0,.091*cast,.055*cast);
-        if(m.bound>0)skull=skull.lerp(neck.add(0,.245+.085*cos(s-4.32),.46),m.bound);
-        if(m.leaping>0){
-            // Reach past the shoulders at head height, then recoil as
-            // the palms brake the landing. Only sighted prey gives a height.
-            double eyes=m.sight==null?1.55:Mth.clamp(m.sight.y,1.06,1.86);
-            double level=Mth.lerp(m.jawDrive,1.64,eyes+.215);
-            skull=skull.lerp(v(0,level,.655+.817*m.jawDrive),m.leaping);
-        }
-        if(m.action==Hunter.MAUL)
-            skull=skull.lerp(neck.add(.16*h.swingSide()*(1-m.follow),.26-.11*m.follow,.26+.20*m.follow),m.force);
-        skull=skull.add(0,.087*m.snapOpen*(1-m.slot),.18*m.snapDrive-.08*m.snapOpen);
-        skull=skull.add(m.poseHeadOffset);
-        // The neck anchor already carries the torso rotation. Rotate only the
-        // child offset through that parent frame, then apply the neck joint.
-        // Rotating the absolute skull point around the pelvis here would apply
-        // the torso quaternion twice and pull the head out of its neck socket.
-        skull=BodyPose.rotateOffsetFrom(neck,skull,m.poseTorsoOrientation);
-        skull=BodyPose.rotateAround(neck,skull,m.poseNeckOrientation);
-        // The stair mesh raises the feet in discrete treads. Carry the
-        // head on a short world-space suspension while the shoulders rise.
-        // Bound neck travel and reset for teleports, grabs and surface changes.
-        double target=m.pos.y+skull.y;
-        boolean carryHead=clearance.horizontal()&&h.entry()==0&&!h.bracing()&&m.action==Hunter.IDLE
-            &&m.bite==0&&m.work<.01&&m.low<.02&&m.brace<.06&&m.catchWall==0&&h.deathTime==0;
-        m.rawLevel=target;
-        float step=h.grade()!=0||Math.abs(m.pos.y-h.yo)>.014?1:m.slope;
-        boolean drawn=false;
-        matrix.pushPose();matrix.translate(skull.x,skull.y,skull.z);
-        // Lift the upper jaw and project the throat as it opens. Looking
-        // down from full height must not drive the lower jaw into the ribs.
-        float bow=Mth.lerp(scream,(.176f+m.neckPitch)*(1-.83f*c),-.055f+.12f*m.neckPitch);
-        float chinPitch=.21f*m.slam+(1-.95f*m.slot)*(bow+.02f*sin(t*.19)+.049f*(float)bob*cos(2*s-1.88)+(.38f*sniff-.155f*breath)*(1-c)-.09f*listen-.055f*m.grade+.114f*m.air-.084f*wind);
-        float gape=.068f+.024f*sin(t*.17f)+.10f*m.move+.39f*wind+.28f*grip+m.air*.79f+scream*(1.045f+.036f*sin(t*1.82));
+        Vec3 skull=anchors.head();
+        matrix.pushPose();
+        matrix.translate(skull.x,skull.y,skull.z);
+        float gape=.068f+.024f*sin(t*.17f)+.10f*m.move+.39f*wind+.28f*grip+
+            m.air*.79f+scream*(1.045f+.036f*sin(t*1.82f));
         gape=Math.max(gape,m.voice)*(1-.54f*m.brace);
         float snarl=.188f+.041f*m.breathing+.087f*m.voice+.037f*(float)catchLoad;
         gape=Mth.lerp(m.slot,gape,snarl);
@@ -900,112 +795,47 @@ final class Skin extends EntityRenderer<Hunter> {
         if(m.action==Hunter.SNAP)gape=.036f+(.83f-.49f*m.slot)*m.snapOpen+.06f*(1-m.snapDrive);
         gape=Mth.lerp(m.feeding,gape,.035f+m.chewing);
         if(m.action==Hunter.MAUL)gape=Mth.lerp(m.force,gape,.025f+1.08f*Stride.ease((.8f-out)/3.5f));
-        chinPitch=Mth.lerp(m.feeding,chinPitch,.42f-.13f*m.chewing);
         if(m.leaping>0){
             float close=m.fangClose;
             gape=Mth.lerp(m.leaping,gape,.025f+1.13f*Stride.ease((fang+8)/4)*(1-close));
         }
-        // The renderer, damage volume and head sweep share one server-authored jaw hinge.
         gape=m.poseJawHinge;
+        float fall=Mth.lerp(m.slot,.16f-.8f*gape+.095f*run+.045f*sin(t*.23f)+.91f*c,1.55f);
         var skullMatrix=matrix.last().pose();
-        // Close the jaw, tuck the fringe and straighten the neck in a
-        // squeeze. Even the last, axis-aligned pose uses the full skull.
-        if(m.bite>0&&bt>=Hunter.CLASP){
-            // Bring the actual palate, hinge and tooth cutouts through the
-            // first-person near plane. Only the victim's grip steers the view.
-            float bx=skullMatrix.m30(),by=skullMatrix.m31(),bz=skullMatrix.m32();
-            org.joml.Quaternionf articulated=BodyPose.composeHeadOrientation(
-                m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation);
-            skullMatrix.rotation(BodyPose.combineOrientation(m.rotation,articulated))
-                .setTranslation(bx,by,bz);
-        }else SkinAttention.face(m,skullMatrix);
-        m.inverse.set(skullMatrix);
-        for(int attempt=0;attempt<8;attempt++){
-            skullMatrix.set(m.inverse);
-            if(attempt>=1)gape*=.48f;
-            if(attempt>=3){
-                float x=skullMatrix.m30(),y=skullMatrix.m31(),z=skullMatrix.m32();
-                skullMatrix.rotation(m.rotation).setTranslation(x,y,z);
-                if(attempt>=4){
-                    double heading=Math.atan2(skullMatrix.m20(),skullMatrix.m22());
-                    skullMatrix.rotationY((float)(Math.rint(heading/(Math.PI/2))*Math.PI/2));
-                    if(h.side()==Direction.UP)skullMatrix.rotateZ((float)Math.PI);
-                    if(attempt==5)skullMatrix.rotateY(1.5707963f);
-                    if(attempt>=6)skullMatrix.rotateX(attempt==6?1.5707963f:-1.5707963f);
-                    skullMatrix.setTranslation(x,y,z);
-                }
-                // Keep the synchronized anatomical rotation when clearance
-                // falls back to a conservative axis-aligned skull basis.
-                skullMatrix.rotate(BodyPose.composeHeadOrientation(
-                    m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation));
-            }
-            clearance.beginRigid();
-            float fall=attempt>0?1.55f:Mth.lerp(m.slot,.16f-.8f*gape+.095f*run+.045f*sin(t*.23)+.91f*c,1.55f);
-            faceRenderer.render(gape,fall,null,h,m);
-            if(!clearance.fitRigid(skullMatrix))continue;
-            if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP){
-                // If a floor or lintel slid the whole skull, aim again from
-                // that corrected position. Bound this refinement to two passes.
-                boolean fits=true;
-                for(int pass=0;pass<2;pass++){
-                    if(pass==0&&skullMatrix.m30()==m.inverse.m30()&&skullMatrix.m31()==m.inverse.m31()&&
-                        skullMatrix.m32()==m.inverse.m32())break;
-                    SkinAttention.face(m,skullMatrix);
-                    clearance.beginRigid();faceRenderer.render(gape,fall,null,h,m);
-                    if(!clearance.fitRigid(skullMatrix)){fits=false;break;}
-                }
-                if(!fits)continue;
-            }
-            // Test the actual fitted jaw and teeth against both torso boxes.
-            // Move the entire hinge assembly. Recheck nearby voxels after
-            // every correction, then try a smaller gape if the roof wins.
-            rig.mouth(skullMatrix,gape);
-            boolean fitsRoom=true;
-            for(int pass=0;pass<4&&!rig.clearJaw();pass++){
-                // Keep the chin on a consistent separation axis during a lift.
-                // A change of axis at arm's length would jerk the captive's view.
-                rig.liftJaw(skullMatrix,(carryHead||hold||fling)&&pass<2?m.rotation:null);
-                if(m.sight!=null&&attempt<3&&bt<Hunter.CLASP)
-                    SkinAttention.face(m,skullMatrix);
-                clearance.beginRigid();faceRenderer.render(gape,fall,null,h,m);
-                if(!clearance.fitRigid(skullMatrix)){fitsRoom=false;break;}
-                rig.mouth(skullMatrix,gape);
-            }
-            if(!fitsRoom||(!rig.clearJaw()&&!rig.makeRoom(clearance)))continue;
-            drawn=true;
-            // Project the perceived player's interpolated eyes into the constrained
-            // skull frame. This also works when the creature is inverted.
-            var player=h.gazeId()<0?null:h.level().getEntity(h.gazeId());
-            float x=0,y=0;
-            if(player instanceof net.minecraft.world.entity.player.Player&&player.isAlive()){
-                Vec3 ray=m.sight!=null?m.sight:player.getEyePosition(partial).subtract(m.pos);
-                var gaze=m.inverse.set(skullMatrix).invert().transformPosition(m.look.set((float)ray.x,(float)ray.y,(float)ray.z));
-                float forward=Math.max(.12f,gaze.z-.3333f);
-                float distance=(float)Math.hypot(gaze.y-SOCKET_Y,forward);
-                if(m.sight!=null)m.aimError=(float)Math.toDegrees(Math.atan2(Math.hypot(gaze.x,gaze.y-SOCKET_Y),gaze.z-.3343f));
-                x=Mth.clamp(gaze.x/distance*.072f,-PAN,PAN);
-                y=Mth.clamp((float)Math.atan2(gaze.y-SOCKET_Y,forward)*.082f,-TILT,TILT);
-            }
-            float follow=damp(dt,m.sight!=null?2.26f:1.3f);
-            m.gazeX=Mth.lerp(follow,m.gazeX,x);m.gazeY=Mth.lerp(follow,m.gazeY,y);
-            outer.pushPose();outer.mulPoseMatrix(skullMatrix);
-            for(int side:SIDES)meshRenderer.eye(outer.last(),side*SOCKET_X+m.gazeX,SOCKET_Y+m.gazeY);
-            outer.popPose();
-            m.renderLevel=m.pos.y+skullMatrix.m31();
-            if(hold)GripView.eyes(h,skullMatrix.m31()+SOCKET_Y*skullMatrix.m11()+.3343*skullMatrix.m21());
-            m.jaw=gape;
-            faceRenderer.render(gape,fall,source,h,m);
-            break;
+        SkinAttention.face(m,skullMatrix);
+        rig.skull.set(skullMatrix);
+        rig.mouth(skullMatrix,gape);
+        float gazeX=0,gazeY=0;
+        var player=h.gazeId()<0?null:h.level().getEntity(h.gazeId());
+        if(player instanceof net.minecraft.world.entity.player.Player&&player.isAlive()){
+            Vec3 ray=m.sight!=null?m.sight:player.getEyePosition(partial).subtract(m.pos);
+            var gaze=m.inverse.set(skullMatrix).invert()
+                .transformPosition(m.look.set((float)ray.x,(float)ray.y,(float)ray.z));
+            float forward=Math.max(.12f,gaze.z-.3333f);
+            float distance=(float)Math.hypot(gaze.y-SOCKET_Y,forward);
+            if(m.sight!=null)m.aimError=(float)Math.toDegrees(
+                Math.atan2(Math.hypot(gaze.x,gaze.y-SOCKET_Y),gaze.z-.3343f));
+            gazeX=Mth.clamp(gaze.x/distance*.072f,-PAN,PAN);
+            gazeY=Mth.clamp((float)Math.atan2(gaze.y-SOCKET_Y,forward)*.082f,-TILT,TILT);
         }
+        float eyeFollow=damp(dt,m.sight!=null?2.26f:1.3f);
+        m.gazeX=Mth.lerp(eyeFollow,m.gazeX,gazeX);
+        m.gazeY=Mth.lerp(eyeFollow,m.gazeY,gazeY);
+        outer.pushPose();
+        outer.mulPoseMatrix(skullMatrix);
+        for(int side:SIDES)meshRenderer.eye(outer.last(),side*SOCKET_X+m.gazeX,SOCKET_Y+m.gazeY);
+        outer.popPose();
+        m.renderLevel=m.pos.y+skullMatrix.m31();
+        if(hold)GripView.eyes(h,skullMatrix.m31()+SOCKET_Y*skullMatrix.m11()+.3343*skullMatrix.m21());
+        m.jaw=gape;
+        faceRenderer.render(gape,fall,source,h,m);
+        drawn=true;
         matrix.popPose();
-        // Rebuild the nape from the final skull, including clearance, gaze,
-        // and jaw corrections. No geometry is emitted from a previous frame.
-        var fixedHead=rig.skull.pose;
-        Vec3 base=local(m,fixedHead.m30(),fixedHead.m31(),fixedHead.m32());
-        limb(rig.neck,neck,base.add(-.12*sin(m.neckYaw),.016,-.105),0);
-        rig.throat(clearance);
+        limbExact(rig.neck,neck,anchors.head());
         buffer=source.getBuffer(RenderType.entitySolid(HIDE));
-        draw(rig.hips);draw(rig.chest);if(rig.braceNeck)draw(rig.collar);if(rig.extended)draw(rig.nape);draw(rig.neck);
+        draw(rig.hips);
+        draw(rig.chest);
+        draw(rig.neck);
         boolean authoritativeAppendages=hasCompleteAppendagePose(m);
         if(authoritativeAppendages)applyAuthoritativeAppendages(m,rig);
         for(int i=0;i<2;i++){
