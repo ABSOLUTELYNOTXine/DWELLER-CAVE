@@ -83,6 +83,35 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 60)
+    public static void gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits(GameTestHelper helper) {
+        for(int x=0;x<=14;x++)for(int z=2;z<=10;z++)
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        for(int x=4;x<=6;x++){
+            for(int y=-3;y<=1;y++)for(int z=2;z<=10;z++)
+                helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            for(int y=2;y<=3;y++)for(int z=2;z<=10;z++)
+                helper.setBlock(new BlockPos(x,y,z),Blocks.STONE.defaultBlockState());
+        }
+
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,6));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+        hunter.setYRot(-90.0F);
+        hunter.setYHeadRot(-90.0F);
+        hunter.setOnGround(true);
+        BlockPos destination=helper.absolutePos(new BlockPos(13,2,6));
+
+        helper.runAtTickTime(1,()->{
+            ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
+            require(attempt.plan()==null,
+                "A continuous solid obstacle must not be reclassified as an open pit: "+attempt.plan());
+            LOGGER.info("VORAX_GAMETEST_PASS: gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
     public static void hunterExecutesGapJumpAcrossTwoBlockGap(GameTestHelper helper) {
         for(int x=0;x<=3;x++)for(int z=2;z<=10;z++)
