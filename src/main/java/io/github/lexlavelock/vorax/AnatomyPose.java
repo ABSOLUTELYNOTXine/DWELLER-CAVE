@@ -293,6 +293,25 @@ final class AnatomyPose {
             if(modelParts.putIfAbsent(component.id(),part)!=null)
                 throw new IllegalStateException("Duplicate built-in anatomy mesh id: "+component.id());
         }
+        for(AnatomyMeshCatalog.AppendageComponent component:
+                AnatomyMeshCatalog.appendageNails()){
+            AnatomyRegion parentRegion=AnatomyRegion.fromKey(component.parentId());
+            PartPose parent=parentRegion==null?null:regions.get(parentRegion);
+            if(parent==null)
+                throw new IllegalStateException("Missing appendage mesh parent: "+component.parentId());
+            Vec3 localCenter=parent.resolvedLocalCenter().add(
+                rotate(parent.localOrientation(),component.offsetFromPad()));
+            Quaternionf localOrientation=new Quaternionf(parent.localOrientation())
+                .mul(component.orientationFromPad()).normalize();
+            Quaternionf worldOrientation=BodyPose.combineOrientation(
+                supportRotation,localOrientation);
+            DynamicPartPose part=new DynamicPartPose(
+                component.id(),component.parentId(),component.geometry(),localCenter,
+                frame.toWorld(localCenter),localOrientation,worldOrientation,
+                true,false,0,0);
+            if(modelParts.putIfAbsent(component.id(),part)!=null)
+                throw new IllegalStateException("Duplicate appendage mesh id: "+component.id());
+        }
         return new AnatomyPose(frame,regions,modelParts,Map.of());
     }
 
