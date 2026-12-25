@@ -1089,8 +1089,9 @@ public final class HunterGameTests {
             BodyPose body=hunter.bodyPose();
             java.util.List<AnatomyMeshCatalog.Component> expected=
                 AnatomyMeshCatalog.face(body.jawHinge(),body.fringeAngle());
-            require(expected.size()==15&&pose.modelPartCount()==expected.size(),
-                "Each separately rendered facial mesh must have exactly one independent hitbox.");
+            require(expected.size()==15&&
+                    pose.modelPartCount()==expected.size()+AnatomyMeshCatalog.appendageNails().size(),
+                "Each separately rendered facial mesh and each claw must have exactly one independent hitbox.");
             require(pose.collisionPartCount()==AnatomyRegion.all().size()+expected.size(),
                 "Every primary anatomy region and every facial mesh must be independently targetable.");
 

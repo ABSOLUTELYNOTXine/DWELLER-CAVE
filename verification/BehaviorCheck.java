@@ -354,8 +354,8 @@ public final class BehaviorCheck {
                 net.minecraft.world.phys.Vec3 headPivot=body.headAnchorLocal();
                 net.minecraft.world.phys.Vec3 spine=hip.lerp(neckPivot,.36);
 
-                require(anatomy.collisionPartCount()==AnatomyRegion.all().size(),
-                    "every solved anatomical region must own an independent physical OBB");
+                require(anatomy.collisionPartCount()==AnatomyRegion.all().size()+anatomy.modelPartCount(),
+                    "every solved anatomical region and each individual fixed mesh must own an independent hitbox");
                 for(AnatomyRegion region:AnatomyRegion.all()){
                     AnatomyPose.PartPose part=anatomy.require(region);
                     require(part.geometry().width()>0&&part.geometry().height()>0&&part.geometry().depth()>0,
