@@ -5,6 +5,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.network.Connection;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
@@ -278,10 +290,10 @@ public final class HunterGameTests {
         }
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
-        net.minecraft.server.level.ServerPlayer prey=helper.makeMockServerPlayerInLevel();
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
-        prey.setPos(preyPosition.getX()+.5,preyPosition.getY(),preyPosition.getZ()+.5);
-        prey.setYRot(-90.0F);
+        ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
+        helper.addCleanup(success->helper.getLevel().removePlayerImmediately(
+            prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
         hunter.setYRot(-90.0F);
         hunter.setYHeadRot(-90.0F);
         hunter.prepare(prey);
@@ -306,6 +318,27 @@ public final class HunterGameTests {
             LOGGER.info("VORAX_GAMETEST_PASS: hunterAutomaticallyStartsGapJumpDuringHunt");
             helper.succeed();
         });
+    }
+
+    private static ServerPlayer createHuntTestPlayer(GameTestHelper helper,BlockPos position) {
+        ServerLevel level=helper.getLevel();
+        CommonListenerCookie cookie=CommonListenerCookie.createInitial(
+            new GameProfile(UUID.randomUUID(),"hunter-gap-test-player"),false);
+        ServerPlayer player=new ServerPlayer(level.getServer(),level,
+            cookie.gameProfile(),cookie.clientInformation());
+        Connection connection=new Connection(PacketFlow.SERVERBOUND);
+        @SuppressWarnings("unused")
+        EmbeddedChannel channel=new EmbeddedChannel(connection);
+        ServerGamePacketListenerImpl listener=new ServerGamePacketListenerImpl(
+            level.getServer(),connection,player,cookie);
+        var protocol=GameProtocols.SERVERBOUND.bind(
+            RegistryFriendlyByteBuf.decorator(level.getServer().registryAccess()));
+        connection.setupInboundProtocol(protocol,listener);
+        player.setGameMode(GameType.SURVIVAL);
+        player.setPos(position.getX()+.5,position.getY(),position.getZ()+.5);
+        player.setYRot(-90.0F);
+        level.addNewPlayer(player);
+        return player;
     }
 
     private static void executeGapJumpFlight(GameTestHelper helper,int gapWidth) {
