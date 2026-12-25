@@ -10,11 +10,8 @@ import java.util.UUID;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
@@ -292,8 +289,6 @@ public final class HunterGameTests {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
         ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
-        helper.addCleanup(success->helper.getLevel().removePlayerImmediately(
-            prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
         hunter.setYRot(-90.0F);
         hunter.setYHeadRot(-90.0F);
         hunter.prepare(prey);
@@ -310,11 +305,13 @@ public final class HunterGameTests {
             if(hunter.action()==Hunter.OBSTACLE_JUMP)startedByAi[0]=true;
         });
         helper.runAtTickTime(110,()->{
-            require(startedByAi[0],
-                "An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
-                    "phase="+hunter.report()+", target="+hunter.getTarget()+
-                    ", position="+hunter.position()+", player="+prey.position()+
-                    ", locomotion="+hunter.locomotionDebug());
+            String diagnostics="An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
+                "phase="+hunter.report()+", target="+hunter.getTarget()+
+                ", position="+hunter.position()+", player="+prey.position()+
+                ", locomotion="+hunter.locomotionDebug();
+            helper.getLevel().removePlayerImmediately(
+                prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            require(startedByAi[0],diagnostics);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterAutomaticallyStartsGapJumpDuringHunt");
             helper.succeed();
         });
@@ -322,18 +319,15 @@ public final class HunterGameTests {
 
     private static ServerPlayer createHuntTestPlayer(GameTestHelper helper,BlockPos position) {
         ServerLevel level=helper.getLevel();
-        CommonListenerCookie cookie=CommonListenerCookie.createInitial(
-            new GameProfile(UUID.randomUUID(),"hunter-gap-test-player"),false);
         ServerPlayer player=new ServerPlayer(level.getServer(),level,
-            cookie.gameProfile(),cookie.clientInformation());
+            new GameProfile(UUID.randomUUID(),"hunter-gap-test-player"));
         Connection connection=new Connection(PacketFlow.SERVERBOUND);
         @SuppressWarnings("unused")
         EmbeddedChannel channel=new EmbeddedChannel(connection);
         ServerGamePacketListenerImpl listener=new ServerGamePacketListenerImpl(
-            level.getServer(),connection,player,cookie);
-        var protocol=GameProtocols.SERVERBOUND.bind(
-            RegistryFriendlyByteBuf.decorator(level.getServer().registryAccess()));
-        connection.setupInboundProtocol(protocol,listener);
+            level.getServer(),connection,player);
+        player.connection=listener;
+        connection.setListener(listener);
         player.setGameMode(GameType.SURVIVAL);
         player.setPos(position.getX()+.5,position.getY(),position.getZ()+.5);
         player.setYRot(-90.0F);
