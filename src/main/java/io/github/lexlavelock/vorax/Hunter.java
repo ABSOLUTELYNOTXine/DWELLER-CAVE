@@ -750,6 +750,9 @@ public final class Hunter extends Monster {
             " anchorSupport="+hasSupportAtAnchor()+" headAligned="+aligned+
             " yaw="+getYRot()+" headYaw="+getYHeadRot()+" side="+side()+
             " grade="+grade()+" entry="+entry()+" bracing="+bracing()+
+            " miningBlock="+block+" held="+held+" biteTarget="+biteTarget+
+            " roaming="+(roaming!=null)+" ambush="+ambush+
+            " uprightAfter="+uprightAfter+" landAt="+landAt+
             " jumpCooldown="+Math.max(0,nextObstacleJump-tickCount)+
             " headRequested="+lastHeadRequested+" headAllowed="+lastHeadAllowed+
             " headActual="+lastHeadActual+" headContact="+lastHeadContact+
