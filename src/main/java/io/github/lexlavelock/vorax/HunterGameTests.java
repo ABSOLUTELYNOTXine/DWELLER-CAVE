@@ -833,7 +833,7 @@ public final class HunterGameTests {
             require(hunter.wildlifeTarget()==target,
                 "An ordinary Hunter must select the visible adult cave "+species+" as its committed wildlife target; "+
                 "hunter={phase="+hunter.phase()+", action="+hunter.action()+", pos="+hunter.position()+
-                ", goal="+hunter.goal()+", gaze="+hunter.gazeId()+", lost="+hunter.wildlifeLost()+
+                ", gaze="+hunter.gazeId()+",
                 ", locomotion="+hunter.locomotionDebug()+"}, target={id="+target.getId()+
                 ", pos="+target.position()+", alive="+target.isAlive()+", eligible="+
                 WildlifePrey.eligible(hunter,target)+"}, candidates=["+
