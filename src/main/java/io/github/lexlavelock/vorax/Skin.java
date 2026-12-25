@@ -637,6 +637,7 @@ final class Skin extends EntityRenderer<Hunter> {
         BodyPose.ArticulatedAnchors anchors=m.poseAnchors;
         if(anchors==null)
             throw new IllegalStateException("Hunter render has no authoritative body pose");
+        boolean drawn=false;
         hip=anchors.torso();
         neck=anchors.neck();
         Vec3 spine=anchors.spine();
