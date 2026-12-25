@@ -740,6 +740,36 @@ public final class HunterGameTests {
         }
     }
 
+    private static String wildlifeCandidateDiagnostics(GameTestHelper helper,Hunter hunter){
+        StringBuilder trace=new StringBuilder();
+        var level=helper.getLevel();
+        for(net.minecraft.world.entity.LivingEntity candidate:
+                level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                    hunter.getBoundingBox().inflate(32,12,32),entity->true)){
+            BodyFrame frame=BodyFrame.of(hunter.position(),hunter.side(),hunter.getYRot(),hunter.aim());
+            float relativeHeadYaw=net.minecraft.util.Mth.wrapDegrees(
+                hunter.getYHeadRot()-hunter.getYRot());
+            VisionModel.Zone zone=VisionModel.zone(
+                hunter.getEyePosition(),frame,relativeHeadYaw,candidate.position());
+            boolean eyeClear=Encounter.clear(level,hunter.getEyePosition(),
+                candidate.getEyePosition(),hunter);
+            boolean bodyClear=Encounter.clear(level,hunter.getEyePosition(),
+                candidate.position().add(0,.28,0),hunter);
+            BlockPos floor=new Surface(level).nearFloor(BlockPos.containing(candidate.position()),2);
+            Surface.Route route=floor==null?null:
+                new Surface(level).find(hunter.blockPosition(),floor,false,Math.min(96,Vorax.BUDGET.get()));
+            if(trace.length()>0)trace.append("; ");
+            trace.append(candidate.getId()).append(':').append(candidate.getType())
+                .append('@').append(candidate.position())
+                .append(" eligible=").append(WildlifePrey.eligible(hunter,candidate))
+                .append(" zone=").append(zone)
+                .append(" clear=").append(eyeClear||bodyClear)
+                .append(" floor=").append(floor)
+                .append(" route=").append(route==null?"none":route.reached()+"/"+route.steps().size());
+        }
+        return trace.toString();
+    }
+
     private static <T extends Mob> void verifyWildlifeHunt(GameTestHelper helper,
                                                                EntityType<T> preyType,
                                                                String species){
@@ -801,7 +831,13 @@ public final class HunterGameTests {
 
         helper.runAtTickTime(42,()->{
             require(hunter.wildlifeTarget()==target,
-                "An ordinary Hunter must select the visible adult cave "+species+" as its committed wildlife target.");
+                "An ordinary Hunter must select the visible adult cave "+species+" as its committed wildlife target; "+
+                "hunter={phase="+hunter.phase()+", action="+hunter.action()+", pos="+hunter.position()+
+                ", goal="+hunter.goal()+", gaze="+hunter.gazeId()+", lost="+hunter.wildlifeLost()+
+                ", locomotion="+hunter.locomotionDebug()+"}, target={id="+target.getId()+
+                ", pos="+target.position()+", alive="+target.isAlive()+", eligible="+
+                WildlifePrey.eligible(hunter,target)+"}, candidates=["+
+                wildlifeCandidateDiagnostics(helper,hunter)+"]");
             require(hunter.getTarget()==null,
                 "Wildlife pursuit must not be routed through the player-only Mob target field.");
             require(hunter.gazeId()==target.getId(),
@@ -814,6 +850,8 @@ public final class HunterGameTests {
             require(hunter.getTarget()==null,
                 "Biting wildlife must never enter player capture or execution state.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterTracksAndBitesCave"+species.substring(0,1).toUpperCase()+species.substring(1));
+            hunter.discard();
+            target.discard();
             helper.succeed();
         });
     }
