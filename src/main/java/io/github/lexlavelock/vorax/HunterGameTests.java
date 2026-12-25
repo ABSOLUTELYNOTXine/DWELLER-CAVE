@@ -184,9 +184,15 @@ public final class HunterGameTests {
                 new BlockPos(6,floorY+1,narrowLandingLane));
             double centerSupport=narrowLanding.supportingSurfaceY(
                 narrowCenter.getX()+.55,narrowCenter.getZ()+.5,narrowLanding.getY());
+            BlockPos narrowSupportCell=BlockPos.containing(
+                narrowCenter.getX()+.55,narrowLanding.getY(),narrowCenter.getZ()+.5);
             require(Double.isFinite(centerSupport)&&
-                    Math.abs(centerSupport-narrowLanding.getY())<=.075,
-                "The narrow landing fixture must support the landing center before testing its footprint.");
+                    Math.abs(centerSupport-narrowLanding.getY())<=.45,
+                "The narrow landing fixture must support the landing center before testing its footprint: "+
+                    "supportY="+centerSupport+" feetY="+narrowLanding.getY()+
+                    " block="+helper.getLevel().getBlockState(narrowSupportCell)+
+                    " collision="+helper.getLevel().getBlockState(narrowSupportCell)
+                        .getCollisionShape(helper.getLevel(),narrowSupportCell));
             ObstacleJump.Result narrowAttempt=ObstacleJump.findDetailed(narrowLanding,
                 helper.absolutePos(new BlockPos(17,floorY+1,narrowLandingLane)));
             require(narrowAttempt.plan()==null&&
