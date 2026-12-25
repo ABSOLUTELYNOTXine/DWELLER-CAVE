@@ -16,8 +16,9 @@ import net.minecraft.world.phys.Vec3;
  * derives that point from its actual dimensions and quaternion; no posture-specific
  * contact coordinates are maintained.
  *
- * Contacts influence pose balance only. They never replace Minecraft's root
- * collider or navigation support graph.
+ * Contacts constrain planted IK endpoints and influence pose balance.
+ * A swing-phase endpoint is released back to gait kinematics; contacts never
+ * replace Minecraft's root collider or navigation support graph.
  */
 final class BodySupport {
     private BodySupport(){}

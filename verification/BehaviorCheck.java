@@ -2099,6 +2099,33 @@ public final class BehaviorCheck {
                 "A measured floor contact must constrain its solved "+
                     (probe<2?"foot":"palm")+" endpoint to the exact support-derived pad center.");
         }
+
+        BodyPose.Simulation strideSimulation=new BodyPose.Simulation();
+        BodyPose stride=rest;
+        for(int tick=0;tick<12;tick++){
+            AnatomyPose current=stride.anatomy();
+            java.util.List<BodySupport.Contact> contacts=new java.util.ArrayList<>(2);
+            double centerX=0,centerZ=0;
+            for(int probe=0;probe<2;probe++){
+                AnatomyPose.PartPose pad=current.require(expected[probe]);
+                Vec3 contactPoint=BodySupport.probeSurfacePoint(current,probe);
+                contacts.add(new BodySupport.Contact(probe,contactPoint,
+                    pad.resolvedLocalCenter(),.18));
+                centerX+=contactPoint.x*.5;
+                centerZ+=contactPoint.z*.5;
+            }
+            BodySupport.Sample gaitContacts=new BodySupport.Sample(0b0011,contacts,
+                new Vec3(centerX,0,centerZ));
+            stride=strideSimulation.advance(frame,Hunter.TALL,new Vec3(0,0,.24),
+                0,0,Hunter.IDLE,gaitContacts);
+        }
+        double supportedFootMotion=Math.max(
+            stride.anatomy().require(AnatomyRegion.LEFT_FOOT).resolvedLocalCenter()
+                .distanceTo(restAnatomy.require(AnatomyRegion.LEFT_FOOT).resolvedLocalCenter()),
+            stride.anatomy().require(AnatomyRegion.RIGHT_FOOT).resolvedLocalCenter()
+                .distanceTo(restAnatomy.require(AnatomyRegion.RIGHT_FOOT).resolvedLocalCenter()));
+        require(supportedFootMotion>.04,
+            "A sampled contact must release a foot during swing instead of pinning both feet throughout gait.");
     }
 
     private static void checkBodyPoseSnapshots(){

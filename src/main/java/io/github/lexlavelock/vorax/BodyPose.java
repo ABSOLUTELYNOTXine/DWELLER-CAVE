@@ -318,7 +318,7 @@ final class BodyPose {
                     .add(0,.32*gapFootBlend,0);
             }
             BodySupport.Contact footContact=support.contact(index);
-            if(footContact!=null)foot=footContact.targetCenter();
+            if(footContact!=null&&legLift<.04)foot=footContact.targetCenter();
 
             Vec3 kneePole=legRoot.add(sign*.30,-.36,.55+.12*legSwing);
             AnatomyKinematics.TwoBoneJoint leg=AnatomyKinematics.projectTwoBoneJoint(
@@ -365,7 +365,8 @@ final class BodyPose {
                 hand=hand.add(0,.10, .26);
             }
             BodySupport.Contact handContact=support.contact(index+2);
-            if(handContact!=null)hand=handContact.targetCenter();
+            if(handContact!=null&&action==Hunter.IDLE&&armLift<.04)
+                hand=handContact.targetCenter();
 
             Vec3 elbowPole=shoulder.add(sign*.28,-.48,.46+.08*armSwing);
             AnatomyKinematics.TwoBoneJoint arm=AnatomyKinematics.projectTwoBoneJoint(
