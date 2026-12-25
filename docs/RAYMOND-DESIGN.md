@@ -20,7 +20,7 @@ Raymond is one `Hunter` root entity. `AnatomyPose` supplies 19 primary oriented 
 
 `AnatomyCollision` must sweep actual head-part geometry against voxel collision shapes and resolve the longest safe movement prefix. Non-head primary OBBs, facial details and claws remain soft pose/damage geometry: they are valid hit targets but cannot veto movement because of solid terrain. Only explicitly registered procedural parts attached beneath the skull may opt into hard world collision. No Forge multipart child entities are used.
 
-Vanilla arrows accepted by the head hit resolver are attached in the solved anatomy frame. `AnatomicalArrowAttachments` saves the arrow UUID, region key, local offset and local direction; the synchronized snapshot lets clients follow the current pose. Attached arrows are non-physical while embedded and are released when the parent is removed. This does not create independent body-part damage volumes.
+Vanilla arrows accepted by the anatomical part hit resolver are attached in the solved part frame. `AnatomicalArrowAttachments` saves the arrow UUID, part ID, local offset and local direction; the synchronized snapshot lets clients follow the current pose. Attached arrows are non-physical while embedded and are released when the parent is removed. This does not create independent body-part damage volumes.
 
 The ordinary entity-targeting path, client tracking, fluid behavior and multiplayer interaction still need a connected client/server playtest. A successful server GameTest does not prove those vanilla engine paths.
 
@@ -32,7 +32,7 @@ The head leads gaze and environmental response. When perception is lost, `HeadSe
 
 ## Obstacle-clearing jump
 
-`ObstacleJump` is a grounded locomotion action, separate from combat `Pounce` and elevated drop behavior. It applies only to a simple open floor gap directly ahead, whose width is measured between actual support boundaries and is between 2 and 9 blocks inclusive. It validates supported takeoff/landing and the complete swept path of authoritative head geometry against blocks and fluids. It is not a low-obstacle jump.
+`ObstacleJump` is a grounded locomotion action, separate from combat `Pounce` and elevated drop behavior. It applies only to a simple open floor gap directly ahead, whose width is measured between actual support boundaries and is between 2 and 9 blocks inclusive. It validates supported takeoff, a body-width landing footprint, and the complete swept path of authoritative head geometry (including registered hard head components) against blocks, fluids, unloaded chunks and world-border limits. It is not a low-obstacle jump.
 
 The head must be aligned with the jump direction before launch. The controller keeps the jump action and existing procedural throw pose active during unsupported flight. The flight does not end on a fixed timer or when the head collider happens to touch a wall. It ends only when the body anchor reaches the planned landing surface while descending; only then does the ordinary `LAND` recovery begin.
 
