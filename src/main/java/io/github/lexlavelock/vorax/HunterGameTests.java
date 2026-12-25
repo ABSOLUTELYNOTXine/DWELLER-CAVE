@@ -39,6 +39,35 @@ public final class HunterGameTests {
 
     private record SurfaceRayResult(AnatomyPose.RayHit hit,String trace) {}
 
+    private static Vec3 localCenter(AnatomyPose.PartTransform part){
+        if(part instanceof AnatomyPose.PartPose region)return region.resolvedLocalCenter();
+        if(part instanceof AnatomyPose.DynamicPartPose mesh)return mesh.resolvedLocalCenter();
+        throw new IllegalArgumentException("Unsupported anatomy transform: "+part.id());
+    }
+
+    private static org.joml.Quaternionf localOrientation(AnatomyPose.PartTransform part){
+        if(part instanceof AnatomyPose.PartPose region)return region.localOrientation();
+        if(part instanceof AnatomyPose.DynamicPartPose mesh)return mesh.localOrientation();
+        throw new IllegalArgumentException("Unsupported anatomy transform: "+part.id());
+    }
+
+    private static Vec3 parentRelativeOffset(
+            AnatomyPose pose,AnatomyPose.PartTransform part){
+        AnatomyPose.PartTransform parent=pose.part(part.parentId()).orElseThrow();
+        Vec3 offset=localCenter(part).subtract(localCenter(parent));
+        org.joml.Vector3f local=new org.joml.Vector3f(
+            (float)offset.x,(float)offset.y,(float)offset.z);
+        localOrientation(parent).invert().transform(local);
+        return new Vec3(local.x,local.y,local.z);
+    }
+
+    private static org.joml.Quaternionf parentRelativeOrientation(
+            AnatomyPose pose,AnatomyPose.PartTransform part){
+        AnatomyPose.PartTransform parent=pose.part(part.parentId()).orElseThrow();
+        return localOrientation(parent).invert()
+            .mul(localOrientation(part)).normalize();
+    }
+
     private static SurfaceRayResult nearestSurfaceHit(
             AnatomyPose pose,AnatomyPose.PartTransform part){
         AnatomyGeometry.Shape shape=part.geometry();
@@ -274,7 +303,7 @@ public final class HunterGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapjump.automatic", timeoutTicks = 170)
     public static void hunterAutomaticallyStartsGapJumpDuringHunt(GameTestHelper helper) {
-        int floorY=1;
+        int floorY=40;
         for(int x=0;x<=14;x++){
             for(int z=2;z<=10;z++){
                 if(x<=3||x>=6)
@@ -1493,6 +1522,8 @@ public final class HunterGameTests {
             Hunter restored=new Hunter(Vorax.TYPE.get(),helper.getLevel());
             restored.load(saved);
 
+            require(restored.position().distanceTo(hunter.position())<1.0e-6,
+                "Vanilla entity NBT must restore the Hunter root position before anatomy is evaluated.");
             AnatomyPose before=hunter.anatomyPose();
             AnatomyPose after=restored.anatomyPose();
             require(after.proceduralPartCount()==3,
@@ -1506,10 +1537,15 @@ public final class HunterGameTests {
                         original.hittable()==loaded.hittable()&&
                         original.worldCollidable()==loaded.worldCollidable(),
                     "Entity save/load must preserve model-part identity, geometry, hierarchy and collision policy: "+id);
-                require(original.worldCenter().distanceTo(loaded.worldCenter())<1.0e-6&&
-                        Math.abs(Math.abs(original.worldOrientation().dot(
-                            loaded.worldOrientation()))-1.0)<1.0e-5,
-                    "Entity save/load must preserve the solved parent-relative transform: "+id);
+                Vec3 originalOffset=parentRelativeOffset(before,original);
+                Vec3 loadedOffset=parentRelativeOffset(after,loaded);
+                org.joml.Quaternionf originalRelative=parentRelativeOrientation(before,original);
+                org.joml.Quaternionf loadedRelative=parentRelativeOrientation(after,loaded);
+                require(originalOffset.distanceTo(loadedOffset)<1.0e-6&&
+                        Math.abs(Math.abs(originalRelative.dot(loadedRelative))-1.0)<1.0e-5,
+                    "Entity save/load must preserve the exact parent-local transform for "+id+
+                        ": before="+originalOffset+"/"+originalRelative+
+                        ", after="+loadedOffset+"/"+loadedRelative);
             }
 
             AnatomyPose.DynamicPartPose contact=after.proceduralPart("save_head_contact").orElseThrow();

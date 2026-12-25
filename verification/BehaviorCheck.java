@@ -1096,6 +1096,31 @@ public final class BehaviorCheck {
         }
         require(graph.parts().size()==48,
             "The solved graph must merge 19 primary regions, 15 face meshes, 12 claws, and two runtime details.");
+        java.util.Set<String> canonicalIds=new java.util.LinkedHashSet<>();
+        for(AnatomyModelCatalog.Definition definition:AnatomyModelCatalog.definitions()){
+            require(canonicalIds.add(definition.id()),
+                "The canonical model catalogue must not publish duplicate identities: "+definition.id());
+            AnatomyPose.PartTransform resolved=graph.part(definition.id()).orElse(null);
+            require(resolved!=null,
+                "Every canonical rendered model part must appear in the authoritative pose graph: "+definition.id());
+            require(definition.parentId().equals(resolved.parentId())&&
+                    definition.geometry().equals(resolved.geometry())&&
+                    definition.hittable()==resolved.hittable()&&
+                    definition.worldCollidable()==resolved.worldCollidable(),
+                "The solved graph must preserve the canonical parent, exact geometry and hit/collision policy: "+
+                    definition.id());
+        }
+        require(canonicalIds.size()==46,
+            "The canonical graph must contain nineteen primary regions, fifteen face meshes and twelve claws.");
+        for(AnatomyPartRegistry.Definition definition:registry.definitions().values()){
+            AnatomyPose.PartTransform resolved=graph.part(definition.id()).orElse(null);
+            require(resolved!=null&&definition.parentId().equals(resolved.parentId())&&
+                    definition.geometry().equals(resolved.geometry())&&
+                    definition.hittable()==resolved.hittable()&&
+                    definition.worldCollidable()==resolved.worldCollidable(),
+                "Runtime geometry and collision policy must survive insertion into the unified pose graph: "+
+                    definition.id());
+        }
         require(graph.collisionPartCount()==graph.parts().size(),
             "All graph nodes must use the common broad-phase anatomy bounds.");
 
