@@ -849,8 +849,8 @@ public final class BehaviorCheck {
         AnatomyPose base=BodyPose.rest(frame,Hunter.TALL).anatomy();
         AnatomyPartRegistry registry=new AnatomyPartRegistry();
         AnatomyGeometry.Shape shape=new AnatomyGeometry.Shape(2,2,2);
-        registry.register(new AnatomyPartRegistry.Definition("addon_root","root",shape,
-            new Vec3(4,0,0),new org.joml.Quaternionf(),true,false,0,0));
+        registry.register(new AnatomyPartRegistry.Definition("addon_root","skull",shape,
+            new Vec3(4,0,0),new org.joml.Quaternionf(),true,true,0,0));
         registry.register(new AnatomyPartRegistry.Definition("addon_child","addon_root",shape,
             new Vec3(0,1,0),new org.joml.Quaternionf(),true,false,8,0));
         AnatomyPose extended=base.withProceduralParts(registry);
@@ -858,6 +858,17 @@ public final class BehaviorCheck {
         AnatomyPose.DynamicPartPose child=extended.proceduralPart("addon_child").orElseThrow();
         require(extended.proceduralPartCount()==2,
             "Each procedural mesh component must receive an independent pose and hitbox.");
+        require(!extended.headPathClear(Vec3.ZERO,java.util.List.of(root.worldBounds())),
+            "A world-collidable procedural head component must participate in exact head world collision.");
+        boolean rejectedBodyCollision=false;
+        try{
+            registry.register(new AnatomyPartRegistry.Definition("illegal_body_collider","torso",shape,
+                Vec3.ZERO,new org.joml.Quaternionf(),true,true,16,0));
+        }catch(IllegalArgumentException expected){
+            rejectedBodyCollision=true;
+        }
+        require(rejectedBodyCollision&&registry.get("illegal_body_collider")==null,
+            "A procedural torso collider must be rejected instead of obstructing locomotion.");
         require(child.worldCenter().distanceTo(root.worldCenter().add(0,1,0))<1.0e-6,
             "Nested procedural components must compose their parent transform and local offset.");
         Vec3 direction=frame.right();

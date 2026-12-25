@@ -952,6 +952,26 @@ public final class HunterGameTests {
             }
             require(foundBroadPhaseOnlyCorner,
                 "A broad-phase AABB corner outside the skull OBB must not become a valid skull hit.");
+
+            require(!hunter.canBeCollidedWith(),
+                "The service root AABB must be inert for entity-to-entity collision.");
+            AABB serviceRoot=hunter.getBoundingBox();
+            boolean foundServiceBoxOnlyRay=false;
+            for(int x=0;x<4&&!foundServiceBoxOnlyRay;x++)
+                for(int y=0;y<4&&!foundServiceBoxOnlyRay;y++)
+                    for(int z=0;z<4&&!foundServiceBoxOnlyRay;z++){
+                        Vec3 start=new Vec3(
+                            serviceRoot.minX+.002+(serviceRoot.maxX-serviceRoot.minX-.014)*x/3.0,
+                            serviceRoot.minY+.002+(serviceRoot.maxY-serviceRoot.minY-.014)*y/3.0,
+                            serviceRoot.minZ+.002+(serviceRoot.maxZ-serviceRoot.minZ-.014)*z/3.0);
+                        Vec3 end=start.add(.008,0,0);
+                        if(serviceRoot.contains(start)&&serviceRoot.contains(end)&&
+                            hunter.pickAnatomicalHitbox(start,end).isEmpty())
+                            foundServiceBoxOnlyRay=true;
+                    }
+            require(foundServiceBoxOnlyRay,
+                "A ray intersecting only the service root AABB must not resolve to an anatomical hit.");
+
             LOGGER.info("VORAX_GAMETEST_PASS: hunterUsesTrackedAnatomicalHitboxes");
             helper.succeed();
         });
@@ -1044,6 +1064,63 @@ public final class HunterGameTests {
                 "The animated jaw must publish its server-shared hinge transform.");
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPublishesTwelveLinkedAppendagePoses");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 60)
+    public static void hunterRegistersDynamicAnatomyAtRuntime(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            hunter.registerProceduralAnatomyPart("runtime_head_plate","skull",
+                2,2,2,new Vec3(0,1,0),new org.joml.Quaternionf(),
+                true,true,116,56);
+            hunter.registerProceduralAnatomyPart("runtime_torso_sensor","torso",
+                2,2,2,Vec3.ZERO,new org.joml.Quaternionf(),
+                true,false,120,60);
+
+            AnatomyPose registered=hunter.anatomyPose();
+            AnatomyPose.DynamicPartPose head=registered.proceduralPart("runtime_head_plate").orElseThrow();
+            require(registered.proceduralPartCount()==2,
+                "Server registration must publish an independent pose for each new mesh component.");
+            org.joml.Vector3f worldAxisVector=head.worldOrientation().transform(
+                new org.joml.Vector3f(1,0,0));
+            Vec3 worldAxis=new Vec3(worldAxisVector.x,worldAxisVector.y,worldAxisVector.z).normalize();
+            AnatomyPose.RayHit hit=registered.rayPick(
+                head.worldCenter().subtract(worldAxis.scale(.4)),
+                head.worldCenter().add(worldAxis.scale(.4))).orElse(null);
+            require(hit!=null&&"runtime_head_plate".equals(hit.partId()),
+                "The dynamically registered mesh must receive its own exact ray hitbox.");
+            require(!registered.headPathClear(Vec3.ZERO,java.util.List.of(head.worldBounds())),
+                "A head-attached component marked world-collidable must block head movement.");
+
+            boolean rejectedBodyCollider=false;
+            try{
+                hunter.registerProceduralAnatomyPart("runtime_invalid_body_collider","torso",
+                    2,2,2,Vec3.ZERO,new org.joml.Quaternionf(),true,true,124,56);
+            }catch(IllegalArgumentException expected){
+                rejectedBodyCollider=true;
+            }
+            require(rejectedBodyCollider&&
+                    hunter.anatomyPose().proceduralPart("runtime_invalid_body_collider").isEmpty(),
+                "A procedural torso collider must be rejected instead of changing movement collision.");
+
+            AABB removedBounds=head.worldBounds();
+            require(hunter.unregisterProceduralAnatomyPart("runtime_head_plate"),
+                "A registered runtime component must be removable.");
+            AnatomyPose withoutHeadAddon=hunter.anatomyPose();
+            require(withoutHeadAddon.proceduralPart("runtime_head_plate").isEmpty()&&
+                    withoutHeadAddon.proceduralPartCount()==1,
+                "Unregistering a part must remove its pose and hitbox from the next snapshot.");
+            require(withoutHeadAddon.headPathClear(Vec3.ZERO,java.util.List.of(removedBounds)),
+                "Unregistering a part must remove it from the physical collision immediately.");
+            require(hunter.unregisterProceduralAnatomyPart("runtime_torso_sensor")&&
+                    hunter.anatomyPose().proceduralPartCount()==0,
+                "The remaining dynamic component must also unregister cleanly.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterRegistersDynamicAnatomyAtRuntime");
             helper.succeed();
         });
     }

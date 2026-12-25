@@ -40,6 +40,8 @@ final class AnatomyPartRegistry {
                 throw new IllegalArgumentException("Invalid procedural anatomy geometry or offset");
             if(textureU<0||textureU>127||textureV<0||textureV>63)
                 throw new IllegalArgumentException("Procedural anatomy texture origin is outside the atlas");
+            if(worldCollidable&&geometry.depth()<=0)
+                throw new IllegalArgumentException("A world-collidable anatomy part must have volume");
             localOrientation=normalized(localOrientation);
         }
 
@@ -57,6 +59,7 @@ final class AnatomyPartRegistry {
         if(definitions.containsKey(definition.id()))
             throw new IllegalStateException("Procedural anatomy part already registered: "+definition.id());
         requireParent(definition.parentId());
+        requireHeadCollisionScope(definition);
         definitions.put(definition.id(),definition);
     }
 
@@ -64,6 +67,7 @@ final class AnatomyPartRegistry {
         if(definition==null||!definitions.containsKey(definition.id()))
             throw new IllegalArgumentException("Cannot update an unregistered procedural anatomy part");
         requireParent(definition.parentId());
+        requireHeadCollisionScope(definition);
         String parent=definition.parentId();
         int remaining=definitions.size()+AnatomyRegion.all().size()+1;
         while(!ROOT.equals(parent)&&AnatomyRegion.fromKey(parent)==null&&remaining-->0){
@@ -196,6 +200,24 @@ final class AnatomyPartRegistry {
     private void requireParent(String parent){
         if(!hasParent(parent))
             throw new IllegalArgumentException("Unknown procedural anatomy parent: "+parent);
+    }
+
+    private void requireHeadCollisionScope(Definition definition){
+        if(!definition.worldCollidable())return;
+        String parent=definition.parentId();
+        int remaining=MAX_PARTS+AnatomyRegion.all().size()+1;
+        while(parent!=null&&remaining-->0){
+            AnatomyRegion region=AnatomyRegion.fromKey(parent);
+            if(region!=null){
+                if(region==AnatomyRegion.SKULL||region.isDescendantOf(AnatomyRegion.SKULL))return;
+                break;
+            }
+            Definition ancestor=definitions.get(parent);
+            if(ancestor==null)break;
+            parent=ancestor.parentId();
+        }
+        throw new IllegalArgumentException(
+            "World-collidable procedural anatomy must be attached beneath the skull");
     }
 
     private static boolean containsId(List<Definition> definitions,String id){
