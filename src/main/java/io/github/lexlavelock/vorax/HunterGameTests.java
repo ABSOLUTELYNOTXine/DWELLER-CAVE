@@ -280,8 +280,8 @@ public final class HunterGameTests {
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
         net.minecraft.server.level.ServerPlayer prey=helper.makeMockServerPlayerInLevel();
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
-        prey.moveTo(preyPosition.getX()+.5,preyPosition.getY(),
-            preyPosition.getZ()+.5,-90.0F,0.0F);
+        prey.setPos(preyPosition.getX()+.5,preyPosition.getY(),preyPosition.getZ()+.5);
+        prey.setYRot(-90.0F);
         hunter.setYRot(-90.0F);
         hunter.setYHeadRot(-90.0F);
         hunter.prepare(prey);
