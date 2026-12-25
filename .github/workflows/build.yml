@@ -56,9 +56,9 @@ jobs:
           $gameTestLog = Get-Content -LiteralPath $logPath -Raw
           $successMarkers = @(
             "VORAX_GAMETEST_PASS: gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps",
-            "VORAX_GAMETEST_PASS: gapJumpRejectsGapWithHeadObstruction",
-            "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcrossTwoBlockGap",
-            "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcrossNineBlockGap",
+            "VORAX_GAMETEST_PASS: gapJumpRejectsSolidObstaclesInsteadOfTreatingThemAsPits",
+            "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcross2BlockGap",
+            "VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcross9BlockGap",
             "VORAX_GAMETEST_PASS: glassBreachingRemovesOneBlockPerImpact",
             "VORAX_GAMETEST_PASS: surfaceFlankRouteUsesOnlyCaveOpening",
             "VORAX_GAMETEST_PASS: cornerPeekRejectsBrokenOcclusionAndBlockedEyeGap",
