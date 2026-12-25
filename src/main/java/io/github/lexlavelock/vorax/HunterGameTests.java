@@ -343,8 +343,7 @@ public final class HunterGameTests {
             String diagnostics="An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
                 "phase="+hunter.report()+", target="+hunter.getTarget()+
                 ", position="+hunter.position()+", player="+prey.position()+
-                ", locomotion="+hunter.locomotionDebug()+
-";
+                ", locomotion="+hunter.locomotionDebug();
             helper.getLevel().removePlayerImmediately(
                 prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
             require(startedByAi[0],diagnostics);
