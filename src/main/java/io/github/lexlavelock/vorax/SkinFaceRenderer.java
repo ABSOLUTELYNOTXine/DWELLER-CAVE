@@ -3,7 +3,6 @@ package io.github.lexlavelock.vorax;
 import static io.github.lexlavelock.vorax.SkinMeshes.*;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -11,7 +10,6 @@ import net.minecraft.world.phys.Vec3;
 
 /** Renders facial mesh parts from the same component transforms used by AnatomyPose. */
 final class SkinFaceRenderer {
-    private static final float BRIDGE_SLOPE=(float)Math.atan2(2,6);
     private final Skin skin;
 
     SkinFaceRenderer(Skin skin){
@@ -57,21 +55,20 @@ final class SkinFaceRenderer {
         boolean measure=source==null;
         skin.meshRenderer.fixed(HEAD,measure);
 
+        AnatomyMeshCatalog.Component muzzle=AnatomyMeshCatalog.muzzle();
         skin.matrix.pushPose();
-        skin.matrix.translate(0,-2/12.,7/12.);
-        skin.meshRenderer.fixed(MUZZLE,measure);
+        skin.matrix.translate(muzzle.offsetFromSkull().x,muzzle.offsetFromSkull().y,
+            muzzle.offsetFromSkull().z);
+        skin.matrix.mulPose(muzzle.orientationFromSkull());
+        skin.meshRenderer.fixed(SkinMeshes.mesh(muzzle.geometry()),measure);
         if(Rig.VERIFY&&!measure)motion.rig.snout.set(skin.matrix.last().pose());
         skin.matrix.popPose();
 
         if(!measure)skin.buffer=source.getBuffer(RenderType.entityCutoutNoCull(Skin.HIDE));
         renderGroup(parts,"upper_",measure);
 
-        skin.matrix.pushPose();
-        skin.matrix.translate(0,-1/12.,10/12.);
-        skin.matrix.mulPose(Axis.XP.rotation(BRIDGE_SLOPE));
-        skin.matrix.translate(0,-1/12.,-3.5/12.);
-        skin.meshRenderer.fixed(BRIDGE,measure);
-        skin.matrix.popPose();
+        AnatomyMeshCatalog.Component bridge=AnatomyMeshCatalog.bridge();
+        renderComponent(bridge,measure);
 
         AnatomyMeshCatalog.Component mouth=component(parts,"mouth");
         if(Rig.VERIFY&&!measure){
@@ -87,13 +84,13 @@ final class SkinFaceRenderer {
         if(!measure)skin.buffer=source.getBuffer(RenderType.entityCutoutNoCull(Skin.HIDE));
         renderGroup(parts,"throat_tooth_",measure);
 
+        AnatomyMeshCatalog.Component jaw=AnatomyMeshCatalog.jaw(gape);
+        Vec3 jawOffset=jaw.offsetFromSkull();
         skin.matrix.pushPose();
-        skin.matrix.translate(0,-3/12.,-2/12.);
-        skin.matrix.mulPose(Axis.XP.rotation(gape*.5f));
-        skin.matrix.mulPose(Axis.XP.rotation(gape*.5f));
-        skin.matrix.translate(0,-1/12.,5.5/12.);
+        skin.matrix.translate(jawOffset.x,jawOffset.y,jawOffset.z);
+        skin.matrix.mulPose(jaw.orientationFromSkull());
         if(!measure)skin.buffer=source.getBuffer(RenderType.entitySolid(Skin.HIDE));
-        skin.meshRenderer.fixed(JAW,measure);
+        skin.meshRenderer.fixed(SkinMeshes.mesh(jaw.geometry()),measure);
         if(Rig.VERIFY&&!measure)motion.rig.measuredJaw(skin.matrix.last().pose());
         if(!measure)ClientEffects.lip(hunter,motion,skin.matrix.last().pose());
         skin.matrix.popPose();
