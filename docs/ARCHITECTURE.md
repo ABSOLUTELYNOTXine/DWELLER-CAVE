@@ -216,7 +216,7 @@ The target structure should separate responsibilities without replacing working 
 | Locomotion controller | movement, posture, jump execution | sound asset licensing |
 | Body simulation | head/neck/torso transforms, inertia, limits | renderer-only interpolation |
 | Collision model | 19 primary regions + 15 face parts + 12 claws + registered procedural parts; four primary head OBBs for hard world collision | Forge multipart child entities, root-AABB hit confirmation, or soft-body block blockers |
-| Direct-hit validation | server-side head OBB tests with block occlusion | per-limb / torso target volumes |
+| Direct-hit validation | server-side nearest-part geometry tests with block occlusion | root-AABB hit confirmation or unregistered rendered parts |
 | Soft anatomy constraints | non-blocking neck, torso and appendage pose constraints | world-blocking collision or damage targets |
 | Renderer | client interpolation and mesh presentation | authoritative AI or damage |
 | Audio director | cue selection, cooldowns, subtitles | gait phase calculation |
