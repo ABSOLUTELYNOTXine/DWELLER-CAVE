@@ -765,6 +765,18 @@ public final class Hunter extends Monster {
         return SIZE[body()].makeBoundingBox(position()).inflate(1.5)
             .minmax(anatomyPose().worldBounds());
     }
+    @Override public float getPickRadius(){
+        AABB serviceBounds=getBoundingBox();
+        AABB anatomyBounds=anatomyPose().worldBounds();
+        double required=Math.max(0,Math.max(
+            Math.max(serviceBounds.minX-anatomyBounds.minX,anatomyBounds.maxX-serviceBounds.maxX),
+            Math.max(
+                Math.max(serviceBounds.minY-anatomyBounds.minY,anatomyBounds.maxY-serviceBounds.maxY),
+                Math.max(serviceBounds.minZ-anatomyBounds.minZ,anatomyBounds.maxZ-serviceBounds.maxZ))));
+        float margin=(float)required;
+        if((double)margin<required)margin=Math.nextUp(margin);
+        return Math.max(super.getPickRadius(),margin);
+    }
     @Override public boolean canBeCollidedWith(){return false;}
     @Override public boolean isPickable(){return true;}
     protected SoundEvent getHurtSound(DamageSource s){

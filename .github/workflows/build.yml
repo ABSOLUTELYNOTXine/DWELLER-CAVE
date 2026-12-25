@@ -77,6 +77,7 @@ jobs:
             "VORAX_GAMETEST_PASS: hunterTracksEveryRenderedFaceMeshComponent",
             "VORAX_GAMETEST_PASS: hunterTracksEveryRenderedAppendageClaw",
             "VORAX_GAMETEST_PASS: hunterRegistersDynamicAnatomyAtRuntime",
+            "VORAX_GAMETEST_PASS: hunterPickRadiusCoversEveryAnatomicalPart",
             "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey"
           )
           foreach ($successMarker in $successMarkers) {

@@ -1234,6 +1234,57 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
+    public static void hunterPickRadiusCoversEveryAnatomicalPart(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        helper.runAtTickTime(2,()->{
+            AABB serviceRoot=hunter.getBoundingBox();
+            AABB baseAnatomy=hunter.anatomyPose().worldBounds();
+            float baseMargin=hunter.getPickRadius();
+            AABB baseBroadPhase=serviceRoot.inflate(baseMargin);
+            require(baseBroadPhase.minX<=baseAnatomy.minX&&baseBroadPhase.minY<=baseAnatomy.minY&&
+                    baseBroadPhase.minZ<=baseAnatomy.minZ&&baseBroadPhase.maxX>=baseAnatomy.maxX&&
+                    baseBroadPhase.maxY>=baseAnatomy.maxY&&baseBroadPhase.maxZ>=baseAnatomy.maxZ,
+                "The service root may only act as a broad-phase bound when expanded to contain all normal anatomy.");
+
+            hunter.registerProceduralAnatomyPart("runtime_remote_probe","root",
+                2,2,2,new Vec3(7,0,0),new org.joml.Quaternionf(),
+                true,false,124,60);
+            AnatomyPose expandedPose=hunter.anatomyPose();
+            AnatomyPose.DynamicPartPose probe=expandedPose.proceduralPart("runtime_remote_probe").orElseThrow();
+            AABB expandedAnatomy=expandedPose.worldBounds();
+            float expandedMargin=hunter.getPickRadius();
+            AABB expandedBroadPhase=serviceRoot.inflate(expandedMargin);
+            require(expandedMargin>baseMargin,
+                "Adding a component outside the service root must grow only the derived pick broad phase.");
+            require(expandedBroadPhase.minX<=expandedAnatomy.minX&&
+                    expandedBroadPhase.minY<=expandedAnatomy.minY&&
+                    expandedBroadPhase.minZ<=expandedAnatomy.minZ&&
+                    expandedBroadPhase.maxX>=expandedAnatomy.maxX&&
+                    expandedBroadPhase.maxY>=expandedAnatomy.maxY&&
+                    expandedBroadPhase.maxZ>=expandedAnatomy.maxZ,
+                "The expanded broad phase must contain every runtime component without changing the root box.");
+
+            org.joml.Vector3f axis=probe.worldOrientation().transform(new org.joml.Vector3f(1,0,0));
+            Vec3 direction=new Vec3(axis.x,axis.y,axis.z).normalize();
+            AnatomyPose.RayHit hit=expandedPose.rayPick(
+                probe.worldCenter().subtract(direction.scale(.75)),
+                probe.worldCenter().add(direction.scale(.75))).orElse(null);
+            require(hit!=null&&"runtime_remote_probe".equals(hit.partId()),
+                "A remote dynamic component must remain independently targetable by its actual oriented mesh.");
+
+            require(hunter.unregisterProceduralAnatomyPart("runtime_remote_probe"),
+                "The broad-phase test component must unregister cleanly.");
+            require(hunter.getBoundingBox().equals(serviceRoot)&&
+                    Math.abs(hunter.getPickRadius()-baseMargin)<1.0e-5f,
+                "Removing a runtime component must restore the derived broad phase without resizing the service root.");
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterPickRadiusCoversEveryAnatomicalPart");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.wander", timeoutTicks = 360)
     public static void hunterWandersWithoutPrey(GameTestHelper helper) {
         // Keep every possible radius-3..8 candidate inside the sealed room so
