@@ -2679,10 +2679,7 @@ public final class Hunter extends Monster {
         int highest=Mth.floor(feetY+.001),lowest=Mth.floor(feetY-2.01);
         for(int y=highest;y>=lowest;y--){
             BlockPos pos=new BlockPos(blockX,y,blockZ);
-            if(!level().isInWorldBounds(pos)||!level().hasChunkAt(pos)||
-                !level().getWorldBorder().isWithinBounds(pos))return Double.NaN;
             BlockState state=level().getBlockState(pos);
-            if(!state.getFluidState().isEmpty())continue;
             VoxelShape shape=state.getCollisionShape(level(),pos,CollisionContext.of(this));
             if(shape.isEmpty())continue;
             for(AABB local:shape.toAabbs()){

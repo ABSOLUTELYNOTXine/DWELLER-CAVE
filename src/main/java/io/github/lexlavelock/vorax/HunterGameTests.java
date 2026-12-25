@@ -54,6 +54,12 @@ public final class HunterGameTests {
                 hunter.setOnGround(true);
 
                 BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
+                BlockPos farFloor=helper.absolutePos(new BlockPos(4+width,1,lane));
+                double farSupport=hunter.supportingSurfaceY(farFloor.getX()+.5,farFloor.getZ()+.5,hunter.getY()+.10);
+                LOGGER.info("GAP_TEST width={} start={} destination={} farFloor={} farState={} farSupport={} routeDistance={}",
+                    width,hunter.position(),destination,farFloor,
+                    helper.getBlockState(farFloor),farSupport,
+                    destination.getCenter().subtract(hunter.position()).multiply(1,0,1).horizontalDistance());
                 ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
                 boolean inRange=width>=2&&width<=9;
                 if(inRange){
