@@ -247,7 +247,7 @@ record ObstacleJump(
                                       double apex){
         Vec3 previous=plan.at(0);
         double previousTime=0;
-        AnatomyPose base=hunter.bodyPose().anatomy();
+        AnatomyPose base=hunter.anatomyPose();
         for(double time=.25;time<flightTime;time+=.25){
             Vec3 next=plan.at(time);
             AnatomyPose start=base.translated(previous.subtract(hunter.position()));
@@ -278,7 +278,7 @@ record ObstacleJump(
 
     static boolean clear(Hunter hunter, Vec3 from, Vec3 to) {
         if (hunter == null || from == null || to == null) return false;
-        AnatomyPose startPose = hunter.bodyPose().anatomy()
+        AnatomyPose startPose = hunter.anatomyPose()
             .translated(from.subtract(hunter.position()));
         return AnatomyCollision.headPathClearForMovement(
             hunter.level(), hunter, startPose, to.subtract(from)
