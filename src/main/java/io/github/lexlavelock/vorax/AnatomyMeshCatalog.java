@@ -80,7 +80,7 @@ final class AnatomyMeshCatalog {
                 AnatomyGeometry.LOWER_SIDE,
                 jawOffset.add(rotate(fullJaw,new Vec3(sign*lowerWidth*TEXEL,
                     TEXEL+AnatomyGeometry.LOWER_SIDE.height()*.5,0))),
-                new Quaternionf(fullJaw).rotateY((float)-Math.PI*.5),true,false);
+                new Quaternionf(fullJaw).rotateY((float)(-Math.PI*.5)),true,false);
 
         Quaternionf fringeRotation=new Quaternionf().rotationX((float)fringeAngle);
         Vec3 fringeOffset=jawOffset.add(rotate(fullJaw,
