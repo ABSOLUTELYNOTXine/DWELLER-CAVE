@@ -410,6 +410,7 @@ public final class Hunter extends Monster {
             Vec3 localOffset,org.joml.Quaternionf localOrientation,
             boolean hittable,boolean worldCollidable,int textureU,int textureV){
         requireServerAnatomyMutation();
+        requireAvailableAnatomyId(id);
         proceduralAnatomy.register(new AnatomyPartRegistry.Definition(
             id,parentId,new AnatomyGeometry.Shape(widthTexels,heightTexels,depthTexels),
             localOffset,localOrientation,hittable,worldCollidable,textureU,textureV));
@@ -421,6 +422,7 @@ public final class Hunter extends Monster {
             Vec3 localOffset,org.joml.Quaternionf localOrientation,
             boolean hittable,boolean worldCollidable,int textureU,int textureV){
         requireServerAnatomyMutation();
+        requireAvailableAnatomyId(id);
         proceduralAnatomy.update(new AnatomyPartRegistry.Definition(
             id,parentId,new AnatomyGeometry.Shape(widthTexels,heightTexels,depthTexels),
             localOffset,localOrientation,hittable,worldCollidable,textureU,textureV));
@@ -437,6 +439,11 @@ public final class Hunter extends Monster {
     private void requireServerAnatomyMutation(){
         if(level().isClientSide)
             throw new IllegalStateException("Procedural anatomy is authoritative on the server");
+    }
+
+    private static void requireAvailableAnatomyId(String id){
+        if(AnatomyRegion.fromKey(id)!=null||AnatomyMeshCatalog.isReserved(id))
+            throw new IllegalArgumentException("Anatomy ID is reserved by a built-in model part: "+id);
     }
 
     private void syncProceduralAnatomy(){
