@@ -1451,7 +1451,9 @@ public final class BehaviorCheck {
                 .distanceTo(coupled.head().localCenter());
             require(Math.abs(actualTorsoNeck-expectedTorsoNeck)<1.0e-6&&
                     Math.abs(actualNeckHead-expectedNeckHead)<1.0e-6,
-                "The coupled solver must preserve both authored joint lengths through movement, impacts and support-face changes.");
+                "The coupled solver must preserve both authored joint lengths through movement, impacts and support-face changes; tick="+
+                    tick+" support="+supportFace+" torsoNeck="+actualTorsoNeck+"/"+expectedTorsoNeck+
+                    " neckHead="+actualNeckHead+"/"+expectedNeckHead);
             require(Math.abs(coupled.torso().localOrientation().lengthSquared()-1)<1.0e-5&&
                     Math.abs(coupled.neck().localOrientation().lengthSquared()-1)<1.0e-5&&
                     Math.abs(coupled.head().localOrientation().lengthSquared()-1)<1.0e-5,

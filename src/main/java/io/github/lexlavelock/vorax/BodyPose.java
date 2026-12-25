@@ -777,7 +777,7 @@ final class BodyPose {
             Vec3 torsoNeckDirection=rest.neck.localCenter.subtract(rest.torso.localCenter);
             Vec3 neckHeadDirection=rest.head.localCenter.subtract(rest.neck.localCenter);
 
-            for(int iteration=0;iteration<6;iteration++){
+            for(int iteration=0;iteration<48;iteration++){
                 JointPair torsoNeck=projectJointDistance(torso,neck,torsoNeckLength,
                     TORSO_MASS,NECK_MASS,torsoNeckDirection);
                 torso=torsoNeck.proximal();
@@ -786,6 +786,10 @@ final class BodyPose {
                     NECK_MASS,HEAD_MASS,neckHeadDirection);
                 neck=neckHead.proximal();
                 head=neckHead.distal();
+
+                double torsoError=Math.abs(torso.position().distanceTo(neck.position())-torsoNeckLength);
+                double neckError=Math.abs(neck.position().distanceTo(head.position())-neckHeadLength);
+                if(Math.max(torsoError,neckError)<1.0e-10)break;
             }
 
             torsoOffset=torso.position().subtract(rest.torso.localCenter);
