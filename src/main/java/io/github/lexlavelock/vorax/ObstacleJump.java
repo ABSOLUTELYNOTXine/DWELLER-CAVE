@@ -1,7 +1,6 @@
 package io.github.lexlavelock.vorax;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -118,9 +117,6 @@ record ObstacleJump(
                 ", end=" + gapEnd + ", scanned=" + previousDistance +
                 ", limit=" + scanLimit + ", route=" + routeDistance);
 
-        if (!openFloorGap(hunter, start, direction, gapStart, gapEnd, start.y))
-            return reject("unsupported-interval-is-not-a-clear-open-floor-gap");
-
         double gapWidth = gapEnd - gapStart;
         if (gapWidth < MIN_GAP_WIDTH - .001)
             return reject("gap-narrower-than-two-blocks: " + gapWidth);
@@ -197,34 +193,6 @@ record ObstacleJump(
             return reject("landing-arc-intersects-head-obstruction");
 
         return new Result(plan, "accepted-gap-width-" + gapWidth);
-    }
-
-    private static boolean openFloorGap(Hunter hunter, Vec3 origin, Vec3 direction,
-                                         double gapStart, double gapEnd, double referenceY) {
-        Vec3 lateral = new Vec3(-direction.z, 0, direction.x);
-        double[] offsets = {-.34, 0, .34};
-        double halfWidth = .025;
-        double minY = referenceY - .45;
-        double maxY = referenceY + .20;
-
-        for (double distance = gapStart + SAMPLE_STEP * .5;
-             distance < gapEnd - SAMPLE_STEP * .25;
-             distance += SAMPLE_STEP) {
-            Vec3 center = origin.add(direction.scale(distance));
-            for (double offset : offsets) {
-                Vec3 sample = center.add(lateral.scale(offset));
-                AABB floorCorridor = new AABB(
-                    sample.x - halfWidth, minY, sample.z - halfWidth,
-                    sample.x + halfWidth, maxY, sample.z + halfWidth
-                );
-                if (!WorldCollision.noBlockCollision(hunter.level(), hunter, floorCorridor) ||
-                    hunter.level().containsAnyLiquid(floorCorridor)) return false;
-
-                Support sideSupport = supportAt(hunter, sample, referenceY);
-                if (!sideSupport.loaded || sideSupport.onLevel(referenceY)) return false;
-            }
-        }
-        return true;
     }
 
     private static Support supportAt(Hunter hunter, Vec3 point, double referenceY) {
