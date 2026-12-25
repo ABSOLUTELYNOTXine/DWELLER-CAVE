@@ -2,6 +2,7 @@ package io.github.lexlavelock.vorax;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /** Shared geometry and transforms for independently rendered facial components. */
@@ -51,7 +52,7 @@ final class AnatomyMeshCatalog {
             add(result,sign<0?"upper_left_side_teeth":"upper_right_side_teeth","muzzle",
                 AnatomyGeometry.UPPER_SIDE,
                 muzzle.add(sign*upperWidth*TEXEL,-(TEXEL+AnatomyGeometry.UPPER_SIDE.height()*.5),0),
-                new Quaternionf().rotationY((float)-Math.PI*.5),true,false);
+                new Quaternionf().rotationY((float)(-Math.PI*.5)),true,false);
 
         Quaternionf halfJaw=new Quaternionf().rotationX((float)(gape*.5));
         Vec3 jawPivot=new Vec3(0,-3.0/12.0,-2.0/12.0);
