@@ -13,7 +13,7 @@ The server-authored pose exposes 19 primary anatomical regions: torso, waist, ne
 
 The pose also publishes **15 built-in facial mesh components** and **12 individual claws** as separately addressable mesh parts. Their dimensions and local transforms come from `AnatomyMeshCatalog` and `AnatomyGeometry`; the client renderer consumes the same component descriptions for the facial meshes and claws. The muzzle, bridge and jaw transforms are shared between `SkinFaceRenderer` and `AnatomyPose`. In particular, the jaw hit geometry follows the full articulated hinge angle rather than a half-angle approximation.
 
-A separate server-authoritative `AnatomyPartRegistry` supports runtime procedural-part registration, updates, hierarchical parent transforms, removal (including descendants), persistence, and synchronized pose snapshots. Registered parts declare whether they are hittable and whether they may participate in hard world collision. Hard collision registration is constrained to parts descended from the skull.
+A separate server-authoritative `AnatomyPartRegistry` supports runtime procedural-part registration, updates, hierarchical parent transforms, removal (including descendants), persistence, and synchronized pose snapshots. Registered parts declare whether they are hittable and whether they may participate in hard world collision. Hard collision registration is constrained to parts descended from the skull. Every movement and ballistic-clearance query now consumes the complete `Hunter.anatomyPose()` snapshot, including registered parts; registry updates validate the candidate descendant graph before committing reparent operations.
 
 Ray picking resolves the nearest intersection across primary regions, built-in facial components, claws, and registered procedural parts. Client attack selection uses the anatomical ray rather than treating the vanilla root box as the hit shape. The server independently resolves player melee and projectile hits against the current anatomical pose and checks block occlusion before accepting the damage hit. Accepted hits retain the part ID for hit feedback and arrow attachment.
 
@@ -37,6 +37,6 @@ Particle appearance, density, and interpolation still require a real Forge clien
 
 ## Automated verification
 
-The Forge GameTest suite includes checks for the 19 primary regions, every built-in facial mesh component, all 12 claws, runtime procedural registration/removal, anatomy-derived pick bounds, head-only world collision, soft-torso non-blocking behavior, and the measured gap-jump controller. The current CI workflow requires 24 GameTest markers.
+The Forge GameTest suite includes checks for the 19 primary regions, every built-in facial mesh component, all 12 claws, runtime procedural registration/removal, anatomy-derived pick bounds, head-only world collision, soft-torso non-blocking behavior, and the measured gap-jump controller. The current CI workflow requires 25 GameTest markers, including arrow NBT/pose/removal, nested head-collider reparent protection, and runtime procedural head-collider movement clearance.
 
 A passing server suite does not prove client visual calibration, ordinary remote-player attack selection, multiplayer tracking, fluid/push behavior, or audible balance. Those remain explicit in-game verification tasks.
