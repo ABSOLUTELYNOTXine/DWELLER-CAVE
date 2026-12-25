@@ -68,7 +68,7 @@ public final class HunterGameTests {
         // Load every chunk touched by the fixture before changing blocks.
         // GameTest templates may sit at a chunk edge; writes into an
         // unavailable neighboring chunk are not part of a valid gap fixture.
-        for(int x=0;x<=18;x++)for(int z=1;z<=12;z++)
+        for(int x=0;x<=18;x++)for(int z=1;z<=16;z++)
             helper.getLevel().getChunkAt(helper.absolutePos(new BlockPos(x,floorY,z)));
 
         for(int i=0;i<widths.length;i++){
@@ -105,6 +105,19 @@ public final class HunterGameTests {
                         helper.getLevel().setBlock(world,Blocks.AIR.defaultBlockState(),3);
                     }
         }
+
+        int narrowLandingLane=14;
+        for(int z=narrowLandingLane-1;z<=narrowLandingLane+1;z++){
+            for(int x=0;x<=3;x++)
+                helper.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState());
+            for(int x=4;x<=18;x++)
+                for(int y=floorY-7;y<=floorY;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            for(int x=0;x<=18;x++)
+                for(int y=floorY+1;y<=floorY+7;y++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+        helper.setBlock(new BlockPos(6,floorY,narrowLandingLane),Blocks.CHAIN.defaultBlockState());
 
         helper.runAtTickTime(1,()->{
             for(int i=0;i<widths.length;i++){
@@ -159,6 +172,27 @@ public final class HunterGameTests {
                         width+"-block gap must not trigger a jump: "+attempt.plan());
                 }
             }
+            Hunter narrowLanding=helper.spawn(Vorax.TYPE.get(),
+                new BlockPos(3,floorY+1,narrowLandingLane));
+            narrowLanding.setNoAi(true);
+            narrowLanding.setNoGravity(true);
+            narrowLanding.setYRot(-90.0F);
+            narrowLanding.setYHeadRot(-90.0F);
+            narrowLanding.setOnGround(true);
+            BlockPos narrowCenter=helper.absolutePos(
+                new BlockPos(6,floorY+1,narrowLandingLane));
+            double centerSupport=narrowLanding.supportingSurfaceY(
+                narrowCenter.getX()+.55,narrowCenter.getZ()+.5,narrowLanding.getY());
+            require(Double.isFinite(centerSupport)&&
+                    Math.abs(centerSupport-narrowLanding.getY())<=.075,
+                "The narrow landing fixture must support the landing center before testing its footprint.");
+            ObstacleJump.Result narrowAttempt=ObstacleJump.findDetailed(narrowLanding,
+                helper.absolutePos(new BlockPos(17,floorY+1,narrowLandingLane)));
+            require(narrowAttempt.plan()==null&&
+                    "landing-platform-does-not-support-the-full-footprint".equals(narrowAttempt.rejection()),
+                "A 2-block gap with only a narrow central chain must be rejected by the full-width landing test: "+
+                    narrowAttempt.rejection());
+
             LOGGER.info("VORAX_GAMETEST_PASS: gapJumpPlannerAcceptsOnlyTwoThroughNineBlockOpenGaps");
             helper.succeed();
         });
