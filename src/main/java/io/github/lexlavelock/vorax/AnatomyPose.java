@@ -153,16 +153,24 @@ final class AnatomyPose {
 
     private final BodyFrame frame;
     private final Map<AnatomyRegion,PartPose> regions;
+    private final Map<String,DynamicPartPose> modelParts;
     private final Map<String,DynamicPartPose> proceduralParts;
 
     private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions){
-        this(frame,regions,Map.of());
+        this(frame,regions,Map.of(),Map.of());
     }
 
     private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions,
                         Map<String,DynamicPartPose> proceduralParts){
+        this(frame,regions,Map.of(),proceduralParts);
+    }
+
+    private AnatomyPose(BodyFrame frame,EnumMap<AnatomyRegion,PartPose> regions,
+                        Map<String,DynamicPartPose> modelParts,
+                        Map<String,DynamicPartPose> proceduralParts){
         this.frame=frame;
         this.regions=Map.copyOf(regions);
+        this.modelParts=Map.copyOf(modelParts);
         this.proceduralParts=Map.copyOf(proceduralParts);
     }
 
@@ -202,7 +210,7 @@ final class AnatomyPose {
                 definition.hittable(),definition.worldCollidable(),
                 definition.textureU(),definition.textureV()));
         }
-        return new AnatomyPose(frame,new EnumMap<>(regions),resolved);
+        return new AnatomyPose(frame,new EnumMap<>(regions),modelParts,resolved);
     }
 
     static AnatomyPose fromBodyPose(BodyPose pose){
@@ -269,7 +277,23 @@ final class AnatomyPose {
             addPoint(regions,frame,supportRotation,region,
                 mesh.anchorLocalCenter(),mesh.resolvedLocalCenter(),meshOrientation);
         }
-        return new AnatomyPose(frame,regions);
+        AnatomyPose base=new AnatomyPose(frame,regions);
+        Map<String,DynamicPartPose> modelParts=new LinkedHashMap<>();
+        for(AnatomyMeshCatalog.Component component:AnatomyMeshCatalog.face(
+                pose.jawHinge(),pose.fringeAngle())){
+            Vec3 localCenter=headPivot.add(rotate(skullLocal,component.offsetFromSkull()));
+            Quaternionf localOrientation=new Quaternionf(skullLocal)
+                .mul(component.orientationFromSkull()).normalize();
+            Quaternionf worldOrientation=BodyPose.combineOrientation(
+                supportRotation,localOrientation);
+            DynamicPartPose part=new DynamicPartPose(
+                component.id(),component.parentId(),component.geometry(),localCenter,
+                frame.toWorld(localCenter),localOrientation,worldOrientation,
+                true,false,0,0);
+            if(modelParts.putIfAbsent(component.id(),part)!=null)
+                throw new IllegalStateException("Duplicate built-in anatomy mesh id: "+component.id());
+        }
+        return new AnatomyPose(frame,regions,modelParts,Map.of());
     }
 
     private static void addLink(EnumMap<AnatomyRegion,PartPose> regions,BodyFrame frame,
@@ -324,6 +348,16 @@ final class AnatomyPose {
         return List.copyOf(result);
     }
 
+    List<DynamicPartPose> modelParts(){
+        return List.copyOf(modelParts.values());
+    }
+
+    int modelPartCount(){return modelParts.size();}
+    java.util.Set<String> modelPartIds(){return modelParts.keySet();}
+    Optional<DynamicPartPose> modelPart(String id){
+        return Optional.ofNullable(modelParts.get(id));
+    }
+
     List<DynamicPartPose> proceduralParts(){
         return List.copyOf(proceduralParts.values());
     }
@@ -332,6 +366,10 @@ final class AnatomyPose {
         AABB result=null;
         for(PartPose part:collisionParts())
             result=result==null?part.worldBounds():result.minmax(part.worldBounds());
+        for(DynamicPartPose part:modelParts.values()){
+            AABB bounds=part.worldBounds();
+            result=result==null?bounds:result.minmax(bounds);
+        }
         for(DynamicPartPose part:proceduralParts.values()){
             AABB bounds=part.worldBounds();
             result=result==null?bounds:result.minmax(bounds);
@@ -340,7 +378,7 @@ final class AnatomyPose {
         return result;
     }
 
-    int collisionPartCount(){return collisionParts().size()+proceduralParts.size();}
+    int collisionPartCount(){return collisionParts().size()+modelParts.size()+proceduralParts.size();}
     int proceduralPartCount(){return proceduralParts.size();}
     java.util.Set<String> proceduralPartIds(){return proceduralParts.keySet();}
     Optional<DynamicPartPose> proceduralPart(String id){
@@ -351,6 +389,8 @@ final class AnatomyPose {
         if(id==null)return Optional.empty();
         AnatomyRegion fixed=AnatomyRegion.fromKey(id);
         if(fixed!=null)return Optional.ofNullable(regions.get(fixed));
+        DynamicPartPose detail=modelParts.get(id);
+        if(detail!=null)return Optional.of(detail);
         return Optional.ofNullable(proceduralParts.get(id));
     }
 
@@ -364,10 +404,13 @@ final class AnatomyPose {
                 part.resolvedLocalCenter(),part.worldCenter().add(displacement),
                 part.localOrientation(),part.worldOrientation(),part.geometry()));
         }
+        Map<String,DynamicPartPose> movedModel=new LinkedHashMap<>();
+        for(DynamicPartPose part:modelParts.values())
+            movedModel.put(part.id(),part.translated(displacement));
         Map<String,DynamicPartPose> moved=new LinkedHashMap<>();
         for(DynamicPartPose part:proceduralParts.values())
             moved.put(part.id(),part.translated(displacement));
-        return new AnatomyPose(frame.translated(displacement),translated,moved);
+        return new AnatomyPose(frame.translated(displacement),translated,movedModel,moved);
     }
 
     AnatomyPose rebasedTo(BodyFrame nextFrame){
@@ -391,7 +434,16 @@ final class AnatomyPose {
                 part.resolvedLocalCenter(),center,part.localOrientation(),orientation,
                 part.hittable(),part.worldCollidable(),part.textureU(),part.textureV()));
         }
-        return new AnatomyPose(nextFrame,rebased,moved);
+        Map<String,DynamicPartPose> rebasedModel=new LinkedHashMap<>();
+        for(DynamicPartPose part:modelParts.values()){
+            Vec3 offset=part.worldCenter().subtract(frame.origin());
+            Vec3 center=nextFrame.origin().add(rotate(delta,offset));
+            Quaternionf orientation=new Quaternionf(delta).mul(part.worldOrientation()).normalize();
+            rebasedModel.put(part.id(),new DynamicPartPose(part.id(),part.parentId(),part.geometry(),
+                part.resolvedLocalCenter(),center,part.localOrientation(),orientation,
+                part.hittable(),part.worldCollidable(),part.textureU(),part.textureV()));
+        }
+        return new AnatomyPose(nextFrame,rebased,rebasedModel,moved);
     }
 
     Optional<PartPose> region(AnatomyRegion region){
@@ -583,6 +635,15 @@ final class AnatomyPose {
                 nearest=fraction.getAsDouble();
                 selectedRegion=region;
                 selectedId=region.key();
+            }
+        }
+        for(DynamicPartPose part:modelParts.values()){
+            if(!part.hittable())continue;
+            OptionalDouble fraction=part.intersectionFraction(worldStart,worldEnd);
+            if(fraction.isPresent()&&fraction.getAsDouble()<nearest){
+                nearest=fraction.getAsDouble();
+                selectedRegion=null;
+                selectedId=part.id();
             }
         }
         for(DynamicPartPose part:proceduralParts.values()){
