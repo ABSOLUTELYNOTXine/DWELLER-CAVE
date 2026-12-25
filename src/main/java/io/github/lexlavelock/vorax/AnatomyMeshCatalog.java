@@ -72,10 +72,13 @@ final class AnatomyMeshCatalog {
         if(!Double.isFinite(gape)||gape<0||gape>1.2)
             throw new IllegalArgumentException("Invalid articulated jaw pose");
         Quaternionf fullJaw=new Quaternionf().rotationX((float)gape);
-        Vec3 pivot=new Vec3(0,-3.0/12.0,-2.0/12.0);
         Vec3 jawMeshOffset=new Vec3(0,-1.0/12.0,5.5/12.0);
         return new Component("jaw","skull",AnatomyGeometry.JAW,
-            pivot.add(rotate(fullJaw,jawMeshOffset)),fullJaw,false,false);
+            jawPivot().add(rotate(fullJaw,jawMeshOffset)),fullJaw,false,false);
+    }
+
+    private static Vec3 jawPivot(){
+        return new Vec3(0,-3.0/12.0,-2.0/12.0);
     }
 
     static List<Component> face(double gape,double fringeAngle){
@@ -83,7 +86,7 @@ final class AnatomyMeshCatalog {
             !Double.isFinite(fringeAngle)||fringeAngle<0||fringeAngle>1.55)
             throw new IllegalArgumentException("Invalid articulated face pose");
         ArrayList<Component> result=new ArrayList<>(15);
-        Vec3 muzzle=new Vec3(0,-2.0/12.0,7.0/12.0);
+        Vec3 muzzle=muzzle().offsetFromSkull();
         double upperWidth=2.5+1.0/64.0,lowerWidth=2.5-1.0/64.0;
 
         add(result,"upper_front_teeth","muzzle",AnatomyGeometry.UPPER_FRONT,
@@ -96,7 +99,7 @@ final class AnatomyMeshCatalog {
                 new Quaternionf().rotationY((float)(-Math.PI*.5)),true,false);
 
         Quaternionf halfJaw=new Quaternionf().rotationX((float)(gape*.5));
-        Vec3 jawPivot=new Vec3(0,-3.0/12.0,-2.0/12.0);
+        Vec3 jawPivot=jawPivot();
         Vec3 mouthOffset=jawPivot.add(rotate(halfJaw,new Vec3(0,0,(1+.49*gape)/12.0)));
         add(result,"mouth","skull",AnatomyGeometry.MOUTH,mouthOffset,halfJaw,false,false);
 
@@ -110,8 +113,9 @@ final class AnatomyMeshCatalog {
                 new Quaternionf(halfJaw).mul(radial).mul(toothJoint),true,false);
         }
 
-        Quaternionf fullJaw=new Quaternionf().rotationX((float)gape);
-        Vec3 jawOffset=jawPivot.add(rotate(fullJaw,new Vec3(0,-1.0/12.0,5.5/12.0)));
+        Component jaw=jaw(gape);
+        Quaternionf fullJaw=jaw.orientationFromSkull();
+        Vec3 jawOffset=jaw.offsetFromSkull();
         add(result,"lower_front_teeth","jaw",AnatomyGeometry.LOWER_FRONT,
             jawOffset.add(rotate(fullJaw,new Vec3(0,
                 TEXEL+AnatomyGeometry.LOWER_FRONT.height()*.5,5.5*TEXEL))),
