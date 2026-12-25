@@ -825,6 +825,13 @@ public final class BehaviorCheck {
         require(parentRotatedHead.distanceTo(renderedNeck)>.05&&
                 expectedHead.distanceTo(legacyDoubleApplied)>.005,
             "The regression pose must distinguish a single parent rotation from rotating the already-transformed neck twice");
+        org.joml.Quaternionf expectedOrientation=BodyPose.composeHeadOrientation(
+            tracked.torso().localOrientation(),tracked.neck().localOrientation(),
+            tracked.head().localOrientation());
+        org.joml.Quaternionf anatomyOrientation=tracked.anatomy()
+            .require(AnatomyRegion.SKULL).localOrientation();
+        require(Math.abs(Math.abs(expectedOrientation.dot(anatomyOrientation))-1)<1.0e-5,
+            "The rendered head and skull hitbox must share the same torso-neck-head orientation chain");
     }
 
     private static void checkGapFootfallKinematics(){

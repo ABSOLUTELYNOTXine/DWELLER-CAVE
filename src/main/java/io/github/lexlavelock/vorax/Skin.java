@@ -929,7 +929,9 @@ final class Skin extends EntityRenderer<Hunter> {
             float bitePitch=.22f*(1-align)-.28f*m.openBite+.09f*m.chomp;
             float rollBite=.153f*h.swingSide()*sin(Math.PI*m.hoist)*(1-m.chomp);
             m.head.turn(0,bitePitch,rollBite,dt,false,true,0,0,0,0);
-            skullMatrix.rotation(BodyPose.combineOrientation(m.rotation,m.poseHeadOrientation))
+            org.joml.Quaternionf articulated=BodyPose.composeHeadOrientation(
+                m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation);
+            skullMatrix.rotation(BodyPose.combineOrientation(m.rotation,articulated))
                 .rotateX(bitePitch).rotateZ(rollBite).setTranslation(bx,by,bz);
         }else SkinAttention.face(m,skullMatrix,m.headYaw,chinPitch,true);
         m.inverse.set(skullMatrix);
@@ -949,7 +951,8 @@ final class Skin extends EntityRenderer<Hunter> {
                 }
                 // Keep the synchronized anatomical rotation when clearance
                 // falls back to a conservative axis-aligned skull basis.
-                skullMatrix.rotate(m.poseHeadOrientation);
+                skullMatrix.rotate(BodyPose.composeHeadOrientation(
+                    m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation));
             }
             clearance.beginRigid();
             float fall=attempt>0?1.55f:Mth.lerp(m.slot,.16f-.8f*gape+.095f*run+.045f*sin(t*.23)+.91f*c,1.55f);

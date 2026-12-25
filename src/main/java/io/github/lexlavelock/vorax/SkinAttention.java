@@ -139,7 +139,9 @@ final class SkinAttention {
         }
         m.headTilt=m.head.tilt;
         m.headYaw=m.head.yaw(yaw);
-        head.rotation(BodyPose.combineOrientation(m.rotation,m.poseHeadOrientation))
+        org.joml.Quaternionf articulated=BodyPose.composeHeadOrientation(
+            m.poseTorsoOrientation,m.poseNeckOrientation,m.poseHeadOrientation);
+        head.rotation(BodyPose.combineOrientation(m.rotation,articulated))
             .rotateY(m.headYaw).rotateX(m.head.down(down)).setTranslation(x,y,z);
         // The first pass rotates around the eye line. The fitted translation
         // already includes that offset on subsequent passes.

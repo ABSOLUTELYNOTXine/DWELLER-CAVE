@@ -158,13 +158,13 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapflight.two", timeoutTicks = 110)
     public static void hunterExecutesGapJumpAcrossTwoBlockGap(GameTestHelper helper) {
         executeGapJumpFlight(helper,2);
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 110)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapflight.nine", timeoutTicks = 110)
     public static void hunterExecutesGapJumpAcrossNineBlockGap(GameTestHelper helper) {
         executeGapJumpFlight(helper,9);
     }
@@ -194,7 +194,8 @@ public final class HunterGameTests {
         boolean[] throwWhileAirborne={false},prematureExit={false},landedOnBlock={false};
         StringBuilder startDiagnostics=new StringBuilder();
         double startY=hunter.getY();
-        double farPlatformX=helper.absolutePos(new BlockPos(farStart,2,6)).getX();
+        BlockPos farPlatformCell=helper.absolutePos(new BlockPos(farStart,2,6));
+        double farPlatformX=farPlatformCell.getX();
         double[] highestY={startY},furthestX={hunter.getX()};
         StringBuilder trace=new StringBuilder();
 
@@ -215,7 +216,15 @@ public final class HunterGameTests {
                             .append(" support=").append(supported)
                             .append(" onGround=").append(hunter.onGround())
                             .append(" aligned=").append(aligned)
-                            .append(" planner=").append(candidate.rejection());
+                            .append(" planner=").append(candidate.rejection())
+                            .append(" farPlatform=").append(farPlatformCell)
+                            .append(" farPlatformX=").append(farPlatformX);
+                        if(candidate.plan()!=null)
+                            startDiagnostics.append(" planStart=").append(candidate.plan().start())
+                                .append(" planEnd=").append(candidate.plan().end())
+                                .append(" measuredGap=").append(candidate.plan().gapWidth())
+                                .append(" flightTicks=").append(candidate.plan().flightTime())
+                                .append(" launchVelocity=").append(candidate.plan().launchVelocity());
                     }
                     started[0]=hunter.startObstacleJump(destination);
                 }
@@ -249,6 +258,8 @@ public final class HunterGameTests {
 
         helper.runAtTickTime(48,()->{
             String state="gapWidth="+gapWidth+" position="+hunter.position()+" highestY="+highestY[0]+
+                " farPlatform="+farPlatformCell+" farPlatformX="+farPlatformX+
+                " clearancePastPlatform="+(furthestX[0]-farPlatformX)+
                 " furthestX="+furthestX[0]+" sawJump="+sawJump[0]+
                 " throwWhileAirborne="+throwWhileAirborne[0]+" prematureExit="+prematureExit[0]+
                 " sawLanding="+sawLanding[0]+" landedOnBlock="+landedOnBlock[0]+

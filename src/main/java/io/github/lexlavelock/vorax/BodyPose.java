@@ -149,6 +149,12 @@ final class BodyPose {
             (float)(rotationVector.x/angle),(float)(rotationVector.y/angle),(float)(rotationVector.z/angle));
     }
 
+    static Quaternionf composeHeadOrientation(Quaternionf torso,Quaternionf neck,Quaternionf head){
+        if(torso==null||neck==null||head==null)
+            throw new IllegalArgumentException("Incomplete articulated head orientation");
+        return new Quaternionf(torso).mul(neck).mul(head).normalize();
+    }
+
     /** Compose a segment's root-relative orientation after the support-frame rotation. */
     static Quaternionf combineOrientation(Quaternionf supportFrame,Quaternionf rootRelative){
         return new Quaternionf(supportFrame).mul(rootRelative).normalize();

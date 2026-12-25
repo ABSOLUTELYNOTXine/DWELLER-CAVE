@@ -219,10 +219,11 @@ final class AnatomyPose {
         Vec3 spine=hip.lerp(neckPivot,.36);
 
         Quaternionf torsoLocal=pose.torso().localOrientation();
-        Quaternionf neckJointLocal=new Quaternionf(torsoLocal)
-            .mul(pose.neck().localOrientation()).normalize();
-        Quaternionf skullLocal=new Quaternionf(neckJointLocal)
-            .mul(pose.head().localOrientation()).normalize();
+        Quaternionf neckLocal=pose.neck().localOrientation();
+        Quaternionf headLocal=pose.head().localOrientation();
+        Quaternionf neckJointLocal=new Quaternionf(torsoLocal).mul(neckLocal).normalize();
+        Quaternionf skullLocal=BodyPose.composeHeadOrientation(
+            torsoLocal,neckLocal,headLocal);
 
         EnumMap<AnatomyRegion,PartPose> regions=new EnumMap<>(AnatomyRegion.class);
         addLink(regions,frame,supportRotation,AnatomyRegion.WAIST,hip,hip,spine,torsoLocal);
