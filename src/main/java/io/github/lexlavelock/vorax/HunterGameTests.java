@@ -44,7 +44,7 @@ public final class HunterGameTests {
                 // its footprint. Remove the entire tested gap below the ledge
                 // so underground stone cannot silently bridge the opening.
                 for(int x=4;x<4+width;x++)
-                    for(int y=-3;y<=1;y++)
+                    for(int y=-6;y<=1;y++)
                         helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
                 // The empty GameTest template retains surrounding cave
                 // terrain. Clear the swept head flight corridor so this
@@ -65,6 +65,15 @@ public final class HunterGameTests {
                 hunter.setYHeadRot(-90.0F);
                 hunter.setOnGround(true);
 
+                for(int x=4;x<4+width;x++){
+                    double residualSupport=hunter.supportingSurfaceY(
+                        hunter.getX()+(x-3),hunter.getZ(),hunter.getY());
+                    require(!Double.isFinite(residualSupport),
+                        "The "+width+"-block fixture contains unintended support at local x="+x+
+                        ", lane="+lane+", supportY="+residualSupport+
+                        ", block="+helper.getBlockState(new BlockPos(x,1,lane)));
+                }
+
                 BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
                 ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
                 boolean inRange=width>=2&&width<=9;
@@ -73,7 +82,10 @@ public final class HunterGameTests {
                         width+"-block gap must be jumpable: "+attempt.rejection());
                     require(Math.abs(attempt.plan().gapWidth()-width)<.02,
                         "Measured unsupported distance must equal the actual "+width+
-                            "-block gap: "+attempt.plan().gapWidth());
+                            "-block gap: "+attempt.plan().gapWidth()+
+                            ", takeoff="+attempt.plan().takeoffEdge()+
+                            ", landing="+attempt.plan().landingCell()+
+                            ", planner="+attempt.rejection());
                     require(attempt.plan().flightTime()>=3&&attempt.plan().flightTime()<=24,
                         "The accepted gap needs a finite bounded ballistic flight.");
                     require(attempt.plan().apex()<=1.60&&attempt.plan().apex()>0,
