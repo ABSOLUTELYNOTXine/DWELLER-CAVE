@@ -316,14 +316,17 @@ public final class HunterGameTests {
             }
         }
         sealHuntTestCorridor(helper);
+        BlockPos corridorProbe=helper.absolutePos(new BlockPos(3,floorY+3,7));
+        require(helper.getLevel().getFluidState(corridorProbe).isEmpty(),
+            "The sealed HUNT corridor must not allow boundary fluid to flow into the open chase lane.");
 
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,floorY+1,6));
-        hunter.setTemperament(BehaviorProfile.ORDINARY);
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,floorY+1,6));
         ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
         hunter.setYRot(-90.0F);
         hunter.setYHeadRot(-90.0F);
         hunter.prepare(prey);
+        hunter.setTemperament(BehaviorProfile.ORDINARY);
         hunter.stage(Hunter.Phase.HUNT);
 
         Surface.Route ordinaryRoute=new Surface(helper.getLevel()).find(
@@ -341,14 +344,7 @@ public final class HunterGameTests {
                 "phase="+hunter.report()+", target="+hunter.getTarget()+
                 ", position="+hunter.position()+", player="+prey.position()+
                 ", locomotion="+hunter.locomotionDebug()+
-                ", headClear={loom="+hunter.headSpaceClear(Hunter.LOOM,new Vec3(.01,0,0))+
-                ", tall="+hunter.headSpaceClear(Hunter.TALL,new Vec3(.01,0,0))+
-                ", bent="+hunter.headSpaceClear(Hunter.BENT,new Vec3(.01,0,0))+
-                ", low="+hunter.headSpaceClear(Hunter.LOW,new Vec3(.01,0,0))+"}"+
-                ", traces={loom="+hunter.headClearanceDebug(Hunter.LOOM,new Vec3(.01,0,0))+
-                ", tall="+hunter.headClearanceDebug(Hunter.TALL,new Vec3(.01,0,0))+
-                ", bent="+hunter.headClearanceDebug(Hunter.BENT,new Vec3(.01,0,0))+
-                ", low="+hunter.headClearanceDebug(Hunter.LOW,new Vec3(.01,0,0))+"}";
+";
             helper.getLevel().removePlayerImmediately(
                 prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
             require(startedByAi[0],diagnostics);
@@ -367,9 +363,9 @@ public final class HunterGameTests {
             level.getChunkAt(south);
             for(int y=minY;y<maxY;y++){
                 level.setBlock(new BlockPos(north.getX(),y,north.getZ()),
-                    Blocks.WATER.defaultBlockState(),2);
+                    Blocks.BARRIER.defaultBlockState(),2);
                 level.setBlock(new BlockPos(south.getX(),y,south.getZ()),
-                    Blocks.WATER.defaultBlockState(),2);
+                    Blocks.BARRIER.defaultBlockState(),2);
             }
         }
         for(int z=2;z<=9;z++){
@@ -379,9 +375,9 @@ public final class HunterGameTests {
             level.getChunkAt(east);
             for(int y=minY;y<maxY;y++){
                 level.setBlock(new BlockPos(west.getX(),y,west.getZ()),
-                    Blocks.WATER.defaultBlockState(),2);
+                    Blocks.BARRIER.defaultBlockState(),2);
                 level.setBlock(new BlockPos(east.getX(),y,east.getZ()),
-                    Blocks.WATER.defaultBlockState(),2);
+                    Blocks.BARRIER.defaultBlockState(),2);
             }
         }
     }
