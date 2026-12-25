@@ -43,6 +43,8 @@ final class AnatomyMeshCatalog {
         }
     }
 
+    private static final List<AppendageComponent> APPENDAGE_NAILS=createAppendageNails();
+
     private AnatomyMeshCatalog(){}
 
     static boolean isReserved(String id){
@@ -118,6 +120,10 @@ final class AnatomyMeshCatalog {
     }
 
     static List<AppendageComponent> appendageNails(){
+        return APPENDAGE_NAILS;
+    }
+
+    private static List<AppendageComponent> createAppendageNails(){
         ArrayList<AppendageComponent> result=new ArrayList<>(12);
         Quaternionf nailOrientation=new Quaternionf().rotationX((float)(-Math.PI*.5));
         String[] parents={"left_foot","right_foot","left_palm","right_palm"};

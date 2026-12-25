@@ -96,22 +96,16 @@ final class Skin extends EntityRenderer<Hunter> {
             meshRenderer.fixed(PALM,measure);
             matrix.popPose();
         }else meshRenderer.fixed(FOOT,measure);
-        double front=(hand?PALM.h:FOOT.d)*.5;
-        double top=(hand?PALM.d:FOOT.h)*.5;
-        // One no-cull quad per digit, starting on the upper rim of the
-        // same end face. Local +Y runs back from the tip to the root.
-        matrix.pushPose();
-        matrix.translate(0,top,front);
-        matrix.mulPose(Axis.XP.rotationDegrees(-90));
-        for(int toe=-1;toe<=1;toe++){
-            Part nail=toe==0?CLAW:SHORT_CLAW;
-            double x=hand?(toe==0?(i==2?-.5:.5):1.5*toe):toe;
+        for(AnatomyMeshCatalog.AppendageComponent component:
+                AnatomyMeshCatalog.appendageNails()){
+            if(component.padIndex()!=i)continue;
+            Vec3 offset=component.offsetFromPad();
             matrix.pushPose();
-            matrix.translate(x*TEXEL,-nail.h*.5,0);
-            meshRenderer.fixed(nail,measure);
+            matrix.translate(offset.x,offset.y,offset.z);
+            matrix.mulPose(component.orientationFromPad());
+            meshRenderer.fixed(SkinMeshes.mesh(component.geometry()),measure);
             matrix.popPose();
         }
-        matrix.popPose();
     }
     // All solid and cutout UVs are native integer rectangles. The mesh
     // compiler emits sixteenths, so convert units once at submission.
