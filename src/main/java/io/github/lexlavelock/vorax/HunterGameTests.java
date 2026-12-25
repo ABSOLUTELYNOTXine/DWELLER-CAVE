@@ -56,10 +56,20 @@ public final class HunterGameTests {
                 BlockPos destination=helper.absolutePos(new BlockPos(17,2,lane));
                 BlockPos farFloor=helper.absolutePos(new BlockPos(4+width,1,lane));
                 double farSupport=hunter.supportingSurfaceY(farFloor.getX()+.5,farFloor.getZ()+.5,hunter.getY()+.10);
-                LOGGER.info("GAP_TEST width={} start={} destination={} farFloor={} farState={} farSupport={} routeDistance={}",
+                double[] sampleX={hunter.getX()+.5,hunter.getX()+1.0,
+                    hunter.getX()+4.0,hunter.getX()+8.0,hunter.getX()+9.0,hunter.getX()+9.5};
+                StringBuilder supportTrace=new StringBuilder();
+                for(double x:sampleX){
+                    BlockPos sample=BlockPos.containing(x,hunter.getY()-1.0,hunter.getZ());
+                    supportTrace.append(" x=").append(x)
+                        .append(" block=").append(hunter.level().getBlockState(sample))
+                        .append(" support=").append(hunter.supportingSurfaceY(x,hunter.getZ(),hunter.getY()+.10));
+                }
+                LOGGER.info("GAP_TEST width={} start={} destination={} farFloor={} levelState={} farSupport={} routeDistance={} samples={}",
                     width,hunter.position(),destination,farFloor,
-                    helper.getBlockState(farFloor),farSupport,
-                    destination.getCenter().subtract(hunter.position()).multiply(1,0,1).horizontalDistance());
+                    hunter.level().getBlockState(farFloor),farSupport,
+                    destination.getCenter().subtract(hunter.position()).multiply(1,0,1).horizontalDistance(),
+                    supportTrace);
                 ObstacleJump.Result attempt=ObstacleJump.findDetailed(hunter,destination);
                 boolean inRange=width>=2&&width<=9;
                 if(inRange){

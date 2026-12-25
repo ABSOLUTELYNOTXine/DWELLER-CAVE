@@ -113,7 +113,9 @@ record ObstacleJump(
         }
 
         if (!Double.isFinite(gapStart) || !Double.isFinite(gapEnd))
-            return reject("no-opposite-supported-edge-found");
+            return reject("no-complete-open-gap-found: start=" + gapStart +
+                ", end=" + gapEnd + ", scanned=" + previousDistance +
+                ", limit=" + scanLimit + ", route=" + routeDistance);
 
         double gapWidth = gapEnd - gapStart;
         if (gapWidth < MIN_GAP_WIDTH - .001)
