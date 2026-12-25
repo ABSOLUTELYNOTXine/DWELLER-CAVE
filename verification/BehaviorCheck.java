@@ -402,7 +402,7 @@ public final class BehaviorCheck {
         BodyFrame frame=BodyFrame.of(new Vec3(7,68,-11),net.minecraft.core.Direction.DOWN,19,0);
         AnatomyPartRegistry registry=new AnatomyPartRegistry();
         Vec3 localOffset=new Vec3(.25,.10,.20);
-        org.joml.Quaternionf localRotation=new org.joml.Quaternionf().rotationY(.22);
+        org.joml.Quaternionf localRotation=new org.joml.Quaternionf().rotationY(.22f);
         registry.register(new AnatomyPartRegistry.Definition(
             "follow_head_pose","skull",new AnatomyGeometry.Shape(2,2,2),
             localOffset,localRotation,true,true,116,56));
