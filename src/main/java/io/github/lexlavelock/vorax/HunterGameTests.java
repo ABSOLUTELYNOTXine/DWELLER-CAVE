@@ -177,8 +177,12 @@ public final class HunterGameTests {
         for(int x=farStart;x<=destinationX+2;x++)
             for(int z=2;z<=10;z++)
                 helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+        for(int x=4;x<=destinationX+2;x++)
+            for(int y=2;y<=8;y++)
+                for(int z=2;z<=10;z++)
+                    helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         for(int x=4;x<farStart;x++)
-            for(int y=-3;y<=8;y++)
+            for(int y=-3;y<=1;y++)
                 for(int z=2;z<=10;z++)
                     helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
 
