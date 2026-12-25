@@ -343,7 +343,11 @@ public final class HunterGameTests {
                 ", headClear={loom="+hunter.headSpaceClear(Hunter.LOOM,new Vec3(.01,0,0))+
                 ", tall="+hunter.headSpaceClear(Hunter.TALL,new Vec3(.01,0,0))+
                 ", bent="+hunter.headSpaceClear(Hunter.BENT,new Vec3(.01,0,0))+
-                ", low="+hunter.headSpaceClear(Hunter.LOW,new Vec3(.01,0,0))+"}";
+                ", low="+hunter.headSpaceClear(Hunter.LOW,new Vec3(.01,0,0))+"}"+
+                ", traces={loom="+hunter.headClearanceDebug(Hunter.LOOM,new Vec3(.01,0,0))+
+                ", tall="+hunter.headClearanceDebug(Hunter.TALL,new Vec3(.01,0,0))+
+                ", bent="+hunter.headClearanceDebug(Hunter.BENT,new Vec3(.01,0,0))+
+                ", low="+hunter.headClearanceDebug(Hunter.LOW,new Vec3(.01,0,0))+"}";
             helper.getLevel().removePlayerImmediately(
                 prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
             require(startedByAi[0],diagnostics);
@@ -1163,9 +1167,12 @@ public final class HunterGameTests {
                 "Anatomical parts must remain independent of the non-collidable service root box.");
 
             helper.getLevel().setBlock(bodyBlock[0],Blocks.AIR.defaultBlockState(),3);
-            BlockPos skullBlock=BlockPos.containing(pose.require(AnatomyRegion.SKULL).worldCenter());
+            hunter.setPos(pose.frame().origin().x,pose.frame().origin().y,pose.frame().origin().z);
+            AnatomyPose restoredPose=hunter.anatomyPose();
+            BlockPos skullBlock=BlockPos.containing(
+                restoredPose.require(AnatomyRegion.SKULL).worldCenter());
             helper.getLevel().setBlock(skullBlock,Blocks.STONE.defaultBlockState(),3);
-            require(!hunter.headSpaceClear(Hunter.TALL,pose.frame().forward().scale(.01)),
+            require(!hunter.headSpaceClear(Hunter.TALL,restoredPose.frame().forward().scale(.01)),
                 "Posture fitting must reject a candidate pose when an actual hard head OBB intersects a block.");
             helper.getLevel().setBlock(skullBlock,Blocks.AIR.defaultBlockState(),3);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");

@@ -414,6 +414,17 @@ public final class Hunter extends Monster {
         return AnatomyCollision.headPathClearForMovement(
             level(),this,anatomyPose(candidate),movement);
     }
+    String headClearanceDebug(int posture,Vec3 movement){
+        BodyPose candidate=bodyPose().withPosture(body(),posture);
+        AnatomyPose anatomy=anatomyPose(candidate);
+        AnatomyCollision.Contact contact=AnatomyCollision.firstHeadContact(
+            level(),this,anatomy,anatomy.translated(movement));
+        boolean fluid=AnatomyCollision.headPathIntersectsLiquid(level(),this,anatomy,movement);
+        return "bounds="+anatomy.sweptHeadBounds(movement).orElse(null)+
+            " part="+(contact==null?"none":contact.partId())+
+            " obstacle="+(contact==null?"none":contact.obstacle())+
+            " fluid="+fluid;
+    }
 
     private boolean volumeClear(AABB bounds){
         AABB query=bounds.deflate(.001);
