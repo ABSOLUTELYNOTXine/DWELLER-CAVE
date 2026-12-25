@@ -106,7 +106,6 @@ final class AnatomyCollision {
         }finally{
             entity.noPhysics=previousNoPhysics;
         }
-        if(entity instanceof Hunter hunter)hunter.refreshAnatomyCollisionBox();
         return new Movement(proposed,safe,entity.position().subtract(origin),result.contact());
     }
 

@@ -690,9 +690,13 @@ public final class HunterGameTests {
             AnatomyPose pose=hunter.anatomyPose();
             AnatomyPose.PartPose skull=pose.require(AnatomyRegion.SKULL);
             require(!hunter.isMultipartEntity(),"Raymond must remain one entity without body child entities.");
-            require(hunter.getBoundingBox().equals(pose.worldBounds()),
-                "The root broad-phase AABB must envelope all nineteen independent anatomical OBBs.");
-            require(hunter.isPickable(),"The root must remain pickable.");
+            require(hunter.getBoundingBox().equals(hunter.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(hunter.position())),
+                "The vanilla root box must retain entity dimensions independently of anatomical geometry.");
+            require(!hunter.canBeCollidedWith(),
+                "The service root AABB must not provide entity-to-entity collision.");
+            require(hunter.getBoundingBoxForCulling().intersects(pose.worldBounds()),
+                "The separate culling bounds must still cover the anatomical rig.");
+            require(hunter.isPickable(),"The entity must remain available to exact anatomical hit checks.");
 
             Vec3 forward=pose.frame().forward().normalize();
             Vec3 rayStart=skull.worldCenter().add(forward.scale(1.5));
@@ -735,8 +739,8 @@ public final class HunterGameTests {
             Vec3 full=AnatomyCollision.moveHeadLimited(helper.getLevel(),hunter,clearPose,translation);
             require(full.distanceTo(translation)<1.0e-7,
                 "An unobstructed set of head OBBs must allow full movement.");
-            require(hunter.getBoundingBox().equals(hunter.anatomyPose().worldBounds()),
-                "The broad-phase root box must continue to track the complete anatomy rig.");
+            require(hunter.getBoundingBox().equals(hunter.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(hunter.position())),
+                "Movement must preserve the service root dimensions instead of replacing them with anatomy bounds.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterHeadCollisionUsesSolvedAnatomy");
             helper.succeed();
         });
@@ -810,9 +814,9 @@ public final class HunterGameTests {
                 helper.getLevel(),hunter,pose,translation);
             require(actual.distanceTo(translation)<.002,
                 "The root must move when only non-head anatomy volumes overlap a block.");
-            require(!hunter.isMultipartEntity()&&hunter.getBoundingBox().equals(
-                hunter.anatomyPose().worldBounds()),
-                "All tracked parts must remain inside the root entity's broad-phase envelope.");
+            require(!hunter.isMultipartEntity()&&!hunter.canBeCollidedWith()&&
+                    hunter.getBoundingBox().equals(hunter.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(hunter.position())),
+                "Anatomical parts must remain independent of the non-collidable service root box.");
             LOGGER.info("VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso");
             helper.succeed();
         });
@@ -842,11 +846,10 @@ public final class HunterGameTests {
         helper.runAtTickTime(2,()->{
             hunter.setYRot(37);
             hunter.setYHeadRot(37);
-            hunter.refreshAnatomyCollisionBox();
             AnatomyPose pose=hunter.anatomyPose();
             require(!hunter.isMultipartEntity(),"Hunter must not expose multipart child entities.");
-            require(hunter.getBoundingBox().equals(pose.worldBounds()),
-                "The root AABB must envelope every independently tracked anatomical OBB.");
+            require(hunter.getBoundingBox().equals(hunter.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(hunter.position())),
+                "The service root AABB must preserve the configured entity dimensions.");
             require(pose.collisionPartCount()==AnatomyRegion.all().size(),
                 "Every authored anatomical region must own its own physical OBB.");
 

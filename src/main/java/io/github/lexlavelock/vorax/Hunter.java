@@ -357,7 +357,6 @@ public final class Hunter extends Monster {
     private int obstacleJumpAge,nextObstacleJump,blockedRouteTicks;
     private Vec3 obstacleJumpVelocity=Vec3.ZERO;
     private boolean obstacleJumpLeftGround,obstacleLandingConfirmed;
-    private boolean anatomyColliderReady;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
     private int hiddenTicks,lastEvidence,quietUntil;
     private static final class Exposure { int first,last; }
@@ -386,13 +385,7 @@ public final class Hunter extends Monster {
     public Hunter(EntityType<? extends Hunter> type,Level level){
         super(type,level);
         xpReward=35;
-        anatomyColliderReady=true;
         noPhysics=true;
-        refreshAnatomyCollisionBox();
-    }
-
-    void refreshAnatomyCollisionBox(){
-        if(anatomyColliderReady)setBoundingBox(anatomyPose().worldBounds());
     }
 
     AnatomyPose anatomyPose(){return bodyPose().anatomy();}
@@ -659,8 +652,10 @@ public final class Hunter extends Monster {
     public boolean isPushedByFluid(){return false;}
     public boolean causeFallDamage(float distance,float mult,DamageSource source){return false;}
     @Override public AABB getBoundingBoxForCulling(){
-        return SIZE[body()].makeBoundingBox(position()).inflate(1.5).minmax(getBoundingBox());
+        return SIZE[body()].makeBoundingBox(position()).inflate(1.5)
+            .minmax(anatomyPose().worldBounds());
     }
+    @Override public boolean canBeCollidedWith(){return false;}
     @Override public boolean isPickable(){return true;}
     protected SoundEvent getHurtSound(DamageSource s){
         if(!level().isClientSide&&jump==null&&phase()!=Phase.ROAR)vocal(GROWL);
@@ -899,14 +894,12 @@ public final class Hunter extends Monster {
         if(isAlive()){
             if(!level().isClientSide){
                 updateBodyPose();
-                refreshAnatomyCollisionBox();
                 ServerLevel serverLevel=(ServerLevel)level();
                 anatomicalArrows.tickServer(this,serverLevel);
                 CompoundTag snapshot=anatomicalArrows.snapshot(serverLevel);
                 if(!snapshot.equals(entityData.get(EMBEDDED_ARROWS)))
                     entityData.set(EMBEDDED_ARROWS,snapshot);
             }else{
-                refreshAnatomyCollisionBox();
                 anatomicalArrows.tickClient(this,entityData.get(EMBEDDED_ARROWS));
             }
         }
@@ -2867,7 +2860,6 @@ public final class Hunter extends Monster {
             (body()==LOW||body()==BENT)&&roof(blockPosition())!=0)mark=pullMark();
         if(mark!=pullMark())entityData.set(PULL_MARK,mark);
         resetFallDistance();setDeltaMovement(Vec3.ZERO);intent=Vec3.ZERO;
-        refreshAnatomyCollisionBox();
         if(obstacleJump!=null){
             setOnGround(obstacleLandingConfirmed);
         }else{

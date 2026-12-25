@@ -809,6 +809,20 @@ public final class BehaviorCheck {
             .subtract(rest.neckAnchorLocal());
         require(transformedNeckDelta.distanceTo(offset.neck())>.01,
             "parent-rotated anchor deltas must not be reused as pre-rotation renderer offsets");
+
+        org.joml.Quaternionf torsoOrientation=tracked.torso().localOrientation();
+        org.joml.Quaternionf neckOrientation=tracked.neck().localOrientation();
+        net.minecraft.world.phys.Vec3 renderedNeck=BodyPose.rotateAround(
+            torso,neck,torsoOrientation);
+        net.minecraft.world.phys.Vec3 parentRotatedHead=BodyPose.rotateOffsetFrom(
+            renderedNeck,renderedNeck.add(head.subtract(neck)),torsoOrientation);
+        net.minecraft.world.phys.Vec3 expectedHead=BodyPose.rotateAround(
+            renderedNeck,parentRotatedHead,neckOrientation);
+        net.minecraft.world.phys.Vec3 legacyDoubleApplied=BodyPose.rotateAround(
+            torso,renderedNeck.add(head.subtract(neck)),torsoOrientation);
+        require(parentRotatedHead.distanceTo(renderedNeck)>.05&&
+                expectedHead.distanceTo(legacyDoubleApplied)>.005,
+            "The regression pose must distinguish a single parent rotation from rotating the already-transformed neck twice");
     }
 
     private static void checkBodyPoseSimulation(){

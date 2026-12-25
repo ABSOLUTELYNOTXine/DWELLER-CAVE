@@ -132,10 +132,14 @@ final class BodyPose {
     }
 
     static Vec3 rotateAround(Vec3 pivot,Vec3 point,Quaternionf orientation){
+        return rotateOffsetFrom(pivot,point,orientation);
+    }
+
+    static Vec3 rotateOffsetFrom(Vec3 parent,Vec3 child,Quaternionf parentOrientation){
         org.joml.Vector3f offset=new org.joml.Vector3f(
-            (float)(point.x-pivot.x),(float)(point.y-pivot.y),(float)(point.z-pivot.z));
-        orientation.transform(offset);
-        return pivot.add(offset.x,offset.y,offset.z);
+            (float)(child.x-parent.x),(float)(child.y-parent.y),(float)(child.z-parent.z));
+        parentOrientation.transform(offset);
+        return parent.add(offset.x,offset.y,offset.z);
     }
 
     static Quaternionf orientation(Vec3 rotationVector){
