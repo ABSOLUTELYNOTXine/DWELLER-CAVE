@@ -301,7 +301,7 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapjump.automatic", timeoutTicks = 170)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", batch = "vorax.gapjump.automatic", timeoutTicks = 240)
     public static void hunterAutomaticallyStartsGapJumpDuringHunt(GameTestHelper helper) {
         int floorY=40;
         for(int x=0;x<=14;x++){
@@ -343,8 +343,8 @@ public final class HunterGameTests {
         helper.onEachTick(()->{
             if(hunter.action()==Hunter.OBSTACLE_JUMP)startedByAi[0]=true;
         });
-        helper.runAtTickTime(145,()->{
-            String diagnostics="An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures; "+
+        helper.runAtTickTime(220,()->{
+            String diagnostics="An ordinary HUNT chase must start the ballistic gap action after repeated Surface failures and head-clearance recovery; "+
                 "phase="+hunter.report()+", target="+hunter.getTarget()+
                 ", position="+hunter.position()+", player="+prey.position()+
                 ", locomotion="+hunter.locomotionDebug();
@@ -1837,6 +1837,92 @@ public final class HunterGameTests {
           }finally{
             hunter.discard();
           }
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty",
+        batch = "vorax.shoulder.ai", timeoutTicks = 250)
+    public static void hunterRunsShoulderImpactBeforeStagedDoorMining(GameTestHelper helper){
+        ServerLevel level=helper.getLevel();
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)
+            .set(true,level.getServer());
+        for(int x=0;x<=14;x++)for(int z=1;z<=7;z++){
+            helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
+            for(int y=2;y<=7;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+
+        BlockPos door=new BlockPos(6,2,4);
+        BlockPos preyPosition=helper.absolutePos(new BlockPos(10,2,4));
+        ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,4));
+        hunter.setYRot(-90.0F);
+        hunter.setYHeadRot(-90.0F);
+        hunter.prepare(prey);
+        hunter.setTemperament(BehaviorProfile.ORDINARY);
+
+        net.minecraft.world.level.block.DoorBlock oak=
+            (net.minecraft.world.level.block.DoorBlock)Blocks.OAK_DOOR;
+        net.minecraft.world.level.block.state.BlockState lower=oak.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
+            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.NORTH);
+        helper.setBlock(door,lower);
+        helper.setBlock(door.above(),lower.setValue(
+            net.minecraft.world.level.block.DoorBlock.HALF,
+            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        BlockPos absoluteDoor=helper.absolutePos(door);
+        hunter.stage(Hunter.Phase.HUNT);
+
+        boolean[] sawShoulder={false},sawIntactShoulder={false};
+        boolean[] sawPound={false},sawIntactPound={false},doorBroken={false},playerRemoved={false};
+        int[] poundStarts={0},previousAction={Hunter.IDLE};
+        helper.onEachTick(()->{
+            int action=hunter.action();
+            var state=level.getBlockState(absoluteDoor);
+            boolean closedWoodenDoor=state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock&&
+                !state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN);
+            if(action==Hunter.SHOULDER){
+                sawShoulder[0]=true;
+                sawIntactShoulder[0]|=closedWoodenDoor;
+            }
+            if(action==Hunter.POUND){
+                sawPound[0]=true;
+                sawIntactPound[0]|=closedWoodenDoor;
+                if(previousAction[0]!=Hunter.POUND)poundStarts[0]++;
+            }
+            if(sawPound[0]&&state.isAir()&&level.getBlockState(absoluteDoor.above()).isAir()){
+                doorBroken[0]=true;
+                if(!playerRemoved[0]){
+                    level.removePlayerImmediately(prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                    playerRemoved[0]=true;
+                }
+            }
+            previousAction[0]=action;
+        });
+
+        helper.runAtTickTime(220,()->{
+            String diagnostics="A hidden HUNT target behind a clear wooden door must produce a head-first shoulder impact, "+
+                "then staged POUND actions before the door is removed; sawShoulder="+sawShoulder[0]+
+                ", sawIntactShoulder="+sawIntactShoulder[0]+", sawPound="+sawPound[0]+
+                ", sawIntactPound="+sawIntactPound[0]+", poundStarts="+poundStarts[0]+
+                ", doorBroken="+doorBroken[0]+", report="+hunter.report()+
+                ", locomotion="+hunter.locomotionDebug()+", door="+level.getBlockState(absoluteDoor)+
+                ", upper="+level.getBlockState(absoluteDoor.above())+", player="+prey.position();
+            try{
+                require(sawShoulder[0]&&sawIntactShoulder[0],
+                    "The hunter must visibly enter SHOULDER while the door remains intact: "+diagnostics);
+                require(sawPound[0]&&sawIntactPound[0]&&poundStarts[0]>=2,
+                    "The shoulder contact must hand off to repeated POUND actions without instantly deleting the door: "+diagnostics);
+                require(doorBroken[0],
+                    "The existing staged door strikes must eventually remove both door halves: "+diagnostics);
+                LOGGER.info("VORAX_GAMETEST_PASS: hunterRunsShoulderImpactBeforeStagedDoorMining");
+                helper.succeed();
+            }finally{
+                if(!prey.isRemoved())
+                    level.removePlayerImmediately(prey,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                hunter.discard();
+            }
         });
     }
 
