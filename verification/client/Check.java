@@ -175,7 +175,12 @@ public final class Check {
     public VertexConsumer setUv1(int a,int b){return this;}
     public VertexConsumer setUv2(int a,int b){return this;}
     public VertexConsumer setNormal(float x,float y,float z){return this;}
-    public VertexConsumer normal(float x,float y,float z){return this;}
+    public VertexConsumer vertex(double x,double y,double z){return addVertex((float)x,(float)y,(float)z);}
+    public VertexConsumer color(int r,int g,int b,int a){return setColor(r,g,b,a);}
+    public VertexConsumer uv(float u,float v){return setUv(u,v);}
+    public VertexConsumer overlayCoords(int u,int v){return setUv1(u,v);}
+    public VertexConsumer uv2(int u,int v){return setUv2(u,v);}
+    public VertexConsumer normal(float x,float y,float z){return setNormal(x,y,z);}
     public void defaultColor(int r,int g,int b,int a){}
     public void endVertex(){}
     public void unsetDefaultColor(){}
