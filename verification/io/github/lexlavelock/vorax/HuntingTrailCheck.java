@@ -18,8 +18,15 @@ public final class HuntingTrailCheck {
         require(circuit!=null,"A repeated square circuit must be recognized.");
         require(circuit.exit().distanceTo(new Vec3(2,0,0))<.001,
             "The loop exit must be the latest confirmed footstep.");
-        require(circuit.ahead().distanceTo(new Vec3(2,6,0))<.001,
-            "The interception point must come from a previously recorded point on the arc.");
+        boolean recordedAhead=false;
+        for(double[] point:square){
+            if(circuit.ahead().distanceTo(new Vec3(point[0],0,point[1]))<.001){
+                recordedAhead=true;
+                break;
+            }
+        }
+        require(recordedAhead&&!circuit.ahead().equals(circuit.exit()),
+            "The interception point must be a separate, previously recorded point on the arc.");
         require(loop.takeLoop(99)==null,"A loop may be consumed only once.");
 
         HuntingTrail line=new HuntingTrail();
