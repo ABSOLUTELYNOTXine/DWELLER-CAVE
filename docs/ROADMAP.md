@@ -74,6 +74,7 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Split the monolithic `customServerAiStep` dispatch into explicit priority-action, blocked-window, strike, flee, missing-prey, evidence, and phase handlers without changing decision ownership or order (CI #469).
 - [ ] Extract behavior-phase orchestration into a dedicated module outside `Hunter`.
 - [ ] Separate perception / evidence, movement, combat, and interaction code.
+- [x] Extract delayed player and wildlife visual recognition plus shared per-entity exposure history into `HunterPerception`; preserve existing sight ranges, profile thresholds, separate player/wildlife exposure windows, interruption resets and stale-record expiry with deterministic `BehaviorCheck` coverage.
 - [x] Remove the obsolete Forge child-entity rig and the `MultipartProbe`; keep the production Hunter as one root entity with 19 primary region OBBs, 15 facial component hit shapes, 12 claw hit shapes and registered procedural parts, with head-only hard world collision.
 - [x] Move renderer bootstrap and registration into a thin `VoraxClient` entry point; isolate the procedural entity renderer in `Skin.java`.
 - [x] Extract solved mesh submission / clearance inclusion and eye-quad emission into `SkinMeshRenderer`; it consumes the current `Skin` matrix and buffer and owns no pose state.
