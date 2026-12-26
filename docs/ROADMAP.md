@@ -8,13 +8,13 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Preserve the existing code and resource blobs during the structural move.
 - [x] Record the inherited architecture and its known constraints.
 - [x] Separate the original-code license from third-party asset terms.
-- [ ] Establish a reproducible build result on the current repository head.
+- [x] Establish a reproducible build result on the current repository head. CI #21 passed on HEAD `42e85bc30d28f02caf291a8254cad67d1414a352` (Windows Server 2022 / JDK 21).
 - [ ] Record a clean in-game baseline before changing movement or rendering.
 
 ## 1. Establish a trustworthy baseline
 
-- [ ] Run the Windows Gradle build with JDK 21.
-- [ ] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build`.
+- [x] Run the Windows Gradle build with JDK 21 (CI #21, HEAD `42e85bc`).
+- [x] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build` (CI #21: atlas checks passed, 448 tunnel cases / 71,680 pull steps passed, 23 sound events and 35 clips validated).
 - [ ] Run the registry and pursuit trials described in `DEVELOPMENT.md`.
 - [ ] Test a disposable single-player world and a dedicated-server / multiplayer world.
 - [ ] Capture current behavior for stalking, sound tracking, wall / ceiling traversal, attacks, grabs, feeding, and remains.
