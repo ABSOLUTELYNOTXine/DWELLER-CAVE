@@ -1853,11 +1853,15 @@ public final class HunterGameTests {
         for(int x=0;x<=14;x++)for(int z=2;z<=9;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             for(int y=2;y<=6;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
-            helper.setBlock(new BlockPos(x,7,z),Blocks.BARRIER.defaultBlockState());
+            helper.setBlock(new BlockPos(x,7,z),Blocks.GLASS_PANE.defaultBlockState());
         }
         for(int x=-1;x<=15;x++)for(int y=2;y<=7;y++){
-            helper.setBlock(new BlockPos(x,y,1),Blocks.BARRIER.defaultBlockState());
-            helper.setBlock(new BlockPos(x,y,10),Blocks.BARRIER.defaultBlockState());
+            helper.setBlock(new BlockPos(x,y,1),Blocks.GLASS_PANE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,y,10),Blocks.GLASS_PANE.defaultBlockState());
+        }
+        for(int z=2;z<=9;z++)for(int y=2;y<=7;y++){
+            helper.setBlock(new BlockPos(-1,y,z),Blocks.GLASS_PANE.defaultBlockState());
+            helper.setBlock(new BlockPos(15,y,z),Blocks.GLASS_PANE.defaultBlockState());
         }
         BlockPos door=new BlockPos(6,2,4);
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,2,4));
@@ -1874,7 +1878,7 @@ public final class HunterGameTests {
         // the target behind the obstruction rather than a random hidden guess.
         for(int z=2;z<=9;z++)for(int y=2;y<=6;y++){
             if(z==4&&(y==2||y==3))continue;
-            helper.setBlock(new BlockPos(6,y,z),Blocks.BARRIER.defaultBlockState());
+            helper.setBlock(new BlockPos(6,y,z),Blocks.GLASS_PANE.defaultBlockState());
         }
 
         net.minecraft.world.level.block.DoorBlock oak=
@@ -1888,6 +1892,17 @@ public final class HunterGameTests {
             net.minecraft.world.level.block.DoorBlock.HALF,
             net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         BlockPos absoluteDoor=helper.absolutePos(door);
+        BlockPos westDoorApproach=helper.absolutePos(new BlockPos(5,2,4));
+        int sideSupport=new Surface(level).support(westDoorApproach);
+        require((sideSupport&(1<<Direction.EAST.ordinal()))==0,
+            "Glass-pane enclosure must not provide an east-facing wall attachment for a Surface detour.");
+
+        Surface.Route sealedRoute=new Surface(level).find(
+            hunter.blockPosition(),prey.blockPosition(),false,512);
+        require(!sealedRoute.reached(),
+            "The closed cross-wall must make the prey unreachable to Surface without opening the door: "+
+                sealedRoute.steps());
+
         hunter.stage(Hunter.Phase.HUNT);
 
         boolean[] sawShoulder={false},sawIntactShoulder={false},sawUprightShoulder={false};
