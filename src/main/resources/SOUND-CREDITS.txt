@@ -5,6 +5,7 @@ Only the directly sourced Freesound clips are CC0 1.0, as marked on their pages.
 https://creativecommons.org/publicdomain/zero/1.0/
 Seven additional recordings via Pixabay, credited below under the Pixabay Content License.
 https://pixabay.com/service/license-summary/
+Some Pixabay artist labels include a parenthetical such as `(Freesound)`. This is part of the creator label shown on the Pixabay page; the linked pages and their displayed usage terms remain Pixabay Content License sources.
 Each clip uses one recording. Edits include trimming, mono conversion, fades and gain.
 Time ranges are in seconds. Hashes identify the original Cave Dweller recordings.
 

@@ -62,7 +62,7 @@ The credits identify seven Pixabay source recordings used to make ten clips:
 
 These remain subject to the Pixabay Content License cited in `SOUND-CREDITS.txt`; they are not MIT assets.
 
-**Provenance verification still needed:** `scream0.ogg`, `mutter0.ogg`, and `nearby0.ogg` / `nearby1.ogg` have creator/source labels that include the word `Freesound`, while the linked source URLs in `SOUND-CREDITS.txt` point to Pixabay pages. This may be a naming/credit convention, but it must be reconciled against the actual source pages and applicable license before redistribution. Do not silently assume either platform's license from the parent heading alone.
+**Creator-label clarification:** the linked pages for `scream0.ogg`, `mutter0.ogg`, and `nearby0.ogg` / `nearby1.ogg` are Pixabay pages. Their displayed artist names are `zerokingfull (Freesound)`, `Bananaboatman33 (Freesound)`, and `Zrte (Freesound)` respectively; the parenthetical is part of the creator label, not the source-page domain. Each linked page itself states that the file is free to use under the Pixabay Content License. Keep these files attributed to those creators and Pixabay, not as directly sourced Freesound CC0 clips. See the exact pages: [Monster Roar 02](https://pixabay.com/sound-effects/horror-monster-roar-02-102957/), [Monster Howl](https://pixabay.com/sound-effects/horror-monster-howl-85304/), and [Monster breathing](https://pixabay.com/sound-effects/film-special-effects-monster-breathing-67456/). This clarification does **not** grant rights to the restricted Schizo Cave Dweller recordings listed above.
 
 ## Images and other media
 

@@ -1856,11 +1856,6 @@ public final class HunterGameTests {
             helper.setBlock(new BlockPos(x,y,1),Blocks.STONE.defaultBlockState());
             helper.setBlock(new BlockPos(x,y,10),Blocks.STONE.defaultBlockState());
         }
-        for(int z=2;z<=9;z++)for(int y=2;y<=6;y++){
-            if(z==4&&(y==2||y==3))continue;
-            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
-        }
-
         BlockPos door=new BlockPos(6,2,4);
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,2,4));
         ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
@@ -1870,6 +1865,14 @@ public final class HunterGameTests {
         hunter.setYHeadRot(-90.0F);
         hunter.prepare(prey);
         hunter.setTemperament(BehaviorProfile.ORDINARY);
+
+        // First establish the exact prey position from a real clear sightline.
+        // Only then close the route with the door, so the HUNT memory follows
+        // the target behind the obstruction rather than a random hidden guess.
+        for(int z=2;z<=9;z++)for(int y=2;y<=6;y++){
+            if(z==4&&(y==2||y==3))continue;
+            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
+        }
 
         net.minecraft.world.level.block.DoorBlock oak=
             (net.minecraft.world.level.block.DoorBlock)Blocks.OAK_DOOR;
