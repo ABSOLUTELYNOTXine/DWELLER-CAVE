@@ -1737,6 +1737,9 @@ public final class HunterGameTests {
             for(int y=2;y<=6;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
         }
         BlockPos door=new BlockPos(6,2,4);
+        BlockPos target=new BlockPos(10,2,4);
+        BlockPos absoluteDoor=helper.absolutePos(door);
+        BlockPos absoluteTarget=helper.absolutePos(target);
         net.minecraft.world.level.block.DoorBlock oak=
             (net.minecraft.world.level.block.DoorBlock)Blocks.OAK_DOOR;
         net.minecraft.world.level.block.state.BlockState lower=oak.defaultBlockState()
@@ -1753,8 +1756,8 @@ public final class HunterGameTests {
         helper.runAtTickTime(2,()->{
             var level=helper.getLevel();
             DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(
-                level,hunter,new BlockPos(10,2,4));
-            require(plan!=null&&plan.door().equals(door)&&
+                level,hunter,absoluteTarget);
+            require(plan!=null&&plan.door().equals(absoluteDoor)&&
                 plan.direction().distanceTo(new Vec3(1,0,0))<1.0e-6&&
                 DoorShoulderBreach.runUpValid(plan.runUp(),0),
                 "A straight, clear run-up to a closed wooden door must produce an east-facing shoulder plan.");
@@ -1790,15 +1793,15 @@ public final class HunterGameTests {
                 "A soft torso contact must never count as a shoulder impact.");
 
             helper.setBlock(new BlockPos(5,2,4),Blocks.STONE.defaultBlockState());
-            require(DoorShoulderBreach.find(level,hunter,new BlockPos(10,2,4))==null,
+            require(DoorShoulderBreach.find(level,hunter,absoluteTarget)==null,
                 "A solid block in front of the door must cancel the shoulder plan instead of allowing a blind charge.");
             helper.setBlock(new BlockPos(5,2,4),Blocks.AIR.defaultBlockState());
 
             helper.setBlock(door,lower.setValue(net.minecraft.world.level.block.DoorBlock.OPEN,true));
-            require(DoorShoulderBreach.find(level,hunter,new BlockPos(10,2,4))==null,
+            require(DoorShoulderBreach.find(level,hunter,absoluteTarget)==null,
                 "An already-open door must not receive a shoulder charge.");
             helper.setBlock(door,Blocks.IRON_DOOR.defaultBlockState());
-            require(DoorShoulderBreach.find(level,hunter,new BlockPos(10,2,4))==null,
+            require(DoorShoulderBreach.find(level,hunter,absoluteTarget)==null,
                 "An iron door must remain outside the shoulder-breach and wooden mining behavior.");
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPlansShoulderImpactOnlyForAlignedClosedWoodenDoors");
