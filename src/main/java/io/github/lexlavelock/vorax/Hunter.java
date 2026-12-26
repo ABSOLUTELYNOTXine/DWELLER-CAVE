@@ -2132,7 +2132,13 @@ public final class Hunter extends Monster {
         if(toward.lengthSqr()<.0001)return;
         double pace=switch(move){case RAKE->.13;case MAUL->.22;case REEL->hookPace;default->.26;};
         double step=Math.min(Math.min(spare,toward.length()-BUFFER),Math.min(stepLeft,pace));
-        if(step>.002&&groundedStep(toward.normalize().scale(step)))stepLeft-=step;
+        if(step>.002){
+            Vec3 motion=toward.normalize().scale(step);
+            if(space(getBoundingBox().expandTowards(motion))){
+                intent=motion;
+                stepLeft-=step;
+            }
+        }
     }
     private void advanceStrike(){
         if(!upright()){act(IDLE,0);strikeTarget=null;return;}

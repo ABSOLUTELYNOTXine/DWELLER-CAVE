@@ -866,7 +866,12 @@ public final class Check {
         if(rng.nextInt(4)==variant){
             h.getRandom().setSeed(seed);
             call(h,"attack");
-            String actual=String.valueOf(field(field(h,"choice"),"style"));
+            Object selected=field(h,"choice");
+            if(selected==null){
+                check(h.action()!=Hunter.HOLD,"unsafe throw lane declines the grab instead of substituting a slam");
+                field(h,"attackAt",9999);return;
+            }
+            String actual=String.valueOf(field(selected,"style"));
             String expected=new String[]{"WALL","ARC","LEFT","RIGHT"}[variant];
             check(h.action()==Hunter.HOLD&&expected.equals(actual),"space permits "+expected+" selected "+actual);
             field(h,"attackAt",9999);return;
@@ -1908,6 +1913,11 @@ public final class Check {
         }
         if(dt==15&&n>0)call(h,"beginStrike",n==1?Hunter.RAKE:Hunter.MAUL);
         if(dt==16&&n==0)teleport(.5,5.75,180,0);
+        if(dt==17&&n==0){
+            check((double)field(h,"recedingSpeed")>.18,"nine-tick radial sample identifies a retreating target");
+            field(h,"lastStrike",Hunter.SWIPE);
+            check((int)call(h,"selectStrike")==Hunter.REEL,"retreating target selects the hook before a random draw");
+        }
         if(dt==28&&n==1)teleport(1.62,2.08,180,0);
         if(dt==25&&n==2)fill(0,0,1,0,4,1,Blocks.DEEPSLATE);
         if(dt==46){
