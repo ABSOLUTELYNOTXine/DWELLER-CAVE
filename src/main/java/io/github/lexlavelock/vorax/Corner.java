@@ -77,6 +77,105 @@ record Corner(BlockPos feet, Direction forward, int side) {
             && s.open(open.relative(forward).above())&&s.open(open.relative(forward).above(2));
     }
 
+    record Crossing(BlockPos recess,BlockPos lip,Surface.Route enter,Surface.Route leave){}
+
+    private static boolean standing(Surface surface,BlockPos feet,Vec3 eyes,Hunter hunter){
+        if(feet==null||!surface.floor(feet)||surface.level.canSeeSky(feet)
+            ||!surface.open(feet.above())||!surface.open(feet.above(2))
+            ||hunter.body()==Hunter.LOOM&&!surface.open(feet.above(3)))return false;
+        Vec3 point=Vec3.atBottomCenterOf(feet);
+        double gap=point.add(0,1.5,0).distanceToSqr(eyes);
+        return gap>=12.2*12.2&&gap<=22*22;
+    }
+
+    static Crossing crossing(Hunter hunter,Surface surface,Vec3 eyes,Vec3 look,Vec3 motion,int bias){
+        BlockPos start=surface.nearFloor(hunter.blockPosition(),1);
+        if(start==null||!surface.floor(start))return null;
+        Vec3 toward=eyes.subtract(hunter.position());
+        Direction back=Direction.getNearest(-toward.x,0,-toward.z);
+        if(!back.getAxis().isHorizontal())return null;
+        Direction first=back.getClockWise();
+        double pace=motion.x*first.getStepX()+motion.z*first.getStepZ();
+        if(Math.abs(pace)>.066?pace<0:bias<0)first=first.getOpposite();
+        double best=Double.NEGATIVE_INFINITY;
+        Crossing result=null;
+        int rays=32;
+        int headCells=hunter.body()==Hunter.LOOM?3:2;
+
+        for(int hand=0;hand<2;hand++){
+            Direction side=hand==0?first:first.getOpposite();
+            var lead=new java.util.ArrayDeque<BlockPos>();
+            lead.add(start);
+            for(int depth=0;depth<=2&&rays>=5;depth++){
+                if(depth>0){
+                    BlockPos farther=surface.move(lead.getLast(),back,headCells);
+                    if(!standing(surface,farther,eyes,hunter))break;
+                    lead.addLast(farther);
+                }
+                BlockPos at=lead.getLast();
+                var trail=new java.util.ArrayDeque<BlockPos>(lead);
+                int veil=0;
+                boolean obstructed=false;
+                for(int i=1;i<=9&&rays>=4;i++){
+                    at=surface.move(at,side,headCells);
+                    if(!standing(surface,at,eyes,hunter)
+                        ||surface.level.getBrightness(LightLayer.BLOCK,at)>9){
+                        obstructed=true;
+                        break;
+                    }
+                    trail.addLast(at);
+                    Vec3 foot=Vec3.atBottomCenterOf(at);
+                    Vec3 head=foot.add(0,hunter.body()==Hunter.LOOM?3.42:2.44,0);
+                    rays--;
+                    boolean seen=Encounter.clear(surface.level,head,eyes,hunter);
+                    if(!seen){
+                        rays--;
+                        if(!Encounter.clear(surface.level,foot.add(0,1.28,0),eyes,hunter)){
+                            veil++;
+                            continue;
+                        }
+                    }
+                    if(seen&&veil>=2&&i>=4){
+                        int extra=0;
+                        if(!Encounter.clear(surface.level,head.relative(side,-.43),eyes,hunter)){
+                            BlockPos lip=surface.move(at,side,headCells);
+                            if(!standing(surface,lip,eyes,hunter)
+                                ||surface.level.getBrightness(LightLayer.BLOCK,lip)>9)break;
+                            Vec3 lipHead=Vec3.atBottomCenterOf(lip)
+                                .add(0,hunter.body()==Hunter.LOOM?3.42:2.44,0);
+                            rays-=2;
+                            if(!Encounter.clear(surface.level,lipHead.relative(side,-.29),eyes,hunter))break;
+                            trail.addLast(lip);at=lip;extra=1;
+                        }else rays--;
+
+                        double front=look.dot(head.subtract(eyes).normalize());
+                        double score=2*Math.min(4,veil)-.6*(i+depth)
+                            -surface.level.getBrightness(LightLayer.BLOCK,at)*1.12
+                            -Math.max(0,front-.45)*5+(hand==0?(Math.abs(pace)>.066?4:1.25):0);
+                        if(score>best){
+                            var finish=new java.util.ArrayDeque<BlockPos>();
+                            int count=1+extra+veil/2;
+                            for(int n=0;n<count;n++)finish.addFirst(trail.removeLast());
+                            BlockPos recess=trail.getLast();
+                            finish.addFirst(recess);
+                            Surface.Route enter=surface.alongGround(trail);
+                            Surface.Route leave=surface.alongGround(finish);
+                            if(enter.reached()&&leave.reached()&&!enter.steps().isEmpty()
+                                &&!leave.steps().isEmpty()&&enter.steps().size()<=10&&leave.steps().size()<=10){
+                                best=score;
+                                result=new Crossing(recess,at,enter,leave);
+                            }
+                        }
+                        break;
+                    }
+                    veil=0;
+                }
+                if(!obstructed)break;
+            }
+        }
+        return result;
+    }
+
     // Called only on a change of stalking destination. The 13 x 13 neighborhood
     // uses cached block masks. Ray-check at most ten plausible edges.
     static Corner find(Hunter h,Surface s,Vec3 anchor,BlockPos previous,int orbit,boolean uncertain){

@@ -73,6 +73,40 @@ public final class Surface {
         }
         return null;
     }
+    BlockPos move(BlockPos from,Direction direction,int headCells){
+        BlockPos next=from.relative(direction);
+        if(!floor(next)){
+            if(cell(next)==SOLID&&open(from.above())&&floor(next.above()))next=next.above();
+            else if(open(next)&&floor(next.below()))next=next.below();
+            else return null;
+        }
+        if(Math.abs(next.getY()-from.getY())>1)return null;
+        if(!open(next.above())||headCells>=2&&!open(next.above(2))
+            ||headCells>=3&&!open(next.above(3)))return null;
+        return next;
+    }
+
+    Route alongGround(ArrayDeque<BlockPos> cells){
+        if(cells==null||cells.size()<2)return new Route(new ArrayDeque<>(),false,0,0);
+        var iterator=cells.iterator();
+        BlockPos previous=iterator.next();
+        var steps=new ArrayDeque<Step>();
+        double cost=0;
+        while(iterator.hasNext()){
+            BlockPos next=iterator.next();
+            int dx=next.getX()-previous.getX(),dz=next.getZ()-previous.getZ();
+            if(Math.abs(dx)+Math.abs(dz)!=1||Math.abs(next.getY()-previous.getY())>1)
+                return new Route(new ArrayDeque<>(),false,Double.POSITIVE_INFINITY,0);
+            Direction direction=Direction.fromDelta(dx,0,dz);
+            if(direction==null)return new Route(new ArrayDeque<>(),false,Double.POSITIVE_INFINITY,0);
+            int grade=next.getY()>previous.getY()?1:next.getY()<previous.getY()?-1:0;
+            steps.addLast(new Step(next,Direction.DOWN,grade));
+            cost+=grade==0?1:1.9;
+            previous=next;
+        }
+        return new Route(steps,true,cost,0);
+    }
+
     static Direction face(int mask,Direction last,boolean spider){
         // Walking next to a wall is still a floor route. Mount the face
         // at the first unsupported cell of the climb.

@@ -331,6 +331,11 @@ public final class Hunter extends Monster {
     private BlockPos turnBack;
     private int reverseAt,reverseUntil;
     private long trailContactAt=-1;
+    private Corner.Crossing crossing;
+    private Vec3 crossingFrom;
+    private int crossUntil,stillUntil,crossWait,listenAcross,nextCrossing;
+    private long crossingSound=-1;
+    private boolean emerging;
     private BlockPos goal,planned,ambush,block;
     private BlockState barricade;
     private int strikes,nextHit;
@@ -442,6 +447,7 @@ public final class Hunter extends Monster {
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
         blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;cornerHideNoiseAt=-1;cornerHideGap=0;
         releasePost();postHiddenUntil=0;
+        dropCrossing();nextCrossing=0;
         closeTicks=stationary=lastStrike=lastClaw=0;anchor=null;
         resetRecedingSamples();prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
@@ -1527,6 +1533,99 @@ public final class Hunter extends Monster {
         return phaseAge>=watchFor&&lost==0&&stable()&&
             (gap<=14||phaseAge>=watchFor+65);
     }
+    private void dropCrossing(){
+        crossing=null;crossingFrom=null;crossUntil=stillUntil=crossWait=listenAcross=0;
+        crossingSound=-1;emerging=false;
+        if(action()==LISTEN)act(IDLE,0);
+        clearPath();goal=null;connected=false;
+        nextChoice=tickCount+5;
+    }
+
+    // Slip behind a real obstruction after the player stops watching.
+    // Both halves of the route are traced through validated ground cells.
+    private boolean passBehind(ServerLevel level,double gap,boolean caught){
+        if(listenAcross!=0){
+            if(tickCount<listenAcross&&!visible&&heardAt==crossingSound&&action()==LISTEN){
+                face(lastKnown);
+                return true;
+            }
+            listenAcross=0;
+            if(action()==LISTEN)act(IDLE,0);
+        }
+        if(crossing==null){
+            double gaze=prey.getLookAngle().dot(position().subtract(prey.position()).normalize());
+            if(!visible||caught||tickCount<nextCrossing||gap<12.65||gap>19.75
+                ||corner!=null||blindCorner!=null||post!=null||roaming!=null||closing||exit!=null
+                ||block!=null||ambush!=null||!stable()||!upright()||action()!=IDLE
+                ||Wading.swimming(prey)||gaze>-.20||tickCount<nextChoice
+                ||observing<65||openingTicks>18||tickCount<withdrawUntil)return false;
+            crossing=Corner.crossing(this,new Surface(level),prey.getEyePosition(),
+                prey.getLookAngle(),prey.getDeltaMovement(),orbit);
+            if(crossing==null)return false;
+            clearPath();cling=false;unreachable=0;
+            crossingFrom=lastKnown;
+            crossingSound=heardAt;
+            crossUntil=tickCount+137;
+            nextCrossing=tickCount+240+random.nextInt(141);
+            crossWait=prey.isSprinting()?4+random.nextInt(6):
+                12+random.nextInt(15)+(observing>watchFor?8:0);
+            stillUntil=0;emerging=false;
+            goal=planned=crossing.recess();
+            path=crossing.enter().steps();
+            connected=true;
+        }
+
+        if(caught||gap<11.6||tickCount>=crossUntil||!connected||unreachable>0
+            ||crossingFrom==null||crossingFrom.distanceToSqr(lastKnown)>16
+            ||visible&&Wading.swimming(prey)){
+            dropCrossing();
+            return false;
+        }
+
+        Vec3 destination=Vec3.atBottomCenterOf(goal);
+        if(position().distanceToSqr(destination)>.046||!stable()){
+            if(edge==null&&path.isEmpty()){
+                dropCrossing();
+                return false;
+            }
+            nextPlan=crossUntil;
+            walk(emerging?.131:.169);
+            return true;
+        }
+
+        face(lastKnown);
+        if(emerging){
+            BlockPos lip=crossing.lip();
+            dropCrossing();
+            lastCorner=lip;
+            nextCover=nextChoice=tickCount+24;
+            if(!visible&&heardAt==crossingSound&&action()==IDLE){
+                attention=lastKnown;entityData.set(EAR,orbit);act(LISTEN,19);
+                listenAcross=tickCount+19;
+            }else{
+                pauseUntil=tickCount+29+random.nextInt(30);
+            }
+            return true;
+        }
+
+        if(stillUntil==0){
+            stillUntil=tickCount+crossWait;
+            if(crossWait>=12&&!visible){
+                attention=lastKnown;entityData.set(EAR,orbit);act(LISTEN,crossWait);
+            }
+        }
+        // Keep the old clue while hidden. New footsteps update lastKnown and
+        // invalidate the crossing before an outdated route can be used.
+        if(!visible&&tickCount<stillUntil&&heardAt==crossingSound)return true;
+        if(action()==LISTEN)act(IDLE,0);
+        clearPath();
+        emerging=true;
+        path=crossing.leave().steps();
+        goal=planned=crossing.lip();
+        connected=true;
+        return true;
+    }
+
     private void stalk(ServerLevel level,double gap){
         if(corner!=null&&peekSide()!=0&&visible&&gap<=STARE_RANGE&&!provoked){
             hideAtCorner();
@@ -1572,6 +1671,7 @@ public final class Hunter extends Monster {
         if(corner==null&&post==null)eyeTicks=0;
         if(watchCorner(gap))return;
         if(post!=null&&watchPost(gap))return;
+        if(passBehind(level,gap,caught))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
         }
@@ -1869,7 +1969,7 @@ public final class Hunter extends Monster {
                 }
             }
         }
-        if(phase()==Phase.STALK&&!closing&&roaming==null&&Vec3.atBottomCenterOf(edge.pos()).distanceToSqr(lastKnown)<11.55*11.55&&
+        if(phase()==Phase.STALK&&crossing==null&&!closing&&roaming==null&&Vec3.atBottomCenterOf(edge.pos()).distanceToSqr(lastKnown)<11.55*11.55&&
            Vec3.atBottomCenterOf(edge.pos()).distanceToSqr(lastKnown)<position().distanceToSqr(lastKnown)){
             clearPath();goal=null;nextChoice=Math.min(nextChoice,tickCount+13);
             if(corner!=null)tuckAway();

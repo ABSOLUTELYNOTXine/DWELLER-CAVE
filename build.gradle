@@ -88,6 +88,14 @@ def verifyWatchPosts = tasks.register('checkWatchPosts', JavaExec) {
     mainClass = 'io.github.lexlavelock.vorax.WatchPostCheck'
 }
 
+def verifyCrossings = tasks.register('checkCrossings', JavaExec) {
+    group = 'verification'
+    description = 'Check screened crossing path reconstruction and route integrity.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.lexlavelock.vorax.CrossingCheck'
+}
+
 def verifyWading = tasks.register('checkWading', JavaExec) {
     group = 'verification'
     description = 'Check shallow-water tread thresholds.'
@@ -140,4 +148,4 @@ def verifyAudio = tasks.register('checkSounds') {
         }
     }
 }
-tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifyCornerGeometry, verifyWatchPosts, verifyWading, verifyHuntingTrail, verifySoundEmitters, tasks.named('checkClientHarness') }
+tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifyCornerGeometry, verifyWatchPosts, verifyWading, verifyHuntingTrail, verifyCrossings, verifySoundEmitters, tasks.named('checkClientHarness') }

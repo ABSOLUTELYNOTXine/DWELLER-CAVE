@@ -89,3 +89,7 @@ The loop interception records only actual movement footsteps. It validates a two
 - `checkWading` verifies the supported-depth boundary for shallow-water movement. Actual fluid and collision-volume behavior still needs the disposable in-game water trial.
 
 The pathfinder, movement sweep, and target-state decisions share one wading classifier. Water is passable only when the actual fluid height fits on a supported tread; deeper water, bubbles, hazardous floors, and unbounded fluid volumes remain blocked.
+
+- `checkCrossings` verifies that a screened two-part path preserves each verified floor cell and rejects discontinuous shortcuts.
+
+The 1.2 through-gap ambush scans real sight occlusion from both sides of a narrow pillar, constructs separate entrance and exit routes from validated floor cells, pauses in the screened recess, then emerges on the far side. A fresh sighting, changed target clue, lost route, or timeout cancels it.
