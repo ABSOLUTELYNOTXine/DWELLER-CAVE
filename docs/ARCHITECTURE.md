@@ -117,7 +117,7 @@ Support the planted-hand / tunnel-pull presentation and movement geometry. Their
 
 The current sound bank defines 23 events and 35 OGG clips. The selected voice clip drives mouth/jaw opening through a precomputed amplitude envelope. Tremor and impact effects are presentation systems layered on top of gameplay events.
 
-The sound bank is expressive but larger than the intended compact Raymond sound vocabulary. Do not simply delete sound registrations: first map each cue to the behavior state that emits it, identify shared or redundant roles, then reduce events and clips while keeping subtitles and verification in sync.
+The complete source-level mapping for all 23 registered events is recorded in [`SOUND-EMITTER-MAP.md`](SOUND-EMITTER-MAP.md). This closes the emitter-tracing audit only. The sound bank is expressive but larger than the intended compact Raymond sound vocabulary. Do not simply delete sound registrations: first listen to the clips in-game, identify shared or redundant roles, then reduce events and clips while keeping subtitles and verification in sync.
 
 ### Optional integrations and remains
 

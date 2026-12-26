@@ -62,6 +62,7 @@ The Gradle `check` task runs as part of `build`. The repository also includes a 
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSurfaceStates` verifies that route costs for the same `BlockPos` remain independent across all six support faces and across separate positions.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
+- The static event-to-emitter map is documented in [`docs/SOUND-EMITTER-MAP.md`](docs/SOUND-EMITTER-MAP.md). It does not replace live audio review.
 
 Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lifetime checks. This client trial also constructs a no-floor east-wall-to-overhead-roof route and checks that the path changes support face without a 180-degree reversal.
 

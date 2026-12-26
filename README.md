@@ -76,6 +76,7 @@ The first build downloads Gradle and the NeoForge development dependencies. See 
 - [Roadmap](docs/ROADMAP.md) — ordered work needed to reach the Raymond design.
 - [Contributing](CONTRIBUTING.md) — engineering and review expectations.
 - [Asset licensing](ASSET-LICENSES.md) — what the MIT license covers and which assets have separate terms.
+- [Sound emitter map](docs/SOUND-EMITTER-MAP.md) — source-level mapping of all registered sound events to gameplay emitters.
 - [Development guide](DEVELOPMENT.md) — build, run, configuration, and verification.
 - [Sound credits](src/main/resources/SOUND-CREDITS.txt) — recording provenance and source credits.
 

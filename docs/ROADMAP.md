@@ -61,7 +61,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 ## 6. Audio and presentation
 
-- [ ] Trace every sound cue to its gameplay emitter.
+- [x] Trace every sound cue to its gameplay emitter. The 23 registered events are mapped in `docs/SOUND-EMITTER-MAP.md`; this is source-level tracing, not live audio acceptance.
 - [ ] Design a smaller event vocabulary for breathing, movement, warning, pursuit, impact, attack, and death.
 - [ ] Remove redundant events only after updating subtitles, jaw envelopes, and verification.
 - [ ] Resolve redistribution rights for all bundled recordings or replace clips that cannot be cleared.
