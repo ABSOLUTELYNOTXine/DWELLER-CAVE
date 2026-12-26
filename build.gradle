@@ -30,6 +30,22 @@ sourceSets.test {
     runtimeClasspath += sourceSets.main.runtimeClasspath
 }
 
+// Compile the disposable in-game harness against the real project and NeoForge
+// classpath. It is still launched separately and is never included in the mod JAR.
+sourceSets {
+    clientCheck {
+        java.srcDir 'verification/client'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + compileClasspath + sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.register('checkClientHarness') {
+    group = 'verification'
+    description = 'Compile the disposable NeoForge client-side integration harness.'
+    dependsOn tasks.named('clientCheckClasses')
+}
+
 def artifact = tasks.named('jar', Jar).flatMap { it.archiveFile }
 def verifySkin = tasks.register('checkAtlas', JavaExec) {
     group = 'verification'
@@ -84,4 +100,4 @@ def verifyAudio = tasks.register('checkSounds') {
         }
     }
 }
-tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates }
+tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, tasks.named('checkClientHarness') }

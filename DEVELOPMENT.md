@@ -67,7 +67,7 @@ Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lif
 
 Run the client checks with `-Dvorax.registryTrial=true` for a short test of the mod ID, entities, stun effect, skin, translated name and sound events in Minecraft.
 
-The optional [client checks](verification/client/Check.java) create a test world, move the player, construct rooms and close the game when finished. Use a disposable instance. Compile **only** the sources in `verification/client/` on the NeoForge development classpath with the project JAR. Package the compiled classes and that directory's `META-INF` in a separate test mod. Launch it alongside the project. Results go to `result.txt` in the test instance. Add `-Dvorax.poses=true` to the JVM arguments for the pose sweep. Neither test mod nor test world ships in the regular JAR.
+The optional [client checks](verification/client/Check.java) create a test world, move the player, construct rooms and close the game when finished. Use a disposable instance. `checkClientHarness` compiles the harness as part of `build` against the NeoForge development classpath and main project classes. To execute it, package the compiled classes and that directory's `META-INF` in a separate test mod, then launch it alongside the project. Results go to `result.txt` in the test instance. Add `-Dvorax.poses=true` to the JVM arguments for the pose sweep. Neither test mod nor test world ships in the regular JAR.
 
 ## Assets
 
