@@ -80,6 +80,14 @@ def verifyCornerGeometry = tasks.register('checkCornerGeometry', JavaExec) {
     mainClass = 'io.github.lexlavelock.vorax.CornerCheck'
 }
 
+def verifyWatchPosts = tasks.register('checkWatchPosts', JavaExec) {
+    group = 'verification'
+    description = 'Check ground and hanging observation-post eye geometry.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.lexlavelock.vorax.WatchPostCheck'
+}
+
 def verifySoundEmitters = tasks.register('checkSoundEmitters', JavaExec) {
     group = 'verification'
     description = 'Ensure every registered sound event is referenced by production gameplay code.'
@@ -116,4 +124,4 @@ def verifyAudio = tasks.register('checkSounds') {
         }
     }
 }
-tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifyCornerGeometry, verifySoundEmitters, tasks.named('checkClientHarness') }
+tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifyCornerGeometry, verifyWatchPosts, verifySoundEmitters, tasks.named('checkClientHarness') }
