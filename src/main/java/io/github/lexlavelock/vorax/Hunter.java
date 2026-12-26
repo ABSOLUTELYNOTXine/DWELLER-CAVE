@@ -1048,6 +1048,10 @@ public final class Hunter extends Monster {
     // before changing direction. Lose the gaze as soon as the sockets hide.
     private boolean watchCorner(double gap){
         if(corner==null)return false;
+        if(visible&&gap<10.8&&peekSide()!=0&&!provoked){
+            hideAtCorner();
+            return true;
+        }
         if(tickCount>coverUntil||gap>25||visible&&gap<10.8||unreachable>0||
             tickCount%10==0&&!corner.intact(new Surface(level()))){
             tuckAway();goal=null;clearPath();nextChoice=tickCount+2;return true;
