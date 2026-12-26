@@ -1029,8 +1029,10 @@ final class Skin extends EntityRenderer<Hunter> {
             .608+.013*m.breathing-.025*catchLoad,.39+.091*catchLoad+.037*m.jerk),m.slot);
         skull=skull.lerp(neck.add(0,.205+.095*m.draw,.23-.16*slam),work*(1-m.slot));
         if(m.shelf>0){
+            float shelf=Stride.ease(m.shelf);
             float duck=Stride.ease(m.lowerHead);
-            skull=skull.lerp(neck.add(0,.205-.245*duck,.23-.065*duck),Stride.ease(m.shelf));
+            float overhead=Stride.ease(m.overhead);
+            skull=skull.lerp(neck.add(0,.205-.245*duck,.23+.63*shelf+.24*overhead),shelf);
         }
         if(m.emerge>0)skull=skull.lerp(neck.add(0,.171+.143*m.stepIn,.37+.063*m.drag),m.emerge);
         float through=h.cue==Hunter.BREACH_CUE&&m.action==Hunter.ROARING?scream:0;
