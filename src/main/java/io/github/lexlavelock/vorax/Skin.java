@@ -605,13 +605,6 @@ final class Skin extends EntityRenderer<Hunter> {
         roll=Mth.lerp(leanWeight,roll,-.132*Math.signum(peek));
         double lunge=.29*m.snapDrive-.12*m.snapOpen;
         neck=neck.add(0,.042*m.snapOpen,lunge*(1-.65*m.slot));
-        if(m.action==Hunter.SHOULDER){
-            float shoulderDrive=Stride.ease(elapsed/2.4f)*Stride.ease((10-elapsed)/5.5f);
-            hip=hip.lerp(v(0,1.56,-.27),shoulderDrive);
-            neck=neck.lerp(v(0,2.68,.92),shoulderDrive);
-            torque=Mth.lerp(shoulderDrive,torque,0);
-            roll=Mth.lerp(shoulderDrive,roll,0);
-        }
         if(special){
             double leading=h.swingSide(),press=m.follow;
             if(m.action==Hunter.HAMMER){
@@ -1094,7 +1087,7 @@ final class Skin extends EntityRenderer<Hunter> {
             Vec3 start=m.heldPalm[i]==null?v(sign*.34,2,2):m.heldPalm[i];
             hand=hand.lerp(start.lerp(end,follow),Stride.ease((16-elapsed)/10f));
         }else if(m.action==Hunter.SHOULDER){
-            float shoulderDrive=Stride.ease(elapsed/2.2f)*Stride.ease((10-elapsed)/5.8f);
+            float shoulderDrive=(float)BodyPose.shoulderBraceBlend(elapsed);
             Vec3 tucked=v(sign*.78,1.24,-.62);
             Vec3 guarded=v(sign*.68,1.47,-.36);
             hand=hand.lerp(tucked.lerp(guarded,shoulderDrive),shoulderDrive);

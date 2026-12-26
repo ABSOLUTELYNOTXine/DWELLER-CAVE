@@ -1424,6 +1424,56 @@ public final class BehaviorCheck {
         require(lowSettled.head().localCenter().distanceTo(lowRest.head().localCenter())<.03,
             "head posture anchor must settle into the low rest pose");
 
+        BodyPose.Simulation shoulderSimulation=new BodyPose.Simulation();
+        BodyPose shoulderNeutral=shoulderSimulation.advance(frame,Hunter.TALL,
+            net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        BodyPose shoulderPose=shoulderNeutral;
+        for(int tick=0;tick<7;tick++){
+            shoulderPose=shoulderSimulation.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.SHOULDER);
+        }
+        BodyPose.ArticulatedAnchors neutralAnchors=shoulderNeutral.articulatedAnchors();
+        BodyPose.ArticulatedAnchors shoulderAnchors=shoulderPose.articulatedAnchors();
+        require(BodyPose.shoulderBraceBlend(0)==0&&
+                BodyPose.shoulderBraceBlend(5)>.9&&
+                BodyPose.shoulderBraceBlend(10)==0,
+            "The shoulder guard must have a bounded approach, full contact window, and release.");
+        require(shoulderAnchors.neck().z>neutralAnchors.neck().z+.02&&
+                shoulderAnchors.head().z>neutralAnchors.head().z+.035,
+            "The server-authoritative shoulder action must pitch the connected neck and head forward.");
+        require(shoulderPose.torso().localRotation().x>
+                shoulderNeutral.torso().localRotation().x+.025,
+            "The heavier torso must receive the attenuated shoulder-drive rotation.");
+        require(shoulderPose.appendages().size()==12,
+            "The shoulder action must continue publishing every articulated appendage.");
+        for(AnatomyRegion palmRegion:new AnatomyRegion[]{
+                AnatomyRegion.LEFT_PALM,AnatomyRegion.RIGHT_PALM}){
+            BodyPose.MeshPose neutralPalm=shoulderNeutral.appendages().get(palmRegion);
+            BodyPose.MeshPose guardedPalm=shoulderPose.appendages().get(palmRegion);
+            require(neutralPalm!=null&&guardedPalm!=null&&
+                    guardedPalm.resolvedLocalCenter().distanceTo(neutralPalm.resolvedLocalCenter())>.08,
+                "Both hands must move into the server-authored shoulder guard: "+palmRegion.key());
+        }
+        double shoulderTorsoNeck=shoulderPose.torso().localCenter()
+            .distanceTo(shoulderPose.neck().localCenter());
+        double shoulderNeckHead=shoulderPose.neck().localCenter()
+            .distanceTo(shoulderPose.head().localCenter());
+        require(Math.abs(shoulderTorsoNeck-shoulderNeutral.torso().localCenter()
+                    .distanceTo(shoulderNeutral.neck().localCenter()))<1.0e-6&&
+                Math.abs(shoulderNeckHead-shoulderNeutral.neck().localCenter()
+                    .distanceTo(shoulderNeutral.head().localCenter()))<1.0e-6,
+            "The shoulder lean must preserve the authored neck and torso joint lengths.");
+
+        BodyPose shoulderRecovered=shoulderPose;
+        for(int tick=0;tick<90;tick++){
+            shoulderRecovered=shoulderSimulation.advance(frame,Hunter.TALL,
+                net.minecraft.world.phys.Vec3.ZERO,0,0,Hunter.IDLE);
+        }
+        BodyPose.ArticulatedAnchors recoveredAnchors=shoulderRecovered.articulatedAnchors();
+        require(recoveredAnchors.neck().distanceTo(neutralAnchors.neck())<.045&&
+                recoveredAnchors.head().distanceTo(neutralAnchors.head())<.06,
+            "The shoulder body pose must return to its idle anchors after the impact window.");
+
         BodyPose.Simulation coupledSimulation=new BodyPose.Simulation();
         net.minecraft.core.Direction[] supportFaces={
             net.minecraft.core.Direction.DOWN,

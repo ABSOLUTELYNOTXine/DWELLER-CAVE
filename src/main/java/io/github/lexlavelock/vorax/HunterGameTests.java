@@ -1745,7 +1745,7 @@ public final class HunterGameTests {
         net.minecraft.world.level.block.state.BlockState lower=oak.defaultBlockState()
             .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
-            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.EAST);
+            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.NORTH);
         helper.setBlock(door,lower);
         helper.setBlock(door.above(),lower.setValue(
             net.minecraft.world.level.block.DoorBlock.HALF,
@@ -1755,12 +1755,19 @@ public final class HunterGameTests {
         hunter.setYRot(-90);
         helper.runAtTickTime(2,()->{
             var level=helper.getLevel();
-            DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(
-                level,hunter,absoluteTarget);
+            Vec3 muzzle=hunter.anatomyPose().require(AnatomyRegion.MUZZLE).worldCenter();
+            Vec3 rayTarget=Vec3.atCenterOf(absoluteTarget).add(0,.8,0);
+            var ray=level.clip(new net.minecraft.world.level.ClipContext(
+                muzzle,rayTarget,net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));
+            DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(level,hunter,absoluteTarget);
+            String rayTrace="muzzle="+muzzle+", target="+rayTarget+", ray="+ray.getType()+
+                ", hit="+ray.getBlockPos()+", face="+ray.getDirection()+
+                ", expectedDoor="+absoluteDoor+", doorState="+level.getBlockState(absoluteDoor);
             require(plan!=null&&plan.door().equals(absoluteDoor)&&
                 plan.direction().distanceTo(new Vec3(1,0,0))<1.0e-6&&
                 DoorShoulderBreach.runUpValid(plan.runUp(),0),
-                "A straight, clear run-up to a closed wooden door must produce an east-facing shoulder plan.");
+                "A straight, clear run-up to a closed wooden door must produce an east-facing shoulder plan: "+rayTrace);
 
             require(DoorShoulderBreach.facing(-90,plan),
                 "The shoulder charge must accept a root yaw already aligned with the door.");

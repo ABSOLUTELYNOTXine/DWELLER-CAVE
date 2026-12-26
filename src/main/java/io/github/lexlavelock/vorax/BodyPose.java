@@ -294,6 +294,11 @@ final class BodyPose {
     AABB neckBounds(){return bounds(neckWorld(),neck.radius);}
     AABB headBounds(){return bounds(headWorld(),head.radius);}
 
+    static double shoulderBraceBlend(int age){
+        double ticks=Math.max(0,age);
+        return Stride.ease((float)(ticks/2.4))*Stride.ease((float)((10-ticks)/5.5));
+    }
+
     private static EnumMap<AnatomyRegion,MeshPose> solveAppendages(
             BodyPose body,double gaitPhase,double travel,int posture,int action,
             int swingSide,int actionAge,int gapFootSide,Vec3 gapFootDirection,
@@ -378,6 +383,11 @@ final class BodyPose {
                 hand=hand.lerp(new Vec3(sign*.34,1.17,1.02),.8);
             }else if(action==Hunter.RELEASE){
                 hand=hand.lerp(new Vec3(sign*.82,1.28,.48),smooth01(actionAge/5.0));
+            }else if(action==Hunter.SHOULDER){
+                double brace=shoulderBraceBlend(actionAge);
+                Vec3 tucked=new Vec3(sign*.78,1.24,-.62);
+                Vec3 guarded=new Vec3(sign*.68,1.47,-.36);
+                hand=hand.lerp(tucked.lerp(guarded,brace),brace);
             }else if(airborne>0){
                 hand=hand.add(0,.10, .26);
             }
@@ -584,6 +594,10 @@ final class BodyPose {
             double braking=clamp(-(localMovement.z-previousMovement.z)*4.0,0,1);
             double lateralShift=clamp((localMovement.x-previousMovement.x)*4.0,-1,1);
 
+            if(!initialized||action!=previousAction)actionAge=0;
+            else actionAge=Math.min(1200,actionAge+1);
+            double shoulderBrace=action==Hunter.SHOULDER?shoulderBraceBlend(actionAge):0;
+
             boolean airborne=action==Hunter.LEAP||action==Hunter.COIL||action==Hunter.OBSTACLE_JUMP;
             boolean landing=action==Hunter.LAND;
             if(initialized&&action!=previousAction){
@@ -598,7 +612,8 @@ final class BodyPose {
             double reach=airborne?.16:
                 action==Hunter.LAND?.07:
                 action==Hunter.SWIPE||action==Hunter.HAMMER||action==Hunter.REEL||action==Hunter.MAUL?.10:
-                action==Hunter.HOLD||action==Hunter.BITE?.08:0;
+                action==Hunter.HOLD||action==Hunter.BITE?.08:
+                action==Hunter.SHOULDER?.075:0;
             double gaitBlend=airborne?strideWeight*.28:strideWeight;
 
             Vec3 torsoTarget=new Vec3(
@@ -641,17 +656,17 @@ final class BodyPose {
             // Root-relative angular state uses the same distal-to-proximal
             // mass chain as segment centers, but has tighter angular limits.
             Vec3 headRotationTarget=new Vec3(
-                clamp(-forward*.026+reach*.16,-.12,.12),
+                clamp(-forward*.026+reach*.16,-.12,.12)+.055*shoulderBrace,
                 clamp(headTurnMomentum*.11,-.18,.18),
                 clamp(-turnMomentum*.05-lateral*.025,-.11,.11))
                 .add(supportRotation.scale(.10));
             Vec3 neckRotationTarget=new Vec3(
-                -forward*.014+reach*.045,
+                -forward*.014+reach*.045+.095*shoulderBrace,
                 turnMomentum*.052+headTurnMomentum*.035,
                 -lateral*.022+supportBalance.x*.035)
                 .add(supportRotation.scale(.28));
             Vec3 torsoRotationTarget=new Vec3(
-                -braking*.018,
+                -braking*.018+.12*shoulderBrace,
                 turnMomentum*.032,
                 -lateralShift*.032+supportBalance.x*.06)
                 .add(supportRotation.scale(.55));
@@ -674,9 +689,6 @@ final class BodyPose {
             Spring torsoRot=spring(torsoRotation,torsoRotationVelocity,
                 torsoRotationTarget.add(torsoAngularLoad),.20,.76,.05,.13);
             torsoRotation=torsoRot.position;torsoRotationVelocity=torsoRot.velocity;
-
-            if(!initialized||action!=previousAction)actionAge=0;
-            else actionAge=Math.min(1200,actionAge+1);
 
             double jawTarget=jawTarget(action,actionAge,gaitPhase);
             double jawAcceleration=(jawTarget-jawHinge)*.42-jawVelocity*.62;
