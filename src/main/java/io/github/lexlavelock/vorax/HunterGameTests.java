@@ -1812,10 +1812,18 @@ public final class HunterGameTests {
             require(!DoorShoulderBreach.matchesContact(level,hunter,plan,soft),
                 "A soft torso contact must never count as a shoulder impact.");
 
-            helper.setBlock(new BlockPos(5,2,4),Blocks.STONE.defaultBlockState());
+            BlockPos obstruction=new BlockPos(5,3,4);
+            BlockPos absoluteObstruction=helper.absolutePos(obstruction);
+            helper.setBlock(obstruction,Blocks.STONE.defaultBlockState());
+            var blockedRay=level.clip(new net.minecraft.world.level.ClipContext(
+                muzzle,rayTarget,net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));
+            require(blockedRay.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&
+                    blockedRay.getBlockPos().equals(absoluteObstruction),
+                "The obstruction fixture must occupy the actual swept head ray, not merely the floor below it.");
             require(DoorShoulderBreach.find(level,hunter,absoluteTarget)==null,
                 "A solid block in front of the door must cancel the shoulder plan instead of allowing a blind charge.");
-            helper.setBlock(new BlockPos(5,2,4),Blocks.AIR.defaultBlockState());
+            helper.setBlock(obstruction,Blocks.AIR.defaultBlockState());
 
             helper.setBlock(door,lower.setValue(net.minecraft.world.level.block.DoorBlock.OPEN,true));
             require(DoorShoulderBreach.find(level,hunter,absoluteTarget)==null,
