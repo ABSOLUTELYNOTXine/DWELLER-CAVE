@@ -1505,7 +1505,7 @@ public final class Hunter extends Monster {
         }
         heading=heading.multiply(1,0,1).normalize();
         Vec3 familiar=habits.familiarExit(tickCount,lastKnown);
-        Vec3 work=habits.workExit(l.getGameTime(),lastKnown);
+        Vec3 work=habits.workExit(level().getGameTime(),lastKnown);
         BlockPos previous=exit;exit=null;BlockPos pick=null;
         double best=Double.NEGATIVE_INFINITY;
         for(int i=0;i<10;i++){
@@ -1514,7 +1514,7 @@ public final class Hunter extends Monster {
             BlockPos q=s.nearFloor(BlockPos.containing(lastKnown.add(Math.cos(a)*d,0,Math.sin(a)*d)),2);
             if(q==null||level().canSeeSky(q)||q.distManhattan(blockPosition())<3||
                 previous!=null&&q.distManhattan(previous)<3||habits.recent(q))continue;
-            Vec3 delta=s.feet(q).subtract(lastKnown).multiply(1,0,1);
+            Vec3 delta=Vec3.atBottomCenterOf(q).add(0,Surface.tread(level(),q),0).subtract(lastKnown).multiply(1,0,1);
             double score=delta.dot(heading)*.77+random.nextDouble()*.45;
             if(work!=null)score+=delta.dot(work)*1.35;
             else if(familiar!=null)score+=delta.dot(familiar)*.88;
