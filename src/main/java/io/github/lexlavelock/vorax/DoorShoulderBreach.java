@@ -69,10 +69,16 @@ final class DoorShoulderBreach {
 
         Direction direction=hit.getDirection().getOpposite();
         Vec3 forward=Vec3.atLowerCornerOf(direction.getNormal());
-        Vec3 displacement=hit.getLocation().subtract(entity.position()).multiply(1,0,1);
-        double runUp=displacement.dot(forward);
-        Vec3 lateral=displacement.subtract(forward.scale(runUp));
-        if(!runUpValid(runUp,lateral.horizontalDistance()))return null;
+        // Run-up length is measured from the root, but lateral alignment
+        // is measured from the actual head/muzzle ray origin. The authored
+        // muzzle is intentionally offset from the root; counting that offset
+        // as a sideways approach falsely rejects a straight head-first charge.
+        Vec3 rootDisplacement=hit.getLocation().subtract(entity.position()).multiply(1,0,1);
+        double runUp=rootDisplacement.dot(forward);
+        Vec3 headDisplacement=hit.getLocation().subtract(from).multiply(1,0,1);
+        double headForward=headDisplacement.dot(forward);
+        double lateral=headDisplacement.subtract(forward.scale(headForward)).horizontalDistance();
+        if(!runUpValid(runUp,lateral))return null;
         return new Plan(door,hit.getBlockPos(),hit.getDirection(),forward,hit.getLocation(),runUp);
     }
 

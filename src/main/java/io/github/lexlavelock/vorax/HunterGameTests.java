@@ -1764,18 +1764,22 @@ public final class HunterGameTests {
                 net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));
             DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(level,hunter,absoluteTarget);
             Vec3 rayForward=Vec3.atLowerCornerOf(ray.getDirection().getOpposite().getNormal());
-            Vec3 rayDelta=ray.getLocation().subtract(hunter.position()).multiply(1,0,1);
-            double rayRunUp=rayDelta.dot(rayForward);
-            double rayLateral=rayDelta.subtract(rayForward.scale(rayRunUp)).horizontalDistance();
+            Vec3 rayRootDelta=ray.getLocation().subtract(hunter.position()).multiply(1,0,1);
+            double rayRunUp=rayRootDelta.dot(rayForward);
+            double rootLateral=rayRootDelta.subtract(rayForward.scale(rayRunUp)).horizontalDistance();
+            Vec3 rayHeadDelta=ray.getLocation().subtract(muzzle).multiply(1,0,1);
+            double headForward=rayHeadDelta.dot(rayForward);
+            double headLateral=rayHeadDelta.subtract(rayForward.scale(headForward)).horizontalDistance();
             String rayTrace="muzzle="+muzzle+", root="+hunter.position()+", target="+rayTarget+
                 ", ray="+ray.getType()+", hit="+ray.getBlockPos()+", hitPoint="+ray.getLocation()+
-                ", face="+ray.getDirection()+", runUp="+rayRunUp+", lateral="+rayLateral+
-                ", runUpValid="+DoorShoulderBreach.runUpValid(rayRunUp,rayLateral)+
+                ", face="+ray.getDirection()+", runUp="+rayRunUp+
+                ", rootLateral="+rootLateral+", headLateral="+headLateral+
+                ", runUpValid="+DoorShoulderBreach.runUpValid(rayRunUp,headLateral)+
                 ", expectedDoor="+absoluteDoor+", doorState="+level.getBlockState(absoluteDoor)+
                 ", hitState="+level.getBlockState(ray.getBlockPos());
             require(plan!=null&&plan.door().equals(absoluteDoor)&&
                 plan.direction().distanceTo(new Vec3(1,0,0))<1.0e-6&&
-                DoorShoulderBreach.runUpValid(plan.runUp(),0),
+                DoorShoulderBreach.runUpValid(plan.runUp(),headLateral),
                 "A straight, clear run-up to a closed wooden door must produce an east-facing shoulder plan: "+rayTrace);
 
             require(DoorShoulderBreach.facing(-90,plan),
