@@ -14,6 +14,8 @@ The current sound bank contains 23 sound events and 35 OGG clips. The full sourc
 
 ### Schizo Cave Dweller recordings
 
+The upstream [CurseForge license page](https://www.curseforge.com/minecraft/mc-mods/schizo-cave-dweller/license) currently identifies the project license as **All Rights Reserved**. That project-level status is not a redistribution grant for extracted recordings; written permission for the audio is still required.
+
 The credits identify 18 files derived from Schizo Cave Dweller 1.21.1 recordings: 14 excerpts and four complete chase recordings.
 
 The credits explicitly state that original rights are retained and that these recordings must not be redistributed without permission. They are **not** relicensed under MIT by this repository.
