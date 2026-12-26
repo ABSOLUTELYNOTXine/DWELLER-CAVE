@@ -181,4 +181,4 @@ The earlier multipart prototype was superseded and removed. Current verification
 
 ## Definition of done
 
-A feature is not complete merely because its code exists or the JAR builds. It needs a defined owner, server/client boundaries, failure behavior, automated coverage where practical, and a reproducible in-game check. A feature that is not tested in the game must be marked as unverified.
+A feature is not complete merely because its code exists or the JAR builds. It needs a defined owner, server/client boundaries, failure behavior, automated coverage where practical, and a reproducible in-game check. A feature that is not tested in the game must be marked as unverified. Implementation, compilation, automated verification, in-game verification, and owner acceptance are separate states; do not infer a later state from an earlier one.
