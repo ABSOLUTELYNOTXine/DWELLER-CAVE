@@ -294,7 +294,7 @@ final class BodyPose {
     AABB neckBounds(){return bounds(neckWorld(),neck.radius);}
     AABB headBounds(){return bounds(headWorld(),head.radius);}
 
-    static double shoulderBraceBlend(int age){
+    static double shoulderBraceBlend(double age){
         double ticks=Math.max(0,age);
         return Stride.ease((float)(ticks/2.4))*Stride.ease((float)((10-ticks)/5.5));
     }
