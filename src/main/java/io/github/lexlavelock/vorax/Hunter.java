@@ -469,6 +469,7 @@ public final class Hunter extends Monster {
     private Vec3 lastKnown,drift=Vec3.ZERO,intent=Vec3.ZERO,gripStart,gripEnd,forward;
     private ServerPlayer prey,held;
     private HuntingTrail huntingTrail=new HuntingTrail();
+    private PursuitMemory habits=new PursuitMemory(huntingTrail);
     private BlockPos turnBack;
     private int reverseAt,reverseUntil;
     private long trailContactAt=-1;
@@ -580,6 +581,7 @@ public final class Hunter extends Monster {
     private void target(ServerPlayer p){
         if(prey!=p){
             huntingTrail=new HuntingTrail();
+            habits=new PursuitMemory(huntingTrail);
             turnBack=null;reverseAt=reverseUntil=0;trailContactAt=-1;
         }
         if(roaming!=null)endRoam();
@@ -754,6 +756,8 @@ public final class Hunter extends Monster {
 
     private void remember(Encounter.Noise sound){
         pointEar(sound.point());
+        habits.hear(sound.point(),sound.time());
+        if(sound.edit())habits.change(sound.time(),BlockPos.containing(sound.point()),sound.placed(),position());
         if(sound.movement())huntingTrail.contact(tickCount,sound.point().add(0,-.4,0));
         if(unreachable>0&&(sound.edit()||lastKnown.distanceToSqr(sound.point())>1)){
             unreachable=0;nextPlan=0;
@@ -854,6 +858,7 @@ public final class Hunter extends Monster {
             break;
         }
         if(latest==null)return false;
+        habits.change(latest.time(),latest.pos(),latest.placed(),position());
         lastKnown=latest.pos().getCenter();attention=lastKnown;drift=Vec3.ZERO;
         scentAt=latest.time();lastEvidence=tickCount;unreachable=0;
         exit=null;checkExit=tickCount+20;nextPlan=0;
@@ -990,6 +995,7 @@ public final class Hunter extends Monster {
     private void waitForPrey(){
         stage(Phase.STALK);clearPath();stopMining();cancelEntry();setTarget(null);
         prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
+        habits.resume(tickCount);
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
     }
     private void resetRecedingSamples(){
@@ -1100,6 +1106,11 @@ public final class Hunter extends Monster {
         noPrey=0;
         double alert=Awareness.alert(this,prey);
         visible=recognizes(prey,alert);if(roaming==null)lookAtPrey(visible&&phase()!=Phase.RETREAT);if(!visible)closeTicks=0;
+        if(visible){
+            habits.observe(tickCount,prey.position(),prey.getLookAngle(),position());
+            if(prey.isSprinting())habits.alarm(tickCount);
+            if(habits.turned(tickCount))nextPlan=0;
+        }
         sampleReceding();
         // Track a patch of ground, not the velocity field of a remote player.
         // Small steps and turning in place still count as standing one's ground.
@@ -1888,16 +1899,18 @@ public final class Hunter extends Monster {
             openingTicks=0;
             return phaseAge>=watchFor&&observing>=20*Vorax.WATCH.get();
         }
-        if(!visible||gap>24||roaming!=null){
+        if(!visible||gap>24||roaming!=null||!habits.unguarded(tickCount)){
             openingTicks=0;return false;
         }
         double away=prey.getLookAngle().dot(watchEyes().subtract(prey.getEyePosition()).normalize());
-        boolean exposed=gap<=18&&away<-.20&&!prey.isCrouching();
+        boolean exposed=gap<=18&&away<-.20&&!prey.isCrouching()&&!prey.isSprinting();
         openingTicks=exposed?Math.min(30,openingTicks+1):0;
         if(observing<20*Vorax.WATCH.get())return false;
-        if(openingTicks>=18)return true;
+        int opening=18+(habits.watchful()?24:0);
+        if(openingTicks>=opening)return true;
+        int extra=habits.watchful()?24:0;
         return phaseAge>=watchFor&&lost==0&&stable()&&
-            (gap<=14||phaseAge>=watchFor+65);
+            (gap<=14||phaseAge>=watchFor+65+extra);
     }
     private void dropCrossing(){
         crossing=null;crossingFrom=null;crossUntil=stillUntil=crossWait=listenAcross=0;
