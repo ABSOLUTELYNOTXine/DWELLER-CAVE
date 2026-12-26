@@ -2223,7 +2223,7 @@ public final class Hunter extends Monster {
             var effect=held.getEffect(Vorax.STUN);
             if(effect!=null&&!effect.isAmbient()&&effect.getDuration()<=LIFT+1)held.removeEffect(Vorax.STUN);
         }
-        lookAtPrey(false);held=null;choice=null;act(IDLE,0);attackAt=tickCount+18;
+        entityData.set(CAPTIVE,-1);lookAtPrey(false);held=null;choice=null;act(IDLE,0);attackAt=tickCount+18;
     }
     private void hold(){
         if(!valid(held)||Impact.downed(held)||held.isPassenger()||held.isInWater()||distanceToSqr(held)>12||!see(held)){

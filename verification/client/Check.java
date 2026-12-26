@@ -1960,7 +1960,7 @@ public final class Check {
         if(age==1){teleport(.5,1.98,180,0);p.setItemSlot(EquipmentSlot.OFFHAND,new ItemStack(Items.SHIELD));}
         if(age==8){spawn(0,Hunter.Phase.HUNT);field(h,"attackAt",9999);}
         if(age==16){
-            check(p.isBlocking()&&(int)call(h,"selectStrike")==Hunter.RAKE,"raised shield draws an overhead smash");
+            check(p.isBlocking()&&(int)call(h,"selectStrike")==Hunter.RAKE,"raised shield selects the cross-body rake");
             call(h,"beginStrike",Hunter.RAKE);field(h,"attackAt",9999);
         }
         if(age==37)check(p.getHealth()==20&&p.getCooldowns().isOnCooldown(Items.SHIELD),"shield takes the hit and goes on cooldown");
