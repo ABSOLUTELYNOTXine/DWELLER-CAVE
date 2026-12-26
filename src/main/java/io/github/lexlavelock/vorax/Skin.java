@@ -135,7 +135,7 @@ final class Skin extends EntityRenderer<Hunter> {
         Vec3 d=b.subtract(a);float len=(float)d.length();
         if(len<.001f){d=v(0,1,0);len=1;}
         matrix.pushPose();matrix.translate((a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5);
-        matrix.mulPose(rot.rotationTo(0,1,0,(float)d.x/len,(float)d.y/len,(float)d.z/len));
+        matrix.mulPose(AnatomyKinematics.orientationAlongY(Vec3.ZERO,d,rot));
         if(twist!=0)matrix.mulPose(Axis.YP.rotation(twist));
         bone.set(matrix.last().pose());bone.fit(clearance);
         matrix.popPose();
@@ -147,8 +147,7 @@ final class Skin extends EntityRenderer<Hunter> {
             throw new IllegalStateException("An articulated model segment collapsed");
         matrix.pushPose();
         matrix.translate((start.x+end.x)*.5,(start.y+end.y)*.5,(start.z+end.z)*.5);
-        matrix.mulPose(rot.rotationTo(0,1,0,
-            (float)(direction.x/length),(float)(direction.y/length),(float)(direction.z/length)));
+        matrix.mulPose(AnatomyKinematics.orientationAlongY(start,end,rot));
         bone.set(matrix.last().pose());
         matrix.popPose();
     }
@@ -921,11 +920,12 @@ final class Skin extends EntityRenderer<Hunter> {
         for(int k=0;k<=6;k++){
             if(k==0){
                 matrix.translate(wrist.x,wrist.y,wrist.z);
-                matrix.mulPose(rot.rotationTo(0,1,0,(float)axis.x,(float)axis.y,(float)axis.z));
+                matrix.mulPose(AnatomyKinematics.orientationAlongY(Vec3.ZERO,axis,rot));
                 matrix.translate(0,length(FOREARM)*.5,0);
             }else{
                 Direction dir=Surface.DIR[k-1];
-                bone.rotation(rot.rotationTo(0,1,0,dir.getStepX(),dir.getStepY(),dir.getStepZ()));
+                bone.rotation(AnatomyKinematics.orientationAlongY(Vec3.ZERO,
+                    new Vec3(dir.getStepX(),dir.getStepY(),dir.getStepZ()),rot));
                 bone.setTranslation(pad.m30(),pad.m31(),pad.m32()).translate(0,(float)length(FOREARM)*.5f,0);
             }
             if(!clearance.bone(bone,FOREARM.w,FOREARM.h,FOREARM.d))continue;
