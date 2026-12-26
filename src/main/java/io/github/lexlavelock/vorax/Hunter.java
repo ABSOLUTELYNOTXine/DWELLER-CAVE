@@ -131,7 +131,7 @@ public final class Hunter extends Monster {
     // A wall-to-floor transition is accepted only when the same solid lip
     // supports both the upper tread and the side currently carrying weight.
     private boolean catchLip(){
-        if(edge==null||edge.face().getAxis()!=Direction.Axis.HORIZONTAL||edge.grade()!=0
+        if(edge==null||!edge.face().getAxis().isHorizontal()||edge.grade()!=0
             ||side()!=edge.face()||action()!=IDLE||jump!=null||bracing()||mantleAge()>=0||path.isEmpty())
             return false;
         Surface.Step top=path.getFirst();
