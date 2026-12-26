@@ -38,6 +38,7 @@ public final class BehaviorCheck {
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
+        checkHunterPerceptionExposure();
         checkNoiseProfile();
         checkWildlifePreyKinds();
         checkPreyCommitment();
@@ -1537,6 +1538,33 @@ public final class BehaviorCheck {
             "a ceiling-facing head must reject targets outside its support-plane elevation");
     }
 
+    private static void checkHunterPerceptionExposure(){
+        HunterPerception perception=new HunterPerception();
+        require(!perception.exposureReached(7001,100,15,12),
+            "A new visual exposure must begin at zero elapsed ticks.");
+        require(!perception.exposureReached(7001,110,15,12),
+            "A player must not be recognized before the full exposure duration.");
+        require(perception.exposureReached(7001,112,15,12),
+            "A continuous player exposure must satisfy the exact recognition duration.");
+        require(!perception.exposureReached(7001,128,15,12),
+            "A sight break longer than the player exposure window must restart recognition.");
+
+        require(!perception.exposureReached(7002,10,12,8),
+            "Wildlife exposure must begin without immediate delayed recognition.");
+        require(perception.exposureReached(7002,18,12,8),
+            "Continuous wildlife exposure must satisfy its shorter recognition window.");
+        require(perception.hasExposure(7002),
+            "An active exposure must remain available to the pursuit evidence policy.");
+        perception.forget(7002);
+        require(!perception.hasExposure(7002),
+            "Invalidated entity evidence must be removable without affecting other observers.");
+
+        require(!perception.exposureReached(7003,10,15,2),
+            "Exposure state for an unrelated entity must be independent.");
+        perception.expire(26);
+        require(!perception.hasExposure(7001)&&!perception.hasExposure(7003),
+            "Stale exposure records must expire after the common retention window.");
+    }
     private static void checkNoiseProfile(){
         require(Encounter.movementNoiseRange(true,false,false)==0,
             "crouch movement must not emit footsteps");

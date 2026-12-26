@@ -371,8 +371,7 @@ public final class Hunter extends Monster {
     private boolean obstacleJumpLeftGround,obstacleLandingConfirmed;
     private boolean cling,visible,connected,hasSeen,encounterSpawn;
     private int hiddenTicks,lastEvidence,quietUntil;
-    private static final class Exposure { int first,last; }
-    private final Map<Integer,Exposure> exposure=new HashMap<>();
+    private final HunterPerception perception=new HunterPerception();
     private Vec3 lastKnown,drift=Vec3.ZERO,intent=Vec3.ZERO,gripStart,gripEnd,forward;
     private ServerPlayer prey,held;
     private BlockPos goal,planned,ambush,block;
@@ -1001,34 +1000,15 @@ public final class Hunter extends Monster {
         return recognizes(p,Awareness.alert(this,p));
     }
     private boolean recognizes(ServerPlayer p,double alert){
-        double d=distanceToSqr(p);
+        double distance=distanceToSqr(p);
         VisionModel.Zone zone=visionZone(p.position());
         double visualLimit=zone==VisionModel.Zone.PRIMARY?32*32:18*18;
-        int id=p.getId();
         // Visual recognition always needs a clear voxel ray. Hearing never
         // enters this method and therefore cannot grant wall-penetrating sight.
-        if(zone==VisionModel.Zone.OUTSIDE||d>visualLimit||!sightLine(p)){
-            exposure.remove(id);
-            return false;
-        }
-        boolean primary=zone==VisionModel.Zone.PRIMARY;
-        boolean following=p==prey&&hasSeen&&phase()==Phase.HUNT&&lost<60;
-        double sensitivity=BehaviorRules.recognitionSensitivity(temperament());
-        boolean immediate=primary&&((p==prey&&tickCount<attackerUntil)||(p.isInvisible()?d<=4:
-            p.isCrouching()?d<=9||alert>=(following?45:75)*sensitivity:
-            alert>=(following?16:p.isSprinting()?32:75)*sensitivity||
-            d<=(following?32*32:p.isSprinting()?22*22:3.5*3.5)/sensitivity));
-        // Peripheral recognition is slower than direct forward vision.
-        boolean exposed=!p.isInvisible()&&!p.isCrouching()&&d<=visualLimit;
-        if(!(immediate||exposed))return false;
-        if(immediate)return true;
-        Exposure e=exposure.computeIfAbsent(id,k->new Exposure());
-        if(e.last==0||tickCount-e.last>15)e.first=tickCount;
-        e.last=tickCount;
-        int required=d<=8*8?12:d<=16*16?20:32;
-        if(!primary)required+=24;
-        required=BehaviorRules.exposureTicks(temperament(),required);
-        return tickCount-e.first>=required;
+        boolean clearSight=zone!=VisionModel.Zone.OUTSIDE&&distance<=visualLimit&&sightLine(p);
+        return perception.recognizesPlayer(new HunterPerception.PlayerSight(
+            p,distance,zone,alert,p==prey,hasSeen,phase(),lost,tickCount,
+            attackerUntil,temperament(),clearSight));
     }
     private boolean sightLine(ServerPlayer p){
         if(corner!=null&&exposeAt>0)return Encounter.clear(level(),watchEyes(),p.getEyePosition(),this);
@@ -1284,7 +1264,7 @@ public final class Hunter extends Monster {
     }
     private void scan(ServerLevel l){
         nextScan=tickCount+14;
-        if(!exposure.isEmpty())exposure.values().removeIf(e->tickCount-e.last>15);
+        perception.expire(tickCount);
         choose(l,l.players());
     }
     private void choose(ServerLevel l,List<ServerPlayer> candidates){
@@ -1354,24 +1334,10 @@ public final class Hunter extends Monster {
     private boolean seesWildlife(LivingEntity candidate){
         double distance=distanceToSqr(candidate);
         VisionModel.Zone zone=visionZone(candidate.position());
-        double limit=zone==VisionModel.Zone.PRIMARY?28*28:16*16;
         boolean clear=Encounter.clear(level(),getEyePosition(),candidate.getEyePosition(),this)||
             Encounter.clear(level(),getEyePosition(),candidate.position().add(0,.28,0),this);
-        if(zone==VisionModel.Zone.OUTSIDE||distance>limit||!clear){
-            exposure.remove(candidate.getId());
-            return false;
-        }
-        boolean primary=zone==VisionModel.Zone.PRIMARY;
-        if(primary&&(distance<=9*9||candidate.getDeltaMovement().horizontalDistanceSqr()>.012))
-            return true;
-        Exposure seen=exposure.computeIfAbsent(candidate.getId(),key->new Exposure());
-        if(seen.last==0||tickCount-seen.last>12)seen.first=tickCount;
-        seen.last=tickCount;
-        int required=distance<=14*14?8:distance<=22*22?14:22;
-        if(!primary)required+=16;
-        if(aggressive())required=Math.max(5,required*2/3);
-        if(curious())required+=4;
-        return tickCount-seen.first>=required;
+        return perception.recognizesWildlife(new HunterPerception.WildlifeSight(
+            candidate,distance,zone,clear,tickCount,temperament()));
     }
 
     private boolean closeWildlifeGaze(LivingEntity target){
@@ -2336,7 +2302,7 @@ public final class Hunter extends Monster {
         // In winding caves a fixed radius can keep both parties on
         // opposite sides of a wall. Approach the last clue until there
         // is a view, then return to the usual stalking distance.
-        if(!visible&&closing&&gap>7&&stable()&&exposure.containsKey(prey.getId())){
+        if(!visible&&closing&&gap>7&&stable()&&perception.hasExposure(prey.getId())){
             // Hold the first clear sightline while recognition builds.
             face(lastKnown);return;
         }
