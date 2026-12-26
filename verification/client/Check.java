@@ -182,6 +182,7 @@ public final class Check {
     public VertexConsumer uv2(int u,int v){return setUv2(u,v);}
     public VertexConsumer normal(float x,float y,float z){return setNormal(x,y,z);}
     public void defaultColor(int r,int g,int b,int a){}
+    public VertexConsumer normal(float x,float y,float z){return this;}
     public void endVertex(){}
     public void unsetDefaultColor(){}
  }
