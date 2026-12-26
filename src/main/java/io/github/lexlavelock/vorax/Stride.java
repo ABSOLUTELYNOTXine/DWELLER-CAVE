@@ -1,6 +1,5 @@
 package io.github.lexlavelock.vorax;
 
-import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.*;
@@ -28,11 +27,14 @@ final class Stride {
     private float aperture,voicePitch=1;
     float mouth(float tick){
         float age=(tick-onset)*voicePitch;
-        if(age<0)return 0;
-        float level=envelope.isEmpty()?ease((12-age)/6):VoiceLevels.at(envelope,age);
-        return aperture*level;
+        float level=age<0?0:envelope.isEmpty()?ease((12-age)/6):VoiceLevels.at(envelope,age);
+        float transientLevel=accentLevel*VoiceLevels.at(accentShape,tick-accentOnset);
+        return Math.max(aperture*level,transientLevel);
     }
-    private WeakReference<SoundInstance> voice;
+    private HunterSound voice;
+    private int accent,accentOnset=-200;
+    private String accentShape="";
+    private float accentLevel;
     float phase,old,speed,weight,sprint,oldSprint,bound,oldBound;
     private int pullMark;
     static float handCycle(float phase,int i,boolean pull){
@@ -92,14 +94,31 @@ final class Stride {
         }
     }
     private void speak(Hunter h){
-        if(sequence==h.sequence&&h.isAlive())return;
+        if(!h.isAlive()||h.isSilent()){
+            if(voice!=null)voice.trailOff();
+            sequence=h.sequence;accent=h.accentSequence;
+            return;
+        }
+        if(sequence==h.sequence&&accent==h.accentSequence)return;
         var manager=Minecraft.getInstance().getSoundManager();
-        if(voice!=null&&voice.get()!=null)manager.stop(voice.get());
-        voice=null;sequence=h.sequence;aperture=0;
-        if(!h.isAlive()||h.isSilent())return;
+        if(sequence!=h.sequence)call(h);
+        if(accent!=h.accentSequence){
+            accent=h.accentSequence;
+            boolean cast=h.accent==Hunter.THROW;
+            if(voice!=null)voice.makeRoom(cast?10:7);
+            accentOnset=h.tickCount;
+            accentLevel=cast?.91f:.68f;
+            accentShape=VoiceLevels.forClip(cast?"cast0":"snap0");
+            manager.play(new HunterSound(h,cast?Vorax.CAST.get():Vorax.SNAP.get(),
+                2.18f,1,false));
+        }
+    }
+
+    private void call(Hunter h){
+        var manager=Minecraft.getInstance().getSoundManager();
+        sequence=h.sequence;
+        if(voice!=null)voice.trailOff();
         SoundEvent cue=switch(h.cue){
-            case Hunter.SNATCH->Vorax.SNAP.get();
-            case Hunter.THROW->Vorax.CAST.get();
             case Hunter.INHALE->Vorax.BREATH.get();
             case Hunter.SNIFF_CUE->Vorax.SNIFF.get();
             case Hunter.ROAR_CUE->Vorax.CRY.get();
@@ -116,20 +135,23 @@ final class Stride {
         };
         if(h.cue==Hunter.SHRIEK)cries++;
         screamingAt=h.cue==Hunter.CHASE?h.tickCount:-200;
-        float vol=switch(h.cue){case Hunter.CHASE->3.25f;case Hunter.SHRIEK,Hunter.ROAR_CUE,Hunter.SCREAM,Hunter.BREACH_CUE->3f;
-            case Hunter.ANGER,Hunter.SNARL->2.55f;case Hunter.MOAN,Hunter.GROWLING,Hunter.MUTTER->2.12f;
-            case Hunter.NEARBY->.97f;default->1.62f;};
+        float vol=switch(h.cue){
+            case Hunter.CHASE->3.25f;
+            case Hunter.SHRIEK,Hunter.ROAR_CUE,Hunter.SCREAM,Hunter.BREACH_CUE->3f;
+            case Hunter.ANGER,Hunter.SNARL->2.55f;
+            case Hunter.MOAN,Hunter.GROWLING,Hunter.MUTTER->2.12f;
+            case Hunter.NEARBY->.97f;
+            default->1.62f;
+        };
         voicePitch=switch(h.cue){
-            // The same isolated 4.55 s take sustains for 6.32 s on a breach.
             case Hunter.BREACH_CUE->.72f;
             case Hunter.NEARBY->.62f;
             case Hunter.MUTTER->.87f;
             default->1f;
         };
-        var sound=new EntityBoundSoundInstance(cue,SoundSource.HOSTILE,vol,voicePitch,h,h.getRandom().nextLong());
-        manager.play(sound);voice=new WeakReference<>(sound);
-        // SoundManager has now selected one recording from the weighted event.
-        var clip=sound.getSound();
+        voice=new HunterSound(h,cue,vol,voicePitch,true);
+        manager.play(voice);
+        var clip=voice.getSound();
         envelope=clip==null?"":VoiceLevels.forClip(clip.getLocation().getPath());
         onset=h.tickCount;
         switch(h.cue){
@@ -140,8 +162,8 @@ final class Stride {
             case Hunter.SNIFF_CUE->.32f;
             case Hunter.INHALE,Hunter.NEARBY->.43f;
             case Hunter.GROWLING,Hunter.MUTTER->.63f;
-            case Hunter.SNATCH,Hunter.GROWL->.68f;
-            case Hunter.THROW,Hunter.MOAN->.91f;
+            case Hunter.GROWL->.68f;
+            case Hunter.MOAN->.91f;
             default->1.22f;
         };
     }

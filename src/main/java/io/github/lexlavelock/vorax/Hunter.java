@@ -305,7 +305,7 @@ public final class Hunter extends Monster {
     private Impact.Cast choice;
     private UUID thrown;
     private int spareUntil;
-    private int nextCry,shoutingUntil,lowerUntil,entryDepth,heldFor;
+    private int nextCry,lowerUntil,entryDepth,heldFor;
     // A single timestamp drives the stationary wind-down, both hand contacts
     // and the final collider change, even for clients rendering at different rates.
     static int lowerTicks(int depth){return depth==LOW?22:18;}
@@ -325,33 +325,24 @@ public final class Hunter extends Monster {
     int captive(){return entityData.get(CAPTIVE);}
     private int hitAt,lastWalk=-20;
     private double momentum;
-    int cue,sequence;
+    int cue,sequence,accent,accentSequence;
+    private final VocalTiming calls=new VocalTiming();
     private void vocal(int sound){
-        // Stride plays one vocal track per hunter. An incidental hit grunt
-        // must not cut the pursuit scream off halfway through its first breath.
-        if(tickCount<breachVoiceUntil&&(sound==GROWL||sound==CHASE))return;
-        if(tickCount<shoutingUntil&&(sound==GROWL||sound==CHASE||sound==SNIFF_CUE))return;
-        int length=switch(sound){
-            case CHASE->140;
-            case ROAR_CUE->76;
-            case SCREAM->91;
-            case BREACH_CUE->128;
-            case SHRIEK->57;
-            default->0;
-        };
-        if(length>0){
-            shoutingUntil=tickCount+length;
-            nextCry=shoutingUntil+3+random.nextInt(8);
+        if(isSilent()||!calls.start(tickCount,sound))return;
+        if(!VocalTiming.contact(sound)){
+            int end=tickCount+VocalTiming.duration(sound);
+            if(VocalTiming.shout(sound))nextCry=end+3+random.nextInt(8);
+            voiceBusy=Math.max(voiceBusy,end);
         }
-        if(sound==BREACH_CUE)voiceBusy=breachVoiceUntil=tickCount+128;
-        else if(sound==CHASE||sound==SCREAM||sound==ROAR_CUE||sound==SHRIEK||sound==ANGER)
-            voiceBusy=tickCount+110;
-        else voiceBusy=tickCount+36;
-        voiceBusy=Math.max(voiceBusy,shoutingUntil);
-        if(!isSilent())level().broadcastEntityEvent(this,(byte)(-90-sound));
+        level().broadcastEntityEvent(this,(byte)(-90-sound));
     }
     @Override public void handleEntityEvent(byte event){
-        if(event<=-91&&event>=-90-BREACH_CUE){cue=-90-event;sequence++;return;}
+        if(event<=-91&&event>=-90-BREACH_CUE){
+            int sound=-90-event;
+            if(VocalTiming.contact(sound)){accent=sound;accentSequence++;}
+            else {cue=sound;sequence++;}
+            return;
+        }
         int chip=CHIP-event;
         if(chip>=0&&chip<6*BLOWS){
             if(debris!=null)debris.emit(this,entityData.get(PLUG),Direction.from3DDataValue(chip%6),1+chip/6);
@@ -407,7 +398,7 @@ public final class Hunter extends Monster {
     static final EntityDataAccessor<Integer> FANG_TIME=data(),BOUND=data();
     static final int BREACH_CUE=16,BREACH_HOLD=64;
     static final double STARE_RANGE=6.0, RUN_SPEED=.433, BOUND_SPEED=.555;
-    private int nextBound, untilBound, breachVoiceUntil;
+    private int nextBound, untilBound;
     private Vec3 springEye;
     int springHits;
     public boolean bounding(){return entityData.get(BOUND)!=0;}
