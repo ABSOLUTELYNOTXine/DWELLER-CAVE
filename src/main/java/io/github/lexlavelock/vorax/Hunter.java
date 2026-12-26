@@ -478,7 +478,8 @@ public final class Hunter extends Monster {
     private int crossUntil,stillUntil,crossWait,listenAcross,nextCrossing;
     private long crossingSound=-1;
     private boolean emerging;
-    private BlockPos goal,planned,ambush,block;
+    private BlockPos goal,planned,ambush,block,interceptGoal;
+    private int interceptUntil;
     private BlockState barricade;
     private int strikes,nextHit;
     private ArrayDeque<Surface.Step> path=new ArrayDeque<>();
@@ -583,6 +584,7 @@ public final class Hunter extends Monster {
             huntingTrail=new HuntingTrail();
             habits=new PursuitMemory(huntingTrail);
             turnBack=null;reverseAt=reverseUntil=0;trailContactAt=-1;
+            interceptGoal=null;interceptUntil=0;
         }
         if(roaming!=null)endRoam();
         if(phase()==Phase.STANDOFF||phase()==Phase.RETREAT)stage(Phase.STALK);
@@ -994,7 +996,8 @@ public final class Hunter extends Monster {
     }
     private void waitForPrey(){
         stage(Phase.STALK);clearPath();stopMining();cancelEntry();setTarget(null);
-        prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
+        prey=null;lastKnown=null;goal=ambush=interceptGoal=null;interceptUntil=0;
+        hasSeen=visible=waitingForSight=false;
         habits.resume(tickCount);
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
     }
@@ -1094,6 +1097,10 @@ public final class Hunter extends Monster {
         if(tickCount>=nextScan&&(phase()!=Phase.RETREAT||!valid(prey)))scan(l);
         if(!valid(prey)){
             if(roaming!=null)endRoam();
+            if(lost==0){
+                Vec3 observedStep=habits.walkingStep(tickCount-1);
+                if(observedStep.horizontalDistanceSqr()>.001)drift=observedStep;
+            }
             closeTicks=0;lookAtPrey(false);
             if(prey==null)phaseAge=0;
             if(noPrey==0){clearPath();stopMining();setTarget(null);}
@@ -1228,7 +1235,8 @@ public final class Hunter extends Monster {
             ambush=null;cling=false;nextPlan=0;
         }
         if(!visible&&tickCount%5==0)listen(l);
-        goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
+        goal=ambush!=null?ambush:visible?chasePoint(gap):
+            BlockPos.containing(lastKnown.add(drift.scale(Math.min(lost,7))));
         if((!visible||!connected)&&(block!=null||tickCount%4==0)&&mine(l))return;
         if(block!=null)stopMining();
         if(!visible&&lost>20&&tickCount-lastEvidence>20&&tickCount>=breachUntil){
@@ -1257,6 +1265,38 @@ public final class Hunter extends Monster {
     }
     // A repeat call needs a few strides before the next attack, or the
     // first syllable gets cut off by a bite. The initial roar is independent.
+    private BlockPos chasePoint(double gap){
+        BlockPos direct=BlockPos.containing(lastKnown);
+        if(!visible||prey==null||!prey.onGround()||block!=null||opening()||lowPosture()||
+            side()!=Direction.DOWN||unreachable!=0||entry()!=0||bracing()){
+            interceptGoal=null;interceptUntil=0;
+            return direct;
+        }
+        if(tickCount<interceptUntil&&interceptGoal!=null)return interceptGoal;
+        interceptUntil=tickCount+4;
+        interceptGoal=null;
+        Vec3 aim=habits.intercept(tickCount,position(),gap);
+        if(aim==null){
+            if(habits.turned(tickCount))nextPlan=0;
+            return direct;
+        }
+        BlockPos candidate=BlockPos.containing(aim);
+        if(candidate.equals(direct))return direct;
+        double x=aim.x-lastKnown.x,z=aim.z-lastKnown.z;
+        int samples=Mth.ceil(Math.max(Math.abs(x),Math.abs(z))*2);
+        for(int i=1;i<=samples;i++){
+            BlockPos at=BlockPos.containing(lastKnown.x+x*i/samples,lastKnown.y-.02,lastKnown.z+z*i/samples);
+            if(!level().hasChunkAt(at))return direct;
+            double top=Surface.tread(level(),at);
+            if(top==0||Math.abs(at.getY()+top-lastKnown.y)>.08)return direct;
+        }
+        AABB corridor=new AABB(lastKnown.x-.3,lastKnown.y+.04,lastKnown.z-.3,
+            lastKnown.x+.3,lastKnown.y+1.77,lastKnown.z+.3).expandTowards(x,0,z);
+        if(!space(corridor)||!Encounter.clear(level(),watchEyes(),aim.add(0,1.2,0),this))return direct;
+        interceptGoal=candidate;
+        return candidate;
+    }
+
     private boolean hasRunway(double gap){
         return gap>4.8&&position().subtract(lastKnown).horizontalDistanceSqr()>4*4;
     }
@@ -1454,15 +1494,30 @@ public final class Hunter extends Monster {
         }
         checkExit=tickCount+40+random.nextInt(24);
         Surface s=new Surface(level());
-        double heading=drift.horizontalDistanceSqr()>.001?Math.atan2(drift.z,drift.x):random.nextDouble()*Math.PI*2;
-        BlockPos previous=exit;exit=null;
+        Vec3 heading=habits.heading();
+        if(heading.horizontalDistanceSqr()<.001)heading=drift;
+        if(heading.horizontalDistanceSqr()<.001){
+            double randomAngle=random.nextDouble()*Math.PI*2;
+            heading=new Vec3(Math.cos(randomAngle),0,Math.sin(randomAngle));
+        }
+        heading=heading.multiply(1,0,1).normalize();
+        Vec3 familiar=habits.familiarExit(tickCount,lastKnown);
+        Vec3 work=habits.workExit(l.getGameTime(),lastKnown);
+        BlockPos previous=exit;exit=null,pick=null;
+        double best=Double.NEGATIVE_INFINITY;
         for(int i=0;i<10;i++){
-            double a=heading+i*2.399963;
+            double a=Math.atan2(heading.z,heading.x)+i*2.399963;
             int d=3+random.nextInt(4);
             BlockPos q=s.nearFloor(BlockPos.containing(lastKnown.add(Math.cos(a)*d,0,Math.sin(a)*d)),2);
-            if(q==null||level().canSeeSky(q)||q.distManhattan(blockPosition())<3||previous!=null&&q.distManhattan(previous)<3)continue;
-            exit=q;nextPlan=0;return;
+            if(q==null||level().canSeeSky(q)||q.distManhattan(blockPosition())<3||
+                previous!=null&&q.distManhattan(previous)<3||habits.recent(q))continue;
+            Vec3 delta=s.feet(q).subtract(lastKnown).multiply(1,0,1);
+            double score=delta.dot(heading)*.77+random.nextDouble()*.45;
+            if(work!=null)score+=delta.dot(work)*1.35;
+            else if(familiar!=null)score+=delta.dot(familiar)*.88;
+            if(score>best){best=score;pick=q;}
         }
+        if(pick!=null){exit=pick;habits.checked(pick);nextPlan=0;}
     }
     private void listen(ServerLevel l){
         // Placing blocks carries a few blocks through stone. It never resets the escape timer.
@@ -1949,6 +2004,7 @@ public final class Hunter extends Monster {
             nextCrossing=tickCount+240+random.nextInt(141);
             crossWait=prey.isSprinting()?4+random.nextInt(6):
                 12+random.nextInt(15)+(observing>watchFor?8:0);
+            if(habits.hasRhythm(tickCount+crossWait))crossWait+=12;
             stillUntil=0;emerging=false;
             goal=planned=crossing.recess();
             path=crossing.enter().steps();
@@ -2036,6 +2092,10 @@ public final class Hunter extends Monster {
     }
 
     private void stalk(ServerLevel level,double gap){
+        if(corner!=null&&peekSide()!=0&&visible&&habits.aboutToLook(tickCount)&&
+            !eyeContact(gap)&&!provoked){
+            hideAtCorner();return;
+        }
         if(corner!=null&&peekSide()!=0&&visible&&gap<=STARE_RANGE&&!provoked){
             hideAtCorner();
             return;
@@ -2111,7 +2171,8 @@ public final class Hunter extends Monster {
         // Match a walking caver through a bend before stopping to sniff.
         // Ease off as soon as the player comes back into view. Keep the
         // destination on the last confirmed footprint when sight is broken.
-        boolean lagging=visible&&(gap>19||closing&&gap>15.5)&&!caught;
+        boolean lagging=visible&&(gap>19||closing&&gap>15.5||
+            gap>12&&habits.walkingAway(tickCount,position()))&&!caught;
         if((lagging||!visible&&gap>3.5&&(closing||!hasSeen||lost>16))&&unreachable<3){
             if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
             closing=true;cling=false;goal=BlockPos.containing(lastKnown);
