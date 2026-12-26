@@ -2890,16 +2890,22 @@ public final class Hunter extends Monster {
         // Only actual head anatomy may veto a posture. The torso, limbs,
         // root envelope and soft appendages never become terrain blockers.
         boolean flight=jump!=null||obstacleJump!=null||action()==LAND;
-        int posture=(surface!=Direction.DOWN||flight)?LOW:block!=null?BENT:LOOM;
+        boolean shoulderCharge=action()==SHOULDER&&shoulderBreach!=null&&surface==Direction.DOWN;
+        int posture=shoulderCharge?body():
+            (surface!=Direction.DOWN||flight)?LOW:block!=null?BENT:LOOM;
         if(entry()!=0&&block==null&&surface==Direction.DOWN&&action()==IDLE&&tickCount>=lowerUntil-5)
             posture=entry();
-        while(posture!=LOW&&!headSpaceClear(posture,motion)){
-            posture=switch(posture){
-                case LOOM -> TALL;
-                case TALL -> BENT;
-                case BENT -> LOW;
-                default -> LOW;
-            };
+        // Keep the planned launch geometry until the head collision solver
+        // records contact with the selected door. Do not duck under the lintel.
+        if(!shoulderCharge){
+            while(posture!=LOW&&!headSpaceClear(posture,motion)){
+                posture=switch(posture){
+                    case LOOM -> TALL;
+                    case TALL -> BENT;
+                    case BENT -> LOW;
+                    default -> LOW;
+                };
+            }
         }
         if(body()!=posture){
             entityData.set(BODY,posture);

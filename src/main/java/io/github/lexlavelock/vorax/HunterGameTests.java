@@ -1749,7 +1749,7 @@ public final class HunterGameTests {
         net.minecraft.world.level.block.state.BlockState lower=oak.defaultBlockState()
             .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
-            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.NORTH);
+            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.EAST);
         helper.setBlock(door,lower);
         helper.setBlock(door.above(),lower.setValue(
             net.minecraft.world.level.block.DoorBlock.HALF,
@@ -1853,11 +1853,11 @@ public final class HunterGameTests {
         for(int x=0;x<=14;x++)for(int z=2;z<=9;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
             for(int y=2;y<=6;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
-            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,7,z),Blocks.BARRIER.defaultBlockState());
         }
         for(int x=-1;x<=15;x++)for(int y=2;y<=7;y++){
-            helper.setBlock(new BlockPos(x,y,1),Blocks.STONE.defaultBlockState());
-            helper.setBlock(new BlockPos(x,y,10),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,y,1),Blocks.BARRIER.defaultBlockState());
+            helper.setBlock(new BlockPos(x,y,10),Blocks.BARRIER.defaultBlockState());
         }
         BlockPos door=new BlockPos(6,2,4);
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,2,4));
@@ -1874,7 +1874,7 @@ public final class HunterGameTests {
         // the target behind the obstruction rather than a random hidden guess.
         for(int z=2;z<=9;z++)for(int y=2;y<=6;y++){
             if(z==4&&(y==2||y==3))continue;
-            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(6,y,z),Blocks.BARRIER.defaultBlockState());
         }
 
         net.minecraft.world.level.block.DoorBlock oak=
@@ -1882,7 +1882,7 @@ public final class HunterGameTests {
         net.minecraft.world.level.block.state.BlockState lower=oak.defaultBlockState()
             .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
-            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.NORTH);
+            .setValue(net.minecraft.world.level.block.DoorBlock.FACING,Direction.EAST);
         helper.setBlock(door,lower);
         helper.setBlock(door.above(),lower.setValue(
             net.minecraft.world.level.block.DoorBlock.HALF,
@@ -1890,7 +1890,7 @@ public final class HunterGameTests {
         BlockPos absoluteDoor=helper.absolutePos(door);
         hunter.stage(Hunter.Phase.HUNT);
 
-        boolean[] sawShoulder={false},sawIntactShoulder={false};
+        boolean[] sawShoulder={false},sawIntactShoulder={false},sawUprightShoulder={false};
         boolean[] sawPound={false},sawIntactPound={false},doorBroken={false},playerRemoved={false};
         int[] poundStarts={0},previousAction={Hunter.IDLE};
         helper.onEachTick(()->{
@@ -1901,6 +1901,7 @@ public final class HunterGameTests {
             if(action==Hunter.SHOULDER){
                 sawShoulder[0]=true;
                 sawIntactShoulder[0]|=closedWoodenDoor;
+                sawUprightShoulder[0]|=hunter.body()==Hunter.LOOM||hunter.body()==Hunter.TALL;
             }
             if(action==Hunter.POUND){
                 sawPound[0]=true;
@@ -1920,14 +1921,15 @@ public final class HunterGameTests {
         helper.runAtTickTime(350,()->{
             String diagnostics="A hidden HUNT target behind a sealed wooden door must produce a head-first shoulder impact, "+
                 "then staged POUND actions before the door is removed; sawShoulder="+sawShoulder[0]+
-                ", sawIntactShoulder="+sawIntactShoulder[0]+", sawPound="+sawPound[0]+
+                ", sawIntactShoulder="+sawIntactShoulder[0]+", sawUprightShoulder="+sawUprightShoulder[0]+
+                ", sawPound="+sawPound[0]+
                 ", sawIntactPound="+sawIntactPound[0]+", poundStarts="+poundStarts[0]+
                 ", doorBroken="+doorBroken[0]+", report="+hunter.report()+
                 ", locomotion="+hunter.locomotionDebug()+", door="+level.getBlockState(absoluteDoor)+
                 ", upper="+level.getBlockState(absoluteDoor.above())+", player="+prey.position();
             try{
-                require(sawShoulder[0]&&sawIntactShoulder[0],
-                    "The hunter must visibly enter SHOULDER while the door remains intact: "+diagnostics);
+                require(sawShoulder[0]&&sawIntactShoulder[0]&&sawUprightShoulder[0],
+                    "The hunter must hold its upright SHOULDER launch posture against the intact door: "+diagnostics);
                 require(sawPound[0]&&sawIntactPound[0]&&poundStarts[0]>=2,
                     "The shoulder contact must hand off to repeated POUND actions without instantly deleting the door: "+diagnostics);
                 require(doorBroken[0],
