@@ -1503,7 +1503,7 @@ public final class Hunter extends Monster {
         heading=heading.multiply(1,0,1).normalize();
         Vec3 familiar=habits.familiarExit(tickCount,lastKnown);
         Vec3 work=habits.workExit(l.getGameTime(),lastKnown);
-        BlockPos previous=exit;exit=null,pick=null;
+        BlockPos previous=exit;exit=null;BlockPos pick=null;
         double best=Double.NEGATIVE_INFINITY;
         for(int i=0;i<10;i++){
             double a=Math.atan2(heading.z,heading.x)+i*2.399963;
