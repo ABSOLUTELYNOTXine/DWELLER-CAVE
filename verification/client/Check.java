@@ -10,6 +10,7 @@ import net.minecraft.client.*;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
@@ -175,6 +176,7 @@ public final class Check {
     public VertexConsumer setUv2(int a,int b){return this;}
     public VertexConsumer setNormal(float x,float y,float z){return this;}
     public void defaultColor(int r,int g,int b,int a){}
+    public void endVertex(){}
     public void unsetDefaultColor(){}
  }
  // Capture the real cutout pass in pad coordinates. Work in half-pixels
