@@ -102,7 +102,7 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
                 if(!suitable(hunter,candidate,focus))continue;
                 double score=12-Math.abs(distance-15)*.46
                     -hunter.level().getBrightness(LightLayer.BLOCK,floor)*.8
-                    -(three?0:two?.5:1.2)-Math.abs(lateral)*.12;
+                    -(cells-1)*.32-Math.abs(lateral)*.12;
                 if(score>bestScore){bestScore=score;best=candidate;}
             }
         }
