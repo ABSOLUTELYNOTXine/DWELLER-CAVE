@@ -304,6 +304,7 @@ public final class Hunter extends Monster {
         return true;
     }
     private int hits,hitUntil,listenUntil;
+    private boolean ledgeStrike;
     private boolean provoked,feinted,bluff;
     private int openingTicks,observing,attackerUntil;
     private boolean retreatFromCombat;
@@ -852,6 +853,16 @@ public final class Hunter extends Monster {
         }
         if(visible&&getTarget()==prey&&!swimming&&startLeap())return;
         if(cutOffLoop(gap))return;
+        // A player above the mouth is not a normal ground-level strike.
+        // Only a verified sight/contact point can start this upward MAUL.
+        if(visible&&getTarget()==prey&&gap>=2.04&&gap<4.3&&highContact(prey)!=null){
+            stopMining();clearPath();face(lastKnown);
+            if(action()==IDLE&&tickCount>=attackAt){
+                beginStrike(MAUL);
+                ledgeStrike=true;
+            }
+            return;
+        }
         // An upright hunter strikes down with its hands. Keep the existing
         // reach even when its eyes are high above a crouching player.
         if(visible&&gap<(lowPosture()?1.93:2.04)&&Math.abs(Math.min(getEyeY(),getY()+2.34)-prey.getEyeY())<1.85){
@@ -912,6 +923,20 @@ public final class Hunter extends Monster {
     }
     // Step back under our own power. A wall, liquid or a drop can prevent
     // recovery. In that case a grip is unavailable until there is room.
+    // The player's feet may be above our position while their exposed
+    // torso is still within the mouth's vertical range. Measure the actual
+    // contact point and ray; never swing upward through a solid ledge.
+    private Vec3 highContact(ServerPlayer p){
+        double rise=p.getY()-getY();
+        if(rise<1.1||p.getY()>getEyeY()+.16||side()!=Direction.DOWN||
+            !upright()||!stable()||Wading.swimming(p))return null;
+        double y=Mth.clamp(getEyeY()-.16,p.getY()+p.getBbHeight()*.26,p.getEyeY());
+        Vec3 point=new Vec3(p.getX(),y,p.getZ());
+        Vec3 eye=getEyePosition();
+        if(eye.distanceToSqr(point)>1.98*1.98||!Encounter.clear(level(),eye,point,this))return null;
+        return point;
+    }
+
     private boolean makeRoom(){
         Vec3 delta=position().subtract(prey.position()).multiply(1,0,1);
         double distance=delta.length();
@@ -2403,6 +2428,7 @@ public final class Hunter extends Monster {
     }
 
     private void setAim(int move){
+        ledgeStrike=false;
         strikeTarget=prey;commitment=lastStrikeSample=prey.position();
         if(move==REEL){
             hookPace=Mth.clamp(recedingSpeed+.04,.26,.345);
@@ -2423,8 +2449,11 @@ public final class Hunter extends Monster {
         face(commitment);
         if(!stable())return;
         double spare=here.subtract(position()).horizontalDistance()-BUFFER;
-        if(spare<0){makeRoom();return;}
-        if(stepLeft<=0||left<=1||move==RAKE&&left<=plant)return;
+        if(spare<0){
+            if(!ledgeStrike||spare<1.2-BUFFER)makeRoom();
+            return;
+        }
+        if(ledgeStrike||stepLeft<=0||left<=1||move==RAKE&&left<=plant)return;
         Vec3 toward=commitment.subtract(position()).multiply(1,0,1);
         if(toward.lengthSqr()<.0001)return;
         double pace=switch(move){case RAKE->.13;case MAUL->.22;case REEL->hookPace;default->.26;};
@@ -2457,10 +2486,13 @@ public final class Hunter extends Monster {
         if(!exposed)return;
         double reach=move==REEL?2.58:move==RAKE?2.22:2.04;
         double radius=move==RAKE?.91:move==MAUL?1.03:1.42;
-        Vec3 aim=p.position().add(0,Math.min(p.getEyeHeight(),move==REEL?.78:1.34),0);
-        if(distanceToSqr(p)>reach*reach||p.position().subtract(commitment).horizontalDistanceSqr()>radius*radius||
-            getViewVector(1).dot(p.position().subtract(position()).normalize())<-.05||
-            !Encounter.clear(level(),getEyePosition(),aim,this))return;
+        Vec3 aim=ledgeStrike?highContact(p):
+            p.position().add(0,Math.min(p.getEyeHeight(),move==REEL?.78:1.34),0);
+        if(aim==null||p.position().subtract(commitment).horizontalDistanceSqr()>radius*radius||
+            getViewVector(1).dot(p.position().subtract(position()).normalize())<-.05)return;
+        if(!ledgeStrike&&(distanceToSqr(p)>reach*reach||
+            !Encounter.clear(level(),getEyePosition(),aim,this)))return;
+        ledgeStrike=false;
         if(move==SWIPE){doHurtTarget(p);return;}
         DamageSource source=damageSources().mobAttack(this);
         boolean shield=move==RAKE&&p.isBlocking()&&p.isDamageSourceBlocked(source);
