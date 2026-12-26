@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 /** Stand back from a return wall. The torso stays screened while the eyes clear the edge. */
 record Corner(BlockPos feet, Direction forward, int side) {
     Direction openSide(){return side>0?forward.getCounterClockWise():forward.getClockWise();}
+    BlockPos mouth(){return feet.relative(forward,2).relative(openSide());}
     private static final double SOCKET_DEPTH=.74, OUTER_EYE=.16;
 
     // Project the return-wall silhouette into the eye plane. The amount of
