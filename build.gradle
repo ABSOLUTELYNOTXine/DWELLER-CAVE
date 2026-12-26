@@ -88,6 +88,14 @@ def verifyWatchPosts = tasks.register('checkWatchPosts', JavaExec) {
     mainClass = 'io.github.lexlavelock.vorax.WatchPostCheck'
 }
 
+def verifyMantle = tasks.register('checkMantle', JavaExec) {
+    group = 'verification'
+    description = 'Check alternating handhold timing and the monotonic ledge-pull path.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.lexlavelock.vorax.MantleCheck'
+}
+
 def verifyCrossings = tasks.register('checkCrossings', JavaExec) {
     group = 'verification'
     description = 'Check screened crossing path reconstruction and route integrity.'
@@ -148,4 +156,4 @@ def verifyAudio = tasks.register('checkSounds') {
         }
     }
 }
-tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifyCornerGeometry, verifyWatchPosts, verifyWading, verifyHuntingTrail, verifyCrossings, verifySoundEmitters, tasks.named('checkClientHarness') }
+tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifyCornerGeometry, verifyWatchPosts, verifyWading, verifyHuntingTrail, verifyCrossings, verifyMantle, verifySoundEmitters, tasks.named('checkClientHarness') }

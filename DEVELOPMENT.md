@@ -93,3 +93,7 @@ The pathfinder, movement sweep, and target-state decisions share one wading clas
 - `checkCrossings` verifies that a screened two-part path preserves each verified floor cell and rejects discontinuous shortcuts.
 
 The 1.2 through-gap ambush scans real sight occlusion from both sides of a narrow pillar, constructs separate entrance and exit routes from validated floor cells, pauses in the screened recess, then emerges on the far side. A fresh sighting, changed target clue, lost route, or timeout cancels it.
+
+- `checkMantle` verifies the alternating handhold phases, monotonic rise across the lip, and bounded recovery of the ledge-climb trajectory.
+
+The server ledge climb is a separate, temporary movement state. It begins only at a verified wall-to-floor route transition with both upper and side support, owns movement until the landing is stable, and aborts if the lip or swept collision volume changes. The client still needs the matching procedural `ClimbPose` integration and an in-game climb trial.

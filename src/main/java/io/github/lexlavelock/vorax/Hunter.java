@@ -70,6 +70,9 @@ public final class Hunter extends Monster {
     int pullMark(){return entityData.get(PULL_MARK);}
     private int nextPullMark;
     static final EntityDataAccessor<BlockPos> RIM=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<BlockPos> LIP=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Integer> LIP_INFO=data(),LIP_TIME=data();
+    private Vec3 mantleStart,mantleEnd;
     static final int CATCH=6, STAGGER=5, PULL=12, LET_GO=18, RECOVERED=34;
     public int rimAge(){return (int)level().getGameTime()-entityData.get(RIM_TIME);}
     public int rimLead(){return (entityData.get(RIM_INFO)&4)==0?-1:1;}
@@ -91,6 +94,141 @@ public final class Hunter extends Monster {
             .relative(sign<0?rimDirection().getCounterClockWise():rimDirection().getClockWise(),high?.16:.184)
             .add(0,high?(rimHeight()==1?.642:.36):1+PAD_LIFT,0);
     }
+    int mantleAge(){return entityData.get(LIP_INFO)<0?-1:(int)level().getGameTime()-entityData.get(LIP_TIME);}
+    int mantleLead(){return (entityData.get(LIP_INFO)&4)==0?-1:1;}
+    Direction mantleFace(){return Direction.from2DDataValue(entityData.get(LIP_INFO)&3);}
+    BlockPos mantleBlock(){return entityData.get(LIP);}
+    Vec3 mantleLip(){
+        return Vec3.atBottomCenterOf(mantleBlock().above()).relative(mantleFace(),-.5);
+    }
+    boolean spread(int sign){return (entityData.get(LIP_INFO)&Mantle.sideBit(sign))!=0;}
+    BlockPos palmBlock(int sign){
+        return spread(sign)?mantleBlock().relative(mantleFace().getCounterClockWise(),sign):mantleBlock();
+    }
+    private boolean canSpread(BlockPos lip,Direction face,int sign){
+        BlockPos beside=lip.relative(face.getCounterClockWise(),sign);
+        if(!level().hasChunkAt(beside)||!sturdy(beside,Direction.UP))return false;
+        Vec3 area=Vec3.atBottomCenterOf(beside.above()).relative(face,-.21)
+            .relative(face.getCounterClockWise(),-.22*sign);
+        return space(new AABB(area.x-.24,area.y,area.z-.24,area.x+.24,area.y+.73,area.z+.24));
+    }
+    Vec3 mantlePalm(int sign){
+        boolean lead=sign==mantleLead(),wide=spread(sign);
+        return mantleLip().relative(mantleFace(),Mantle.reach(lead,wide))
+            .relative(mantleFace().getCounterClockWise(),sign*Mantle.width(lead,wide)).add(0,PAD_LIFT,0);
+    }
+    float wallPhase(double y){return Mantle.wallPhase(y,getId()&1);}
+    private void releaseLip(){
+        entityData.set(LIP_INFO,-1);
+        mantleStart=mantleEnd=null;
+    }
+    private void mantleFailed(){
+        releaseLip();
+        clearPath();goal=null;planned=null;connected=false;nextPlan=0;
+        momentum=0;nextPullMark=0;
+    }
+
+    // A wall-to-floor transition is accepted only when the same solid lip
+    // supports both the upper tread and the side currently carrying weight.
+    private boolean catchLip(){
+        if(edge==null||edge.face().getAxis()!=Direction.Axis.HORIZONTAL||edge.grade()!=0
+            ||side()!=edge.face()||action()!=IDLE||jump!=null||bracing()||mantleAge()>=0||path.isEmpty())
+            return false;
+        Surface.Step top=path.getFirst();
+        if(top.face()!=Direction.DOWN||top.grade()!=0
+            ||!edge.pos().relative(edge.face()).equals(top.pos())
+            ||!level().hasChunkAt(top.pos()))return false;
+        BlockPos lip=top.pos().below();
+        if(!level().hasChunkAt(lip)||!sturdy(lip,Direction.UP)
+            ||!sturdy(lip,edge.face().getOpposite())
+            ||!new Surface(level()).floor(top.pos()))return false;
+
+        Vec3 start=position(),finish=Vec3.atBottomCenterOf(top.pos());
+        Vec3 delta=finish.subtract(start);
+        if(delta.horizontalDistance()<.88||delta.horizontalDistance()>1.12
+            ||delta.y<-.02||delta.y>1.02
+            ||!space(SIZE[LOW].makeBoundingBox(finish)))return false;
+
+        mantleStart=start;mantleEnd=finish;
+        entityData.set(LIP,lip.immutable());
+        entityData.set(LIP_TIME,(int)level().getGameTime());
+        int grips=edge.face().get2DDataValue()|(wallPhase(getY())<.5f?4:0);
+        if(canSpread(lip,edge.face(),-1))grips|=Mantle.LEFT;
+        if(canSpread(lip,edge.face(),1))grips|=Mantle.RIGHT;
+        entityData.set(LIP_INFO,grips);
+        cancelEntry();
+        advanceMantle(0);
+        return true;
+    }
+
+    private boolean advanceMantle(int age){
+        Direction face=mantleFace();
+        BlockPos landing=mantleBlock().above();
+        Vec3 top=mantleEnd;
+        if(age>=Mantle.FINISH){
+            releaseLip();
+            return false;
+        }
+        if(top==null||!level().hasChunkAt(landing)||!sturdy(mantleBlock(),Direction.UP)
+            ||!sturdy(mantleBlock(),face.getOpposite())){
+            mantleFailed();
+            return false;
+        }
+
+        if(age>Mantle.ACROSS){
+            if(edge==null||edge.face()!=Direction.DOWN||!edge.pos().equals(landing)
+                ||side()!=Direction.DOWN||position().distanceToSqr(top)>.0025
+                ||action()!=IDLE||jump!=null||!space(SIZE[LOW].makeBoundingBox(top))
+                ||age<=Mantle.RELEASE&&spread(-mantleLead())
+                    &&!canSpread(mantleBlock(),face,-mantleLead())){
+                mantleFailed();
+                return false;
+            }
+            watchFromLip();
+            if(age>Mantle.RELEASE&&visible)face(prey.getEyePosition());
+            lastWalk=tickCount;
+            return true;
+        }
+
+        boolean lifting=age<=Mantle.CLEAR+1;
+        boolean correctEdge=edge!=null&&(lifting
+            ?edge.face()==face&&!path.isEmpty()&&path.getFirst().pos().equals(landing)
+            :edge.face()==Direction.DOWN&&edge.pos().equals(landing));
+        boolean lostGrip=spread(-1)&&!canSpread(mantleBlock(),face,-1)
+            ||spread(1)&&!canSpread(mantleBlock(),face,1);
+        if(lostGrip||!correctEdge||action()!=IDLE||jump!=null){
+            mantleFailed();
+            return false;
+        }
+
+        double across=Mantle.across(age),rise=Mantle.rise(age);
+        Vec3 next=mantleStart.relative(face,across).add(0,(top.y-mantleStart.y)*rise,0);
+        Vec3 motion=next.subtract(position());
+        if(motion.lengthSqr()>.48*.48
+            ||!space(SIZE[LOW].makeBoundingBox(top))
+            ||!space(SIZE[LOW].makeBoundingBox(position()).expandTowards(motion))){
+            mantleFailed();
+            return false;
+        }
+        if(age==Mantle.CLEAR+1)edge=path.removeFirst();
+        intent=motion;
+        lastWalk=tickCount;
+        face(position().relative(face,1));
+        slopeUntil=tickCount+2;
+        entityData.set(GRADE,1);
+        watchFromLip();
+        return true;
+    }
+
+    private void watchFromLip(){
+        visible=valid(prey)&&see(prey);
+        lookAtPrey(visible&&phase()!=Phase.RETREAT);
+        if(visible){
+            lost=0;lastEvidence=tickCount;hasSeen=true;
+            lastKnown=prey.position();scentAt=level().getGameTime();
+        }else if(++lost>=12&&getTarget()!=null)setTarget(null);
+    }
+
     private boolean sturdy(BlockPos pos,Direction out){
         BlockState b=level().getBlockState(pos);
         return b.isFaceSturdy(level(),pos,out)&&b.getFluidState().isEmpty();
@@ -349,6 +487,7 @@ public final class Hunter extends Monster {
         super.defineSynchedData(b);
         b.define(FANG_TIME,0);b.define(BOUND,0);b.define(PULL_MARK,0);b.define(POSTURE,0);
         b.define(GRIP_BLOCK,BlockPos.ZERO);b.define(PEEK,0);b.define(RIM_TIME,0);b.define(RIM_INFO,-1);b.define(RIM,BlockPos.ZERO);
+        b.define(LIP,BlockPos.ZERO);b.define(LIP_INFO,-1);b.define(LIP_TIME,0);
         b.define(PLUG,BlockPos.ZERO);b.define(CONTACT,new org.joml.Vector3f());b.define(STRIKE_TICK,0);b.define(ENTRY,0);b.define(ENTRY_TIME,0);b.define(CAST,new org.joml.Vector3f());
         b.define(BODY,TALL);b.define(SIDE,0);b.define(MOOD,0);b.define(ACT,0);b.define(HANDS,0);b.define(AIM,0);
         b.define(EAR,1);b.define(GAZE,-1);b.define(GRADE,0);b.define(CAPTIVE,-1);b.define(ARM,-1);
@@ -708,6 +847,8 @@ public final class Hunter extends Monster {
         if(jump!=null&&advanceLeap())return;
         if(tickCount<landAt){lookAtPrey(valid(prey)&&see(prey));return;}
         if(tickCount>=slopeUntil)entityData.set(GRADE,0);
+        int climbing=mantleAge();
+        if(climbing>=0&&advanceMantle(climbing))return;
         if(tickCount<blockedUntil&&phase()==Phase.HUNT&&(action()==ROARING||block!=null)){
             if(block!=null)face(Vec3.atCenterOf(block));
             else {
@@ -1944,7 +2085,10 @@ public final class Hunter extends Monster {
     private void clearPath(){path.clear();edge=null;planned=null;nextPlan=0;}
     private void walk(double speed){
         if(goal==null)return;
-        if(edge!=null&&atNode(edge,Vec3.atBottomCenterOf(edge.pos()).subtract(position())))edge=null;
+        if(edge!=null&&atNode(edge,Vec3.atBottomCenterOf(edge.pos()).subtract(position()))){
+            if(catchLip())return;
+            edge=null;
+        }
         // A stair has a transient, unsupported lip. Keep its landing
         // together with it when the target changes direction mid-stride.
         boolean lip=edge!=null&&!path.isEmpty()&&(edge.grade()==1||path.getFirst().grade()==-1);
@@ -2031,6 +2175,9 @@ public final class Hunter extends Monster {
             int mark=pullMark();
             nextPullMark=TunnelPull.redirect(mark,position(),dir,confined,firstHand());
             speed=TunnelPull.drive(nextPullMark,position(),momentum/(.365*(confined?.65:.78)));
+        }else if(delta.y>.001&&delta.horizontalDistanceSqr()<.0001
+            &&edge.face().getAxis().isHorizontal()){
+            speed=Math.min(.365,momentum*Mantle.drive(wallPhase(getY())));
         }else speed=momentum*(1+.106*pulse);
         if(bracing()){
             // Catch the near edge, load both palms and accelerate out.
@@ -2120,6 +2267,8 @@ public final class Hunter extends Monster {
         int posture=(surface!=Direction.DOWN||flight)?LOW:block!=null?BENT:LOOM;
         if(entry()!=0&&block==null&&surface==Direction.DOWN&&action()==IDLE&&tickCount>=lowerUntil-5)
             posture=entry();
+        int climb=mantleAge();
+        if(climb>=0&&climb<=Mantle.HEEL+1)posture=climb<Mantle.KNEE?LOW:BENT;
         if(posture!=LOW){
             // An obstructed foot cell is a collision, not a tunnel. A
             // narrower hull must not trigger a crawl alongside a wall.
@@ -2172,7 +2321,7 @@ public final class Hunter extends Monster {
             falling=Math.max(-.72,falling-.08);intent=new Vec3(0,falling,0);
         }else falling=0;
         if(edge==null||jump!=null||block!=null||tickCount>lowerUntil+18)cancelEntry();
-        if(entityData.get(RIM_INFO)>=0&&(!bracing()||surface!=Direction.DOWN||grade()!=0||
+        if(mantleAge()<0&&entityData.get(RIM_INFO)>=0&&(!bracing()||surface!=Direction.DOWN||grade()!=0||
                 (rimAge()<=LET_GO+STAGGER&&(!sturdy(rimBlock(rimLead()),rimDirection())||!sturdy(rimBlock(-rimLead()),Direction.UP)||
                 intent.dot(Vec3.atLowerCornerOf(rimDirection().getNormal()))<-.001))))entityData.set(RIM_INFO,-1);
         fit(intent,surface);
