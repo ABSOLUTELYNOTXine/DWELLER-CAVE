@@ -4,6 +4,9 @@ import it.unimi.dsi.fastutil.longs.*;
 import net.minecraft.core.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import java.util.*;
@@ -27,7 +30,7 @@ public final class Surface {
         if(!level.isInWorldBounds(p)||!level.hasChunkAt(p)||!level.getWorldBorder().isWithinBounds(p)) c=BAD;
         else {
             BlockState b=level.getBlockState(p);
-            if(!b.getFluidState().isEmpty() || b.is(Blocks.FIRE)||b.is(Blocks.SOUL_FIRE)||b.is(Blocks.POWDER_SNOW)||b.is(Blocks.CACTUS)||b.is(Blocks.MAGMA_BLOCK)) c=BAD;
+            if(!Wading.allowed(level,p,b) || b.is(Blocks.FIRE)||b.is(Blocks.SOUL_FIRE)||b.is(Blocks.POWDER_SNOW)||b.is(Blocks.CACTUS)||b.is(Blocks.MAGMA_BLOCK)) c=BAD;
             else c=b.isAir()||b.getCollisionShape(level,p).isEmpty()?0:SOLID;
         }
         cells.put(p.asLong(),c);
@@ -47,6 +50,22 @@ public final class Surface {
         return m;
     }
     boolean floor(BlockPos p){return (support(p)&FLOOR)!=0;}
+
+    static double tread(Level level,BlockPos below){
+        BlockState state=level.getBlockState(below);
+        if(state.is(Blocks.POINTED_DRIPSTONE)||!state.getFluidState().isEmpty()&&
+            !state.getFluidState().is(FluidTags.WATER))return 0;
+        if(state.isFaceSturdy(level,below,Direction.UP))return 1;
+        var shape=state.getCollisionShape(level,below);
+        if(shape.isEmpty())return 0;
+        var bounds=shape.bounds();
+        if(bounds.maxY>1||bounds.minX>.12||bounds.minZ>.12||
+            bounds.maxX<.88||bounds.maxZ<.88)return 0;
+        if(!state.is(BlockTags.STAIRS)&&shape.max(Direction.Axis.Y,.5,.5)<bounds.maxY-.001)return 0;
+        return bounds.maxY;
+    }
+
+
     BlockPos nearFloor(BlockPos p,int span){
         for(int i=0;i<=span;i++){
             if(floor(p.below(i)))return p.below(i);

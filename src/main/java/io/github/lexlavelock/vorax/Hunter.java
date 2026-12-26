@@ -281,7 +281,7 @@ public final class Hunter extends Monster {
             +(getZ()-plug.getZ()-.5)*breachOut.getStepZ()-.5;
     }
     private boolean atOpening(){
-        if(!opening()||action()!=IDLE||block!=null||prey.isInWater()||phase()!=Phase.HUNT)return false;
+        if(!opening()||action()!=IDLE||block!=null||Wading.swimming(prey)||phase()!=Phase.HUNT)return false;
         double lip=lipDistance();
         BlockPos plug=entityData.get(PLUG);
         if(lip>1.05){openedUntil=0;return false;}
@@ -631,7 +631,7 @@ public final class Hunter extends Monster {
             boolean sight=see(p);
             Vec3 evidence=sight?p.position():sounds.containsKey(p)?sounds.get(p).point():lastKnown;
             double range=position().distanceTo(evidence);
-            boolean wet=sight&&p.isInWater();
+            boolean wet=sight&&Wading.swimming(p);
             double score=range+(sight?0:9)+(wet?19:0)-(p==prey?4:0);
             if(shortlist.size()>1&&!wet){
                 var route=s.find(blockPosition(),BlockPos.containing(evidence),false,64);
@@ -669,7 +669,7 @@ public final class Hunter extends Monster {
     // Radial movement is sampled on the server. A nine-tick window filters
     // sidesteps and isolated corrections before a chase hook is selected.
     private void sampleReceding(){
-        if(!visible||phase()!=Phase.HUNT||!valid(prey)||prey.isInWater()){
+        if(!visible||phase()!=Phase.HUNT||!valid(prey)||Wading.swimming(prey)){
             resetRecedingSamples();
             return;
         }
@@ -694,7 +694,7 @@ public final class Hunter extends Monster {
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;
         if(biteTarget!=null){bite();return;}
         if(phase()==Phase.HUNT&&valid(prey)&&getTarget()==prey&&held==null&&jump==null&&
-            side()==Direction.DOWN&&!prey.isInWater()&&distanceToSqr(prey)<1.98*1.98&&
+            side()==Direction.DOWN&&!Wading.swimming(prey)&&distanceToSqr(prey)<1.98*1.98&&
             action()!=RELEASE&&action()!=HOLD&&!isStrike(action())&&visible)
             closeTicks=Math.min(CLOSE_TICKS,closeTicks+1);
         else if(!isStrike(action())||prey==null||distanceToSqr(prey)>=1.98*1.98)closeTicks=0;
@@ -716,7 +716,7 @@ public final class Hunter extends Monster {
         if(held!=null){hold();return;}
         if(action()==SNAP){
             ServerPlayer victim=strikeTarget;
-            boolean clear=valid(victim)&&victim==prey&&getTarget()==victim&&!victim.isInWater()&&see(victim);
+            boolean clear=valid(victim)&&victim==prey&&getTarget()==victim&&!Wading.swimming(victim)&&see(victim);
             if(victim!=null)lookAtPrey(clear);
             if(tickCount<hitAt&&clear)face(victim.position());
             if(tickCount>=hitAt&&victim!=null){
@@ -739,7 +739,7 @@ public final class Hunter extends Monster {
         if(phase()==Phase.FLEE){
             if(phaseAge%8==0){
                 if(!valid(prey)&&phaseAge>=80)scan(l);
-                if(phaseAge>=80&&valid(prey)&&!prey.isInWater()&&see(prey)){
+                if(phaseAge>=80&&valid(prey)&&!Wading.swimming(prey)&&see(prey)){
                     target(prey);challenge();return;
                 }
                 if(!natural()&&phaseAge>=100){waitForPrey();quietUntil=tickCount+160;return;}
@@ -770,7 +770,7 @@ public final class Hunter extends Monster {
         sampleReceding();
         // Track a patch of ground, not the velocity field of a remote player.
         // Small steps and turning in place still count as standing one's ground.
-        if(!visible||phase()!=Phase.HUNT||prey.isInWater()||distanceToSqr(prey)>100){
+        if(!visible||phase()!=Phase.HUNT||Wading.swimming(prey)||distanceToSqr(prey)>100){
             stationary=0;anchor=null;
         }else if(anchor==null||prey.position().distanceToSqr(anchor)>.32*.32){
             stationary=0;anchor=prey.position();
@@ -815,7 +815,7 @@ public final class Hunter extends Monster {
         if(phase()==Phase.ROAR){
             face(lastKnown);if(phaseAge>=21)stage(Phase.HUNT);return;
         }
-        boolean swimming=prey.isInWater()&&level().containsAnyLiquid(prey.getBoundingBox().deflate(.001));
+        boolean swimming=Wading.swimming(prey);
         if(visible&&swimming&&phase()!=Phase.BANK)stage(Phase.BANK);
         if(phase()==Phase.BANK){
             if(visible&&!swimming){
@@ -915,12 +915,12 @@ public final class Hunter extends Monster {
         AABB feet=getBoundingBox().move(retreat);
         if(!space(getBoundingBox().expandTowards(retreat))||
             level().noBlockCollision(this,feet.deflate(.22,0,.22).move(0,-.08,0))||
-            level().containsAnyLiquid(feet.move(0,-.08,0)))return false;
+            Wading.blocked(level(),feet.move(0,-.08,0)))return false;
         intent=retreat;
         return true;
     }
     private boolean springAtPrey(){
-        if(!stable()||!upright()||!visible||tickCount<nextLeap||prey.isInWater()||
+        if(!stable()||!upright()||!visible||tickCount<nextLeap||Wading.swimming(prey)||
             !Encounter.clear(level(),getEyePosition(),prey.getEyePosition(),this))return false;
         Pounce plan=Pounce.spring(this,prey.position());
         if(plan==null)return false;
@@ -1016,7 +1016,7 @@ public final class Hunter extends Monster {
         if(airTick==0){
             boolean supported=spring?onGround():side()!=Direction.DOWN&&
                 level().getBlockState(blockPosition().relative(side())).isFaceSturdy(level(),blockPosition().relative(side()),side().getOpposite());
-            if(!watching||prey.isInWater()||getTarget()!=prey||!supported){
+            if(!watching||Wading.swimming(prey)||getTarget()!=prey||!supported){
                 jump=null;act(IDLE,0);nextLeap=tickCount+22;return false;
             }
             face(jump.end());
@@ -1059,7 +1059,7 @@ public final class Hunter extends Monster {
         intent=next.subtract(position());airTick++;return true;
     }
     private void closeFangs(){
-        if(springEye==null||prey!=getTarget()||prey.isInWater()||Impact.downed(prey))return;
+        if(springEye==null||prey!=getTarget()||Wading.swimming(prey)||Impact.downed(prey))return;
         Vec3 eyes=prey.getEyePosition();
         Vec3 miss=eyes.subtract(springEye);
         Vec3 approach=jump.end().subtract(jump.start()).normalize();
@@ -1391,7 +1391,7 @@ public final class Hunter extends Monster {
             }
         }
         int elapsed=tickCount-cornerBurstAt;
-        if(visible&&valid(prey)&&!prey.isInWater()&&gap<=STARE_RANGE&&springAtPrey())return;
+        if(visible&&valid(prey)&&!Wading.swimming(prey)&&gap<=STARE_RANGE&&springAtPrey())return;
         if(visible)face(lastKnown);
         if(elapsed<9&&stable()&&upright()){
             Vec3 shadow=screen.shadowLine(position(),lastKnown);
@@ -1404,7 +1404,7 @@ public final class Hunter extends Monster {
             stage(Phase.HUNT);
             if(visible){
                 face(lastKnown);lookAtPrey(true);
-                if(getTarget()==prey&&!prey.isInWater())vocal(SHRIEK);
+                if(getTarget()==prey&&!Wading.swimming(prey))vocal(SHRIEK);
             }else{
                 nextPlan=0;goal=BlockPos.containing(lastKnown);
             }
@@ -1512,7 +1512,7 @@ public final class Hunter extends Monster {
         // Standoffs don't reset patience. A sustained opening can end
         // the random extra wait, but a single frame at a bend cannot.
         observing++;
-        if(visible&&prey.isInWater()){
+        if(visible&&Wading.swimming(prey)){
             openingTicks=0;
             return phaseAge>=watchFor&&observing>=20*Vorax.WATCH.get();
         }
@@ -1532,7 +1532,7 @@ public final class Hunter extends Monster {
             hideAtCorner();
             return;
         }
-        if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
+        if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!Wading.swimming(prey)){
             if(!springAtPrey())challenge();
             return;
         }
@@ -1631,7 +1631,7 @@ public final class Hunter extends Monster {
             stage(Phase.STALK);return;
         }
         faceCover();
-        if(visible&&gap<=STARE_RANGE&&!prey.isInWater()){
+        if(visible&&gap<=STARE_RANGE&&!Wading.swimming(prey)){
             if(!springAtPrey())challenge();
             return;
         }
@@ -1663,7 +1663,7 @@ public final class Hunter extends Monster {
     // One committed feint per encounter. Score a short fan of dry landings,
     // favoring occlusion. Validate only the winner and reuse the resulting path.
     private boolean beginRetreat(double gap){
-        if(feinted||!stable()||gap>20.5||prey.isInWater())return false;
+        if(feinted||!stable()||gap>20.5||Wading.swimming(prey))return false;
         Surface surface=new Surface(level());
         double bearing=Math.atan2(getZ()-lastKnown.z,getX()-lastKnown.x);
         BlockPos cover=null;
@@ -1983,7 +1983,7 @@ public final class Hunter extends Monster {
     }
     private boolean space(AABB box){
         AABB b=box.deflate(.001);
-        return level().noBlockCollision(this,b)&&!level().containsAnyLiquid(b);
+        return level().noBlockCollision(this,b)&&!Wading.blocked(level(),b);
     }
     private void fit(Vec3 motion,Direction surface){
         // A leap has a tucked collision hull until it lands. Ground locomotion
@@ -2063,7 +2063,7 @@ public final class Hunter extends Monster {
         if(intent.lengthSqr()>0){
             Vec3 origin=position();
             Vec3 step=intent;
-            if(level().containsAnyLiquid(getBoundingBox().expandTowards(step).deflate(.001))){
+            if(Wading.blocked(level(),getBoundingBox().expandTowards(step).deflate(.001))){
                 // The bounding rectangle of a diagonal can touch a liquid
                 // corner even though both endpoints are dry. Centre on the
                 // safe axis first, then resume the same route next tick.
@@ -2181,7 +2181,7 @@ public final class Hunter extends Monster {
     }
     private boolean windBite(){
         if(!upright())return false;
-        if(!valid(prey)||prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||!see(prey)||prey.isInWater()||Impact.busy(prey)||getTarget()!=prey||
+        if(!valid(prey)||prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||!see(prey)||Wading.swimming(prey)||Impact.busy(prey)||getTarget()!=prey||
             side()!=Direction.DOWN||Math.abs(prey.getY()-getY())>.38||
             !space(SIZE[TALL].makeBoundingBox(position())))return false;
         biteStart=tickCount;biteTarget=prey;clamped=false;
@@ -2203,7 +2203,7 @@ public final class Hunter extends Monster {
     private void bite(){
         ServerPlayer p=biteTarget;
         int t=tickCount-biteStart;
-        if(!valid(p)||p!=prey||p.isPassenger()||p.isInWater()||getTarget()!=p||!see(p)||
+        if(!valid(p)||p!=prey||p.isPassenger()||Wading.swimming(p)||getTarget()!=p||!see(p)||
             (!clamped&&(distanceToSqr(p)>2.04*2.04||Impact.busy(p)))||
             (clamped&&p.position().distanceToSqr(lastGrip)>1.44)){
             abortBite();return;
@@ -2338,13 +2338,13 @@ public final class Hunter extends Monster {
         if(!upright()){act(IDLE,0);strikeTarget=null;return;}
         boolean sight=valid(prey)&&see(prey);
         lookAtPrey(sight);
-        if(!sight||prey.isInWater())closeTicks=0;
+        if(!sight||Wading.swimming(prey))closeTicks=0;
         else if(getTarget()==prey&&distanceToSqr(prey)<1.98*1.98)closeTicks=Math.min(CLOSE_TICKS,closeTicks+1);
         else closeTicks=0;
         ServerPlayer p=strikeTarget;
         if(p==null)return;
         int move=action();
-        boolean exposed=sight&&p==prey&&getTarget()==p&&!p.isInWater();
+        boolean exposed=sight&&p==prey&&getTarget()==p&&!Wading.swimming(p);
         if(tickCount<hitAt){
             if(exposed)followStrike(p,move);
             else face(commitment);
@@ -2420,7 +2420,7 @@ public final class Hunter extends Monster {
         entityData.set(CAPTIVE,-1);lookAtPrey(false);held=null;choice=null;act(IDLE,0);attackAt=tickCount+18;
     }
     private void hold(){
-        if(!valid(held)||Impact.downed(held)||held.isPassenger()||held.isInWater()||distanceToSqr(held)>12||!see(held)){
+        if(!valid(held)||Impact.downed(held)||held.isPassenger()||Wading.swimming(held)||distanceToSqr(held)>12||!see(held)){
             letGo();return;
         }
         heldTicks++;

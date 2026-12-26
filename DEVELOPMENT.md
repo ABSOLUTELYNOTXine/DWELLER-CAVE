@@ -85,3 +85,7 @@ Read [ASSET-LICENSES.md](ASSET-LICENSES.md) before redistributing the repository
 - `checkHuntingTrail` verifies confirmed circular movement samples and rejects straight corridors, simple backtracking, stale clues, and long tracking gaps.
 
 The loop interception records only actual movement footsteps. It validates a two-block obstruction, then follows a short, floor-only route to a previously observed point on the other side; it cancels if the player closes the distance, the route is blocked, or the evidence expires.
+
+- `checkWading` verifies the supported-depth boundary for shallow-water movement. Actual fluid and collision-volume behavior still needs the disposable in-game water trial.
+
+The pathfinder, movement sweep, and target-state decisions share one wading classifier. Water is passable only when the actual fluid height fits on a supported tread; deeper water, bubbles, hazardous floors, and unbounded fluid volumes remain blocked.
