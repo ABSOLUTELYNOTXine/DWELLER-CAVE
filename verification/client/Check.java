@@ -163,6 +163,10 @@ public final class Check {
     }
   }catch(Throwable e){finish(e);}
  }
+ static boolean clearOfBlocks(Level level,Entity entity,AABB bounds){
+  return level.getWorldBorder().isWithinBounds(bounds)
+      &&!level.getBlockCollisions(entity,bounds).iterator().hasNext();
+ }
  static class Sink implements VertexConsumer{
     public VertexConsumer addVertex(float x,float y,float z){return this;}
     public VertexConsumer setColor(int r,int g,int b,int a){return this;}
@@ -170,6 +174,7 @@ public final class Check {
     public VertexConsumer setUv1(int a,int b){return this;}
     public VertexConsumer setUv2(int a,int b){return this;}
     public VertexConsumer setNormal(float x,float y,float z){return this;}
+    public void defaultColor(int r,int g,int b,int a){}
     public void unsetDefaultColor(){}
  }
  // Capture the real cutout pass in pad coordinates. Work in half-pixels
@@ -593,7 +598,7 @@ public final class Check {
     if(stage==0){hall();stage=41;age=0;return;}
     if(h!=null&&h.isAlive()){
         routeSteps++;
-        if(!WorldCollision.noBlockCollision(l,h,h.getBoundingBox().deflate(.001)))collisions++;
+        if(!clearOfBlocks(l,h,h.getBoundingBox().deflate(.001)))collisions++;
         if(oldSide!=null&&oldSide.getAxis().isHorizontal()&&oldSide==h.side().getOpposite())reversed++;
         oldSide=h.side();
     }
@@ -1545,7 +1550,7 @@ public final class Check {
             for(int high:new int[]{4,3,2,1,4}){
                 fill(0,1,0,0,4,0,Blocks.AIR);fill(0,high,0,0,high,0,Blocks.STONE);
                 call(h,"fit",Vec3.ZERO,Direction.DOWN);
-                check(h.getBbHeight()>high-.26&&h.getBbHeight()<high&&WorldCollision.noBlockCollision(l,h,h.getBoundingBox()),
+                check(h.getBbHeight()>high-.26&&h.getBbHeight()<high&&clearOfBlocks(l,h,h.getBoundingBox()),
                     "clearance "+high+" blocks, body "+h.getBbHeight()+" eye "+h.getEyeHeight());
             }
             fill(0,1,0,0,4,0,Blocks.AIR);
@@ -1778,7 +1783,7 @@ public final class Check {
                     meal.setItemSlot(slot,ItemStack.EMPTY);
                 }
             }
-            meal.setOnGround(!WorldCollision.noBlockCollision(l,meal,meal.getBoundingBox().move(0,-.04,0)));
+            meal.setOnGround(!clearOfBlocks(l,meal,meal.getBoundingBox().move(0,-.04,0)));
             note("Fixture ground="+meal.onGround()+" persist="+meal.isPersistenceRequired()+" invisible="+meal.isInvisible()+" baby="+meal.isBaby()+" name="+meal.hasCustomName()+" pos="+meal.position());
             check((boolean)call(foraging,"edible",l,meal),"adult zombie in darkness eligible");
             meal.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.STICK));
