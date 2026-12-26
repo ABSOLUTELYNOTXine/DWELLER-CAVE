@@ -72,6 +72,7 @@ final class Skin extends EntityRenderer<Hunter> {
         double rawLevel,renderLevel;
         float stepWeight;
         float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,biteEye=1.62f;
+        float shelf,lowerHead;
         final java.util.SplittableRandom rhythm;
         final float tempo,offset,restSide;
         Motion(Hunter hunter){
@@ -452,6 +453,9 @@ final class Skin extends EntityRenderer<Hunter> {
             m.shout=Math.max(m.shout,.64f*m.voice);
         float beat=t*m.tempo+m.offset;
         m.breathing=.72f*sin(beat*.116)+.28f*sin(beat*.213-.34);
+        int posture=h.watchSignal();
+        m.shelf=Mth.approach(m.shelf,posture==0?0:1,dt*(posture==0?.085f:.12f));
+        m.lowerHead=Mth.approach(m.lowerHead,posture==WatchPost.DUCK?1:0,dt*.14f);
         // A brief contraction with a smaller rebound, separated by quiet
         // stretches. Only the upper chain reacts, never a planted contact.
         if(t>=m.nextTwitch){
@@ -1022,6 +1026,10 @@ final class Skin extends EntityRenderer<Hunter> {
         skull=skull.lerp(v(.021*sin(m.neckYaw)-.046*wrench+.018*cant,
             .608+.013*m.breathing-.025*catchLoad,.39+.091*catchLoad+.037*m.jerk),m.slot);
         skull=skull.lerp(neck.add(0,.205+.095*m.draw,.23-.16*slam),work*(1-m.slot));
+        if(m.shelf>0){
+            float duck=Stride.ease(m.lowerHead);
+            skull=skull.lerp(neck.add(0,.205-.245*duck,.23-.065*duck),Stride.ease(m.shelf));
+        }
         if(m.emerge>0)skull=skull.lerp(neck.add(0,.171+.143*m.stepIn,.37+.063*m.drag),m.emerge);
         float through=h.cue==Hunter.BREACH_CUE&&m.action==Hunter.ROARING?scream:0;
         if(through>0&&m.sight!=null){

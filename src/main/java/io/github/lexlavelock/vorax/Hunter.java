@@ -219,6 +219,9 @@ public final class Hunter extends Monster {
     private static final EntityDataAccessor<Integer> PEEK=data();
     private static final EntityDataAccessor<BlockPos> GRIP_BLOCK=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BLOCK_POS);
     private Corner corner,blindCorner;
+    private WatchPost post;
+    private Vec3 coverFocus;
+    private int settledAt,duckAt,postUntil,nextLip,postHiddenUntil;
     private BlockPos lastCorner;
     private Vec3 cornerRetreatStart;
     private int cornerBurstAt;
@@ -341,6 +344,7 @@ public final class Hunter extends Monster {
         b.define(EAR,1);b.define(GAZE,-1);b.define(GRADE,0);b.define(CAPTIVE,-1);b.define(ARM,-1);
     }
     public int body(){int posture=entityData.get(BODY);return posture==4?LOOM:posture;}
+    public int watchSignal(){return entityData.get(POSTURE);}
     public int action(){return entityData.get(ACT);}
     public int hands(){return entityData.get(HANDS);}
     public int aim(){return entityData.get(AIM);}
@@ -429,6 +433,7 @@ public final class Hunter extends Monster {
         openingTicks=observing=attackerUntil=0;
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
         blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;cornerHideNoiseAt=-1;cornerHideGap=0;
+        releasePost();postHiddenUntil=0;
         closeTicks=stationary=lastStrike=lastClaw=0;anchor=null;
         resetRecedingSamples();prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
@@ -510,7 +515,8 @@ public final class Hunter extends Monster {
         return tickCount-e.first>=(d<=16*16?12:d<=24*24?20:32);
     }
     private boolean sightLine(ServerPlayer p){
-        if(corner!=null&&exposeAt>0)return Encounter.clear(level(),watchEyes(),p.getEyePosition(),this);
+        if(post!=null&&settledAt!=0||corner!=null&&exposeAt>0)
+            return Encounter.clear(level(),watchEyes(),p.getEyePosition(),this);
         return Encounter.clear(level(),getEyePosition(),p.getEyePosition(),this)||
             Encounter.clear(level(),getEyePosition(),p.position().add(0,.28,0),this)||
             getEyeHeight()>1.5&&Encounter.clear(level(),position().add(0,1.32,0),p.position().add(0,p.getEyeHeight()*.65,0),this);
@@ -1035,18 +1041,23 @@ public final class Hunter extends Monster {
         // In first person a crosshair on the chest also counts. Keep a
         // peeking hunter hidden until its head actually clears the corner.
         Vec3 chest=getBoundingBox().getCenter();
-        return corner==null&&look.dot(chest.subtract(eye).normalize())>.966&&Encounter.clear(level(),chest,eye,this);
+        return corner==null&&post==null&&look.dot(chest.subtract(eye).normalize())>.966&&Encounter.clear(level(),chest,eye,this);
     }
     private void challenge(){
         waitingForSight=!visible;
         stage(visible?Phase.ROAR:Phase.HUNT);
     }
     private Vec3 watchEyes(){
+        if(post!=null&&settledAt!=0){
+            double drop=duckAt==0?0:WatchPost.DIP*smooth((tickCount-duckAt)/10.0);
+            return post.eyes(position(),drop);
+        }
         return corner!=null&&peekSide()!=0&&tickCount>=exposeAt+13
             ?corner.peekEyes(getEyePosition(),lastKnown.add(0,1.54,0),wrapsCorner())
             :getEyePosition();
     }
     private void faceCover(){
+        if(post!=null){face(lastKnown);return;}
         if(corner!=null){
             face(position().relative(corner.forward(),2));
             if(peekSide()!=0&&tickCount%5==0&&wrapsCorner()&&!space(new AABB(entityData.get(GRIP_BLOCK).relative(corner.forward()))))
@@ -1054,21 +1065,114 @@ public final class Hunter extends Monster {
         }
         else face(lastKnown);
     }
+    private void releasePost(){
+        if(post!=null)lastCorner=post.feet();
+        post=null;settledAt=duckAt=postUntil=0;coverFocus=null;
+        if(watchSignal()!=0)entityData.set(POSTURE,0);
+    }
+    private void leavePost(){
+        releasePost();clearPath();goal=null;cling=false;eyeTicks=0;
+        nextCover=tickCount+66;nextChoice=tickCount+7;
+    }
     private void tuckAway(){
+        releasePost();
         if(corner!=null)lastCorner=corner.feet();
         if(peekSide()!=0)withdrawUntil=tickCount+24;
         corner=null;exposeAt=0;entityData.set(PEEK,0);
     }
+    private boolean findPost(Surface map,Vec3 focus){
+        Vec3 sight=focus.add(0,1.54,0);
+        WatchPost spot=WatchPost.find(this,map,sight,lastCorner,orbit);
+        if(spot==null&&tickCount>=nextLip&&position().distanceToSqr(focus)>12*12
+            &&tickCount>=withdrawUntil){
+            nextLip=tickCount+115;
+            spot=WatchPost.underLip(this,map,sight,orbit);
+        }
+        if(spot==null)return false;
+        var route=map.find(blockPosition(),spot.feet(),spot.hanging(),Math.min(128,Vorax.BUDGET.get()));
+        searches++;visited+=route.expanded();
+        if(!route.reached()||route.steps().isEmpty()||route.steps().size()>15)return false;
+        if(spot.hanging()&&route.steps().getLast().face()!=Direction.UP)return false;
+        double buffer=Math.min(10.65,position().distanceTo(lastKnown)-.38);
+        for(var step:route.steps()){
+            if(!spot.hanging()&&step.face()!=Direction.DOWN
+                ||Vec3.atBottomCenterOf(step.pos()).distanceTo(lastKnown)<buffer)return false;
+        }
+        post=spot;postUntil=tickCount+155;settledAt=duckAt=eyeTicks=openingTicks=0;
+        coverFocus=focus;
+        clearPath();goal=planned=spot.feet();path=route.steps();
+        nextPlan=tickCount+30;connected=true;unreachable=0;closing=false;cling=spot.hanging();
+        return true;
+    }
+
+    private boolean watchPost(double gap){
+        if(post==null)return false;
+        boolean hanging=post.hanging();
+        if(tickCount>=postUntil||gap>26||unreachable>0||goal==null||!goal.equals(post.feet())
+            ||coverFocus==null||coverFocus.distanceToSqr(lastKnown)>8*8
+            ||tickCount%8==0&&!post.intact(this)){
+            leavePost();return false;
+        }
+        if(settledAt==0){
+            if(visible&&gap<9.4){leavePost();return false;}
+            double miss=position().distanceToSqr(post.base());
+            if(miss>(hanging?.20:.035)){
+                if(edge==null&&path.isEmpty()){leavePost();return false;}
+                walk(hanging?.19:.156);return true;
+            }
+            if(hanging?side()!=Direction.UP:!stable()){
+                if(edge!=null||!path.isEmpty())walk(.12);
+                else if(hanging){leavePost();return false;}
+                return true;
+            }
+            clearPath();goal=post.feet();settledAt=tickCount;
+            postUntil=tickCount+78+random.nextInt(64);
+            entityData.set(POSTURE,hanging?WatchPost.HANG:WatchPost.LOOK);
+        }
+        face(lastKnown);
+        if(hanging&&side()!=Direction.UP||!hanging&&!stable()
+            ||!hanging&&duckAt==0&&tickCount%10==0&&!post.conceals(this,coverFocus.add(0,1.54,0))){
+            leavePost();return false;
+        }
+        if(duckAt!=0){
+            if(visible&&gap<8||heardAt>=level().getGameTime()-5&&gap<6.7){
+                leavePost();challenge();return true;
+            }
+            if(tickCount>=postUntil){leavePost();return true;}
+            return true;
+        }
+        eyeTicks=eyeContact(gap)?eyeTicks+1:0;
+        if(gap<8.4&&visible){
+            leavePost();
+            if(hanging||!springAtPrey())challenge();
+            return true;
+        }
+        if(eyeTicks>=7||!hanging&&tickCount>=postUntil-27){
+            if(hanging){
+                leavePost();
+                postHiddenUntil=tickCount+148+random.nextInt(189);
+                nextSense=Math.max(nextSense,postHiddenUntil);
+                noiseAt=Math.max(noiseAt,postHiddenUntil);
+                openingTicks=0;closing=true;
+                return true;
+            }
+            duckAt=tickCount;postUntil=tickCount+34+random.nextInt(21);
+            entityData.set(POSTURE,WatchPost.DUCK);
+            lookAtPrey(false);
+        }
+        return true;
+    }
+
     private boolean seekCover(){
         nextCover=tickCount+54+random.nextInt(22);
         Surface s=new Surface(level());
         Corner choice=Corner.find(this,s,lastKnown,lastCorner,orbit,!hasSeen);
-        if(choice==null)return false;
+        if(choice==null)return findPost(s,lastKnown);
         var route=s.find(blockPosition(),choice.feet(),false,Math.min(128,Vorax.BUDGET.get()));
         searches++;visited+=route.expanded();
-        if(!route.reached()||route.steps().size()>16)return false;
+        if(!route.reached()||route.steps().size()>16)return findPost(s,lastKnown);
         double floor=Math.min(11.7,position().distanceTo(lastKnown)-.25);
-        for(var step:route.steps())if(step.face()!=Direction.DOWN||Vec3.atBottomCenterOf(step.pos()).distanceTo(lastKnown)<floor)return false;
+        for(var step:route.steps())if(step.face()!=Direction.DOWN||Vec3.atBottomCenterOf(step.pos()).distanceTo(lastKnown)<floor)return findPost(s,lastKnown);
         clearPath();corner=choice;cling=false;unreachable=0;connected=true;
         goal=planned=choice.feet();path=route.steps();nextPlan=tickCount+30;
         coverUntil=tickCount+162;eyeTicks=0;creepUntil=0;
@@ -1351,7 +1455,8 @@ public final class Hunter extends Monster {
             if(!springAtPrey())challenge();
             return;
         }
-        if(provoked||readyToHunt(gap)){challenge();return;}
+        if(provoked||tickCount>=postHiddenUntil&&readyToHunt(gap)){challenge();return;}
+        if(tickCount<postHiddenUntil&&gap>STARE_RANGE){face(lastKnown);return;}
         int memory=20*Vorax.MEMORY.get();
         if(!visible&&phaseAge>=watchFor&&tickCount-lastEvidence>memory&&
             !(closing&&tickCount-lastWalk<=2&&stalls==0&&tickCount-lastEvidence<memory+100)){
@@ -1366,7 +1471,8 @@ public final class Hunter extends Monster {
         // The normal six-block warning distance still takes priority.
         boolean caught=eyeContact(gap)&&stable();
         if(caught&&upright()&&stares<2&&tickCount>=nextStare&&
-            (corner==null||exposeAt==0||peekSide()!=0&&tickCount>=exposeAt+13)){
+            (corner==null&&post==null||corner!=null&&(exposeAt==0||peekSide()!=0&&tickCount>=exposeAt+13)
+                ||post!=null&&duckAt!=0)){
             if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
             if(action()==IDLE){
                 if(corner!=null&&exposeAt==0)tuckAway();
@@ -1376,8 +1482,9 @@ public final class Hunter extends Monster {
                 return;
             }
         }
-        if(corner==null)eyeTicks=0;
+        if(corner==null&&post==null)eyeTicks=0;
         if(watchCorner(gap))return;
+        if(post!=null&&watchPost(gap))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
         }

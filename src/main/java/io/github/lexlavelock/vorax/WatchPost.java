@@ -28,7 +28,7 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
                 &&map.open(feet.below())&&map.open(feet.below(2));
         }
         return map.floor(feet)&&map.open(feet.above())
-            &&(eye<2||map.open(feet.above(2)));
+            &&(eye<2&&hunter.body()==Hunter.LOW||eye>=2&&map.open(feet.above(2)));
     }
 
     private static boolean blocked(Hunter hunter,Vec3 from,Vec3 to){
@@ -71,8 +71,8 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
                     ||hunter.level().canSeeSky(floor))continue;
                 if(!map.open(floor.above()))continue;
                 boolean two=map.open(floor.above(2)),three=two&&map.open(floor.above(3));
-                double height=three?2.44:two?1.48:1.44;
-                if(height>2&&!two)continue;
+                if(!two&&hunter.body()!=Hunter.LOW)continue;
+                double height=three?2.44:1.44;
                 Vec3 base=Vec3.atBottomCenterOf(floor);
                 Vec3 delta=focus.subtract(base).multiply(1,0,1);
                 double distance=delta.length();
