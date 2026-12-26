@@ -1416,11 +1416,26 @@ public final class HunterGameTests {
                     require(Math.abs(actualLength-expectedLength)<5.0e-4,
                         "The synchronized IK link must preserve its authored length within 1/4096-block codec precision: "+
                             region.key()+" expected="+expectedLength+" actual="+actualLength);
+                    Vec3 expected=mesh.distalLocal().subtract(mesh.proximalLocal()).normalize();
+                    org.joml.Vector3f meshLocalY=mesh.localOrientation().transform(
+                        new org.joml.Vector3f(0,1,0));
+                    Vec3 meshAxis=new Vec3(meshLocalY.x,meshLocalY.y,meshLocalY.z);
+                    double meshAxisError=meshAxis.distanceTo(expected);
+                    require(meshAxisError<1.0e-5,
+                        "The synchronized MeshPose orientation must follow its decoded endpoints: "+
+                            region.key()+" axisError="+meshAxisError+
+                            " axis="+meshAxis+" expected="+expected+
+                            " start="+mesh.proximalLocal()+" end="+mesh.distalLocal()+
+                            " quaternion="+mesh.localOrientation());
                     org.joml.Vector3f localY=part.localOrientation().transform(
                         new org.joml.Vector3f(0,1,0));
-                    Vec3 expected=mesh.distalLocal().subtract(mesh.proximalLocal()).normalize();
-                    require(new Vec3(localY.x,localY.y,localY.z).distanceTo(expected)<1.0e-5,
-                        "The anatomical OBB axis must follow the solved IK link: "+region.key());
+                    Vec3 partAxis=new Vec3(localY.x,localY.y,localY.z);
+                    double partAxisError=partAxis.distanceTo(expected);
+                    require(partAxisError<1.0e-5,
+                        "The anatomical OBB axis must follow the solved IK link: "+
+                            region.key()+" axisError="+partAxisError+
+                            " partAxis="+partAxis+" meshAxis="+meshAxis+
+                            " expected="+expected+" quaternion="+part.localOrientation());
                 }
             }
 
