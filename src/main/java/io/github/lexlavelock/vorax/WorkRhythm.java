@@ -34,6 +34,18 @@ final class WorkRhythm {
         impact=time;
     }
 
+    boolean working(long now,Vec3 at){
+        return chain>=3&&vein!=null&&now>=impact&&now-impact<=period+18&&
+            vein.distanceToSqr(at)<36;
+    }
+
+    double approachSpeed(long now){
+        long age=now-impact;
+        int length=Math.max(4,Math.min(10,(period+1)/2));
+        if(chain<3||age<0||age>=length)return 0;
+        return .171*Math.min(1,Math.min((age+1)*.62,(length-age)*.48));
+    }
+
     boolean missedBeat(long now){
         return chain>=3&&now>=impact&&now-impact>period+2;
     }

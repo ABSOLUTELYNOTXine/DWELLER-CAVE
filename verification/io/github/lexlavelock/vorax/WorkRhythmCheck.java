@@ -14,6 +14,13 @@ public final class WorkRhythmCheck {
         rhythm.breakHeard(120,site.add(.5,0,0));
         require(!rhythm.missedBeat(143),"Two impacts are not enough to establish a cadence.");
         rhythm.breakHeard(140,site.add(1,0,0));
+        require(rhythm.working(140,site.add(1,0,0)),
+            "A repeated mining cadence remains tied to its witnessed work site.");
+        require(!rhythm.working(140,site.add(7,0,0)),
+            "A distant point cannot inherit the miner's cadence.");
+        require(rhythm.approachSpeed(140)>0&&rhythm.approachSpeed(149)>0&&
+            rhythm.approachSpeed(150)==0,
+            "Movement is available only during the bounded post-impact step window.");
         require(!rhythm.missedBeat(162),"The expected third interval must elapse before listening.");
         require(rhythm.missedBeat(163),"Three evenly spaced impacts establish a missed beat.");
         require(rhythm.listeningTime(163,site.add(1,0,0))==45,
@@ -27,8 +34,9 @@ public final class WorkRhythmCheck {
         require(rhythm.lastImpact()==last,"Duplicate and near-simultaneous block impacts are ignored.");
 
         rhythm.breakHeard(180,site.add(1.5,0,0));
-        require(rhythm.lastImpact()==180&&!rhythm.missedBeat(181),
-            "A fresh strike resumes the work rhythm.");
+        require(rhythm.lastImpact()==180&&!rhythm.missedBeat(181)&&
+            rhythm.working(181,site.add(1.5,0,0))&&rhythm.approachSpeed(181)>0,
+            "A fresh strike resumes both work recognition and the short approach window.");
         require(rhythm.listeningTime(181,site)==0,
             "An active rhythm cannot trigger a silence pause.");
 

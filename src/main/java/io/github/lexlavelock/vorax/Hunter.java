@@ -451,7 +451,8 @@ public final class Hunter extends Monster {
     private long checkedNoise;
     private long heardAt=-1,scentAt=-1,checkedBreak=-1;
     private Vec3 attention,workSite;
-    private int listenToPickUntil,workUntil,studyUntil,nextScreen,pickPause;
+    private int listenToPickUntil,workUntil,studyUntil,nextScreen,pickPause,nextPick;
+    private boolean pacingPick;
     private long lastRest=-1;
     private final WorkRhythm workRhythm=new WorkRhythm();
     static EntityDataAccessor<Integer> data(){return SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.INT);}
@@ -721,7 +722,8 @@ public final class Hunter extends Monster {
 
     private void forgetWork(){
         workSite=null;
-        listenToPickUntil=workUntil=studyUntil=nextScreen=pickPause=0;
+        listenToPickUntil=workUntil=studyUntil=nextScreen=pickPause=nextPick=0;
+        pacingPick=false;
         checkedBreak=lastRest=-1;
         workRhythm.clear();
     }
@@ -823,6 +825,97 @@ public final class Hunter extends Monster {
         act(LISTEN,pickPause-tickCount);
         nextSense=Math.max(nextSense,pickPause+40);
         face(workSite);
+        return true;
+    }
+
+    private boolean screenWork(ServerLevel level,double gap){
+        if(corner!=null||!nearWork()||gap<10.8||gap>26||tickCount<nextScreen||
+            !stable()||tickCount<withdrawUntil||crossing!=null||
+            visible&&(habits.watching()||habits.running()||Wading.swimming(prey)))return false;
+        nextScreen=tickCount+34;
+        if(action()!=IDLE&&action()!=SNIFF&&action()!=LISTEN)return false;
+        if(!seekCover())return false;
+        if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
+        pacingPick=false;
+        closing=false;
+        studyUntil=Math.max(studyUntil,tickCount+72);
+        return true;
+    }
+
+    private boolean canPace(ServerLevel level){
+        long now=level.getGameTime();
+        return visible&&(workRhythm.working(now,lastKnown)||
+            pacingPick&&workRhythm.listeningTime(now,lastKnown)>0)&&
+            !habits.watching()&&!habits.running()&&!habits.turned(tickCount)&&
+            stable()&&upright()&&!Wading.swimming(prey)&&
+            prey.getLookAngle().dot(position().subtract(lastKnown).normalize())<=-.13;
+    }
+
+    private void leavePick(){
+        if(!pacingPick)return;
+        pacingPick=false;
+        goal=null;clearPath();
+        closing=false;
+        nextChoice=tickCount+5;
+        if(action()==LISTEN)act(IDLE,0);
+    }
+
+    // Move only during the short interval immediately following a confirmed
+    // mining impact. The destination is a validated side point, not the
+    // player's hidden or predicted position.
+    private boolean pacePick(ServerLevel level,double gap,boolean caught){
+        long now=level.getGameTime();
+        if(caught||corner!=null||post!=null||gap<11.7||gap>26||!visible||!canPace(level)){
+            leavePick();
+            return false;
+        }
+        if(!pacingPick){
+            if(tickCount<nextPick||gap<13||
+                action()!=IDLE&&action()!=LISTEN&&action()!=SNIFF)return false;
+            nextPick=tickCount+39;
+            Surface map=new Surface(level);
+            Vec3 axis=lastKnown.subtract(position()).multiply(1,0,1).normalize();
+            if(axis.horizontalDistanceSqr()<.001)return false;
+            Vec3 sideways=new Vec3(-axis.z,0,axis.x);
+            Vec3 near=lastKnown.subtract(axis.scale(habits.watchful()?14.25:12.45));
+            BlockPos pick=null;
+            double best=Double.NEGATIVE_INFINITY;
+            for(int hand:new int[]{orbit,-orbit,0}){
+                BlockPos q=map.nearFloor(BlockPos.containing(near.add(sideways.scale(hand*2.8))),1);
+                if(q==null||!map.open(q.above())||!map.open(q.above(2))||
+                    !map.open(q.above(3))||level.canSeeSky(q))continue;
+                Vec3 at=Vec3.atBottomCenterOf(q).add(0,Surface.tread(level,q),0);
+                if(at.distanceToSqr(lastKnown)<11.8*11.8||at.distanceToSqr(position())<1.1||
+                    !Encounter.clear(level,watchEyes(),at.add(0,1.6,0),this))continue;
+                double score=(hand==0?0:hand==orbit?2:1)-level.getBrightness(LightLayer.BLOCK,q)*1.3;
+                if(score>best){best=score;pick=q;}
+            }
+            if(pick==null)return false;
+            var route=map.find(blockPosition(),pick,false,Math.min(Vorax.BUDGET.get(),68));
+            visited+=route.expanded();searches++;
+            if(!route.reached()||route.steps().isEmpty()||route.steps().size()>16)return false;
+            for(var step:route.steps()){
+                if(step.face()!=Direction.DOWN||step.grade()!=0||step.offset()!=null||
+                    step.feet().distanceToSqr(lastKnown)<11.7*11.7||
+                    !map.open(step.pos().above())||!map.open(step.pos().above(2))||
+                    !map.open(step.pos().above(3)))return false;
+            }
+            if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
+            clearPath();pacingPick=true;closing=cling=false;
+            path=route.steps();goal=planned=pick;connected=true;unreachable=0;
+        }
+        if(goal==null||goal.distToCenterSqr(lastKnown)<11.55*11.55||unreachable>0){
+            leavePick();return false;
+        }
+        double speed=workRhythm.approachSpeed(now);
+        if(speed>0&&(edge!=null||!path.isEmpty())){
+            if(action()==LISTEN)act(IDLE,0);
+            nextPlan=tickCount+1;
+            walk(speed);
+        }else{
+            face(lastKnown);
+            if(workRhythm.missedBeat(now)&&action()==IDLE)stopAtSilence(level,gap);
+        }
         return true;
     }
 
@@ -2077,7 +2170,7 @@ public final class Hunter extends Monster {
 
     private boolean considerMeal(ServerLevel level,double gap){
         if(!hungry()||tickCount<nextForage||tickCount<creepUntil||tickCount<postHiddenUntil
-            ||tickCount<withdrawUntil||workingAtKnownLocation(level)||opening()||block!=null||ambush!=null
+            ||tickCount<withdrawUntil||pacingPick||workingAtKnownLocation(level)||opening()||block!=null||ambush!=null
             ||corner!=null||blindCorner!=null||post!=null||crossing!=null
             ||provoked||!stable()||!upright()||gap<12||gap>26
             ||action()!=IDLE&&action()!=SNIFF
@@ -2162,6 +2255,8 @@ public final class Hunter extends Monster {
         if(watchCorner(gap))return;
         if(post!=null&&watchPost(gap))return;
         if(listenAtWork(gap))return;
+        if(screenWork(level,gap))return;
+        if(pacePick(level,gap,caught))return;
         if(stopAtSilence(level,gap))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
