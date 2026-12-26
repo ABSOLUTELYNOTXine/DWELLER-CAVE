@@ -297,6 +297,8 @@ public final class Hunter extends Monster {
     static final int BLOWS=4, BEAT=21, DRAW=12, COIL_TIME=10;
     static final EntityDataAccessor<org.joml.Vector3f> CAST=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private Impact.Cast choice;
+    private UUID thrown;
+    private int spareUntil;
     private int nextCry,shoutingUntil,lowerUntil,entryDepth,heldFor;
     // A single timestamp drives the stationary wind-down, both hand contacts
     // and the final collider change, even for clients rendering at different rates.
@@ -603,7 +605,10 @@ public final class Hunter extends Monster {
     }
     private void stage(Phase phase){
         if(phase()==phase)return;
-        if(phase!=Phase.HUNT)openedUntil=0;
+        if(phase!=Phase.HUNT){
+            openedUntil=0;
+            thrown=null;spareUntil=0;
+        }
         closing=false;
         if(roaming!=null)endRoam();
         if(phase!=Phase.STANDOFF)tuckAway();
@@ -753,34 +758,58 @@ public final class Hunter extends Monster {
     }
     private void scan(ServerLevel l){
         nextScan=tickCount+14;
+        if(thrown!=null&&tickCount>=spareUntil){thrown=null;spareUntil=0;}
         if(!exposure.isEmpty())exposure.values().removeIf(e->tickCount-e.last>15);
         choose(l,l.players());
     }
     private void choose(ServerLevel l,List<ServerPlayer> candidates){
         var shortlist=new ArrayList<ServerPlayer>();
         var sounds=new HashMap<ServerPlayer,Encounter.Noise>();
+        var seen=new HashMap<ServerPlayer,Boolean>();
+        var wet=new HashMap<ServerPlayer,Boolean>();
+        var evidence=new HashMap<ServerPlayer,Vec3>();
         for(ServerPlayer p:candidates)if(valid(p)){
-            if(p!=prey&&!see(p)){
+            boolean sight=see(p);
+            seen.put(p,sight);
+            boolean swimming=sight&&Wading.swimming(p);
+            wet.put(p,swimming);
+            Encounter.Noise sound=null;
+            Vec3 clue;
+            if(sight)clue=p.position();
+            else if(p==prey&&lastKnown!=null)clue=lastKnown;
+            else{
                 var trail=Encounter.of(l).trails.get(p.getUUID());
                 if(trail==null||!audible(trail.sound))continue;
-                sounds.put(p,trail.sound);
+                sound=trail.sound;sounds.put(p,sound);clue=sound.point();
             }
+            evidence.put(p,clue);
             shortlist.add(p);
         }
-        shortlist.sort(Comparator.comparingDouble(this::distanceToSqr));
+        shortlist.sort(Comparator.comparingDouble(p->position().distanceToSqr(evidence.get(p))));
         if(shortlist.size()>3)shortlist.subList(3,shortlist.size()).clear();
         if(valid(prey)&&!shortlist.contains(prey))shortlist.add(prey);
+
+        if(thrown!=null&&phase()==Phase.HUNT){
+            boolean alternate=shortlist.stream().anyMatch(p->otherQuarry(
+                p,sounds.get(p),seen.getOrDefault(p,false),wet.getOrDefault(p,false),evidence.get(p)));
+            if(alternate){
+                shortlist.removeIf(p->!otherQuarry(
+                    p,sounds.get(p),seen.getOrDefault(p,false),wet.getOrDefault(p,false),evidence.get(p)));
+            }else if(valid(prey)&&prey.getUUID().equals(thrown)){
+                return;
+            }
+        }
         if(shortlist.size()==1&&shortlist.getFirst()==prey)return;
         ServerPlayer pick=null;double best=Double.POSITIVE_INFINITY;
         Surface s=new Surface(l);
         for(ServerPlayer p:shortlist){
-            boolean sight=see(p);
-            Vec3 evidence=sight?p.position():sounds.containsKey(p)?sounds.get(p).point():lastKnown;
-            double range=position().distanceTo(evidence);
-            boolean wet=sight&&Wading.swimming(p);
-            double score=range+(sight?0:9)+(wet?19:0)-(p==prey?4:0);
-            if(shortlist.size()>1&&!wet){
-                var route=s.find(blockPosition(),BlockPos.containing(evidence),false,64);
+            boolean sight=seen.getOrDefault(p,false);
+            Vec3 clue=evidence.get(p);
+            double range=position().distanceTo(clue);
+            boolean swimming=wet.getOrDefault(p,false);
+            double score=range+(sight?0:9)+(swimming?19:0)-(p==prey?4:0);
+            if(shortlist.size()>1&&!swimming){
+                var route=s.find(blockPosition(),BlockPos.containing(clue),false,64);
                 score+=route.reached()?Math.max(0,route.cost()-range):13;
                 visited+=route.expanded();searches++;
             }
@@ -788,9 +817,24 @@ public final class Hunter extends Monster {
             if(score<best){best=score;pick=p;}
         }
         if(pick!=null&&pick!=prey){
+            if(prey!=null&&prey.getUUID().equals(thrown)&&getTarget()==prey)setTarget(null);
             target(pick);
             if(!visible)listenFor(sounds.get(pick));
         }
+    }
+
+    static boolean followUpCandidate(boolean creative,boolean justThrown,boolean wet,
+            boolean current,double distanceSquared,int evidenceAge,boolean visible,long soundAge){
+        if(creative||justThrown||wet)return false;
+        if(current)return evidenceAge<60&&distanceSquared<32*32;
+        return distanceSquared<=24*24&&(visible||soundAge<=16);
+    }
+
+    private boolean otherQuarry(ServerPlayer player,Encounter.Noise sound,boolean visible,
+            boolean wet,Vec3 clue){
+        long age=sound==null?Long.MAX_VALUE:level().getGameTime()-sound.time();
+        return followUpCandidate(player.isCreative(),thrown!=null&&player.getUUID().equals(thrown),
+            wet,player==prey,position().distanceToSqr(clue),tickCount-lastEvidence,visible,age);
     }
     private boolean natural(){return encounterSpawn&&!isPersistenceRequired()&&!hasCustomName();}
     private boolean observed(ServerLevel level){
@@ -961,7 +1005,10 @@ public final class Hunter extends Monster {
         if(phase()==Phase.STANDOFF){standoff(gap);return;}
         if(phase()==Phase.STALK){stalk(l,gap);return;}
         if(phase()==Phase.ROAR){
-            face(lastKnown);if(phaseAge>=21)stage(Phase.HUNT);return;
+            face(lastKnown);
+            if(action()==ROARING&&(!visible||gap>=6||phaseAge<5))return;
+            if(action()==ROARING)act(IDLE,0);
+            stage(Phase.HUNT);
         }
         boolean swimming=Wading.swimming(prey);
         if(visible&&swimming&&phase()!=Phase.BANK)stage(Phase.BANK);
@@ -2717,10 +2764,14 @@ public final class Hunter extends Monster {
         }
         carry(held,p);
         if(heldTicks>=heldFor){
+            UUID justThrown=held.getUUID();
             Impact.Cast released=Impact.release(this,held,choice,forward);
             if(released==null){letGo();return;}
-            cast(released.velocity());act(RELEASE,16);vocal(THROW);attackAt=tickCount+58;
-            held=null;choice=null;
+            cast(released.velocity());act(RELEASE,16);vocal(THROW);
+            thrown=justThrown;spareUntil=tickCount+160;
+            held=null;choice=null;closeTicks=hits=0;
+            scan((ServerLevel)level());
+            attackAt=tickCount+(prey!=null&&prey.getUUID().equals(thrown)?48:16);
         }
     }
 }

@@ -112,13 +112,17 @@ final class Impact {
         }
         return null;
     }
+    static Vec3 wallVelocity(Vec3 direction){
+        Vec3 horizontal=direction.multiply(1,0,1).normalize();
+        return horizontal.scale(1.56).add(0,.12,0);
+    }
     private static Vec3 wall(ServerPlayer p,Vec3 start,Vec3 forward){
         Vec3 center=start.add(0,.92,0);
         for(float angle:new float[]{0,.56f,-.56f}){
             Vec3 v=forward.yRot(angle);
             var hit=p.level().clip(new ClipContext(center,center.add(v.scale(6)),ClipContext.Block.COLLIDER,ClipContext.Fluid.ANY,p));
             if(hit.getType()==HitResult.Type.BLOCK&&center.distanceTo(hit.getLocation())>=.9&&
-                p.level().getFluidState(hit.getBlockPos()).isEmpty())return v.scale(1.38).add(0,.075,0);
+                p.level().getFluidState(hit.getBlockPos()).isEmpty())return wallVelocity(v);
         }
         return null;
     }

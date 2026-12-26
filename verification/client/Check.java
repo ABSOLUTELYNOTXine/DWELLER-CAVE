@@ -1976,7 +1976,13 @@ public final class Check {
                 "camera resists "+pushes+" mouse attempts over "+looks+" frames, max delta "+turnSpike+" degrees, end error "+missYaw);
         }
         if(age==54)check(clutches>3&&worstHold<.36,"both palms flank the elevated player, midpoint or span deviation "+worstHold+" samples "+clutches);
-        if(age==54)check((int)call(h,"captive")==-1&&h.action()==Hunter.RELEASE,"camera released on throw");
+        if(age==54){
+            check((int)call(h,"captive")==-1&&h.action()==Hunter.RELEASE,"camera released on throw");
+            check(p.getUUID().equals(field(h,"thrown"))&&(int)field(h,"spareUntil")-h.tickCount>120,
+                "solo thrower receives a temporary target-switch reprieve");
+            check((int)field(h,"attackAt")-h.tickCount>=20,
+                "solo thrower can recover before the next close attack");
+        }
         if(age==92){clear();teleport(.5,1.83,32,8);p.setHealth(20);percent.set(0);}
         if(age==102){spawn(0,Hunter.Phase.HUNT);field(h,"attackAt",9999);}
         if(age==110)check((boolean)call(h,"lift",1)&&(int)call(h,"captive")==-1,"zero chance leaves pickup view free");
@@ -2109,6 +2115,27 @@ public final class Check {
         break;
     }
     case 40:{
+        if(age==1){
+            clear();hall();p.setHealth(20);teleport(.5,12.5,180,-6);
+        }
+        if(age==7){
+            spawn(0,Hunter.Phase.ROAR);
+            field(h,"attackerUntil",h.tickCount+60);
+            field(h,"attackAt",9999);
+        }
+        if(age>=7)meter(p,100);
+        if(age==12)teleport(.5,5.0,180,-6);
+        if(age==14){
+            check(h.phase()==Hunter.Phase.HUNT&&h.action()!=Hunter.ROARING
+                &&(int)field(h,"shoutingUntil")>h.tickCount,
+                "visible approach hands ROAR to HUNT before the long vocal track ends");
+            check(h.getTarget()==p&&(h.action()==Hunter.COIL||h.action()==Hunter.LEAP),
+                "mid-scream hand-off starts the close-range charge");
+            clear();next();
+        }
+        break;
+    }
+    case 41:{
         if(age==1){
             if(Boolean.getBoolean("vorax.combatTrial")){finish(null);break;}
             check(joints>100&&allGap<.125,"rendered hand and forearm contact across "+joints+" samples, max distance "+allGap);

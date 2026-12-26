@@ -33,7 +33,7 @@ public final class MantleCheck {
             &&Mantle.palm(Mantle.FINISH,false)==0,
             "A released hand cannot continue carrying load.");
         for(float phase=0;phase<1;phase+=.01f){
-            float drive=Mantle.drive(phase);
+            double drive=Mantle.drive(phase);
             require(drive>=.71f&&drive<=1.30f,
                 "Vertical wall pace remains inside its movement envelope.");
         }
