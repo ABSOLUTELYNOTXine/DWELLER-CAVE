@@ -93,7 +93,7 @@ final class Skin extends EntityRenderer<Hunter> {
         float balance,bank,surge,fall,counter;
         float load,carry,strike,clock,bent,low,loom,move,phase,actionStart;
         float turn,heading,pan,nod,neckYaw,neckPitch,scan,scanPitch,twist,searchAt;
-        float coil,air,impact,smell,hear,shout,grade,dt,drawLoad;
+        float coil,air,impact,smell,hear,earSide,listenShift,listenCheck,shout,grade,dt,drawLoad;
         final Vec3[] palms=new Vec3[2],elbows=new Vec3[2];
         final float[] wristPitch=new float[2];
         Stride gait;
@@ -460,7 +460,17 @@ final class Skin extends EntityRenderer<Hunter> {
         m.air=Mth.lerp(damp(dt,.59f),m.air,m.action==Hunter.LEAP?1:0);
         m.impact=Mth.lerp(damp(dt,.55f),m.impact,m.action==Hunter.LAND?Stride.ease((elapsed+1)/2.85f)*Stride.ease((10-elapsed)/7):0);
         m.smell=Mth.lerp(damp(dt,.55f),m.smell,m.action==Hunter.SNIFF?pulse(elapsed,3*Hunter.BREATH_TICKS):0);
-        m.hear=Mth.lerp(damp(dt,.55f),m.hear,m.action==Hunter.LISTEN?pulse(elapsed,26):0);
+        boolean hearing=m.action==Hunter.LISTEN;
+        if(hearing){
+            m.earSide=m.hear<.015f?h.listenSide():Mth.approach(m.earSide,h.listenSide(),dt*.22f);
+        }
+        float orient=Stride.ease((elapsed+.35f)/4.6f);
+        float release=Stride.ease((26-elapsed)/6.5f);
+        float check=Stride.ease((elapsed-10)/2.6f)*Stride.ease((17-elapsed)/4);
+        m.hear=Mth.lerp(damp(dt,.61f),m.hear,hearing?orient*release:0);
+        m.listenShift=Mth.lerp(damp(dt,.44f),m.listenShift,hearing?
+            Stride.ease((elapsed-2)/6)*Stride.ease((26-elapsed)/8):0);
+        m.listenCheck=Mth.lerp(damp(dt,.6f),m.listenCheck,hearing?check:0);
         m.shout=Mth.lerp(damp(dt,.63f),m.shout,m.action==Hunter.ROARING?pulse(elapsed,h.cue==Hunter.BREACH_CUE?Hunter.BREACH_HOLD:21):0);
         float opening=h.deathTime>0?VoiceLevels.at(VoiceLevels.forClip("death0"),h.deathTime+partial):m.gait.mouth(t);
         m.voice=Mth.lerp(damp(dt,opening>m.voice?1.58f:.61f),m.voice,opening);
@@ -818,6 +828,16 @@ final class Skin extends EntityRenderer<Hunter> {
             torque=Mth.lerp(sprint,torque,.33*sin(s+1.22)+.36*m.turn);
             roll=Mth.lerp(sprint,roll,.106*sin(s-.47)-.17*m.bank);
         }
+        // Turn the skull first, then move the shoulder and hips beneath the ear.
+        // The small hand correction is separate so a planted contact stays solved.
+        double listening=m.listenShift*room*(1-m.move)*(1-Math.abs(m.peek));
+        if(listening>.001){
+            double side=m.earSide*listening;
+            hip=hip.add(-.057*side,-.068*listening,-.038*listening);
+            neck=neck.add(.144*side,-.152*listening,.115*listening);
+            torque+=.194*side;
+            roll-=.112*side;
+        }
         // Apply the contraction after selecting the gait so it survives a sprint.
         double spasm=m.shiver*free*(1-wind)*(1-m.impact)*(1-m.slot);
         neck=neck.add(.053*spasm,.048*Math.abs(spasm),.061*spasm);
@@ -1113,11 +1133,14 @@ final class Skin extends EntityRenderer<Hunter> {
         m.headTilt=Mth.lerp(leanWeight,m.headTilt,-.31f*Math.signum(peek)+.016f*m.shift);
         if(m.action==Hunter.MAUL)m.headTilt=Mth.lerp(m.force,m.headTilt,h.swingSide()*(.71f-.29f*m.follow));
         m.headTilt+=m.slot*(.095f*cant+.066f*m.restSide+.102f*m.jerk);
-        m.headYaw=(1-.86f*m.slot)*Mth.clamp(m.neckYaw+.134f*m.jerk+.023f*run*sin(s)+.17f*sniff*sin(t*.23)+.42f*listen*h.listenSide(),-2.0943952f,2.0943952f);
+        m.headYaw=(1-.86f*m.slot)*Mth.clamp(m.neckYaw+.134f*m.jerk+.023f*run*sin(s)+.17f*sniff*sin(t*.23)
+            +(.54f*listen-.18f*m.listenShift+.108f*m.listenCheck)*m.earSide,-2.0943952f,2.0943952f);
         // Lift the upper jaw and project the throat as it opens. Looking
         // down from full height must not drive the lower jaw into the ribs.
         float bow=Mth.lerp(scream,(.176f+m.neckPitch)*(1-.83f*c),-.055f+.12f*m.neckPitch);
-        float chinPitch=.21f*m.slam+(1-.95f*m.slot)*(bow+.02f*sin(t*.19)+.049f*(float)bob*cos(2*s-1.88)+(.38f*sniff-.155f*breath)*(1-c)-.09f*listen-.055f*m.grade+.114f*m.air-.084f*wind);
+        float chinPitch=.21f*m.slam+(1-.95f*m.slot)*(bow+.02f*sin(t*.19)+.049f*(float)bob*cos(2*s-1.88)
+            +(.38f*sniff-.155f*breath)*(1-c)-.18f*listen+.19f*m.listenShift-.061f*m.listenCheck
+            -.055f*m.grade+.114f*m.air-.084f*wind);
         if(m.climb.wall>0||m.climb.weight>0){
             chinPitch=Mth.lerp(m.climb.wall,chinPitch,.23f);
             chinPitch=Mth.lerp(m.climb.weight,chinPitch,.8f*m.climb.tilt+.034f);
@@ -1680,6 +1703,14 @@ final class Skin extends EntityRenderer<Hunter> {
             float loosen=Stride.ease(((int)h.level().getGameTime()-h.strikeTick()+t-h.tickCount-2-sign*2)/13);
             Vec3 palms=m.supper.add(sign*.34,1.24+.048*sign,-.09);
             hand=hand.lerp(palms.lerp(v(sign*.66,.75,.50),loosen),m.feeding);
+        }
+        // A listening turn draws the near wrist under the ribs and opens the
+        // opposite shoulder. Keep the offset soft and exclude moving contacts.
+        if(m.listenShift>.001f){
+            double shift=m.listenShift*u*(1-m.move)*(1-Math.abs(m.peek))*(1-m.emerge);
+            double near=.5+.5*sign*m.earSide;
+            hand=hand.add(sign*shift*(.082-.15*near),shift*(.037+.38*near),
+                shift*(-.147+.49*near));
         }
         float catchUp=m.action==Hunter.BITE||Hunter.isStrike(m.action)||m.action==Hunter.HOLD||m.action==Hunter.RELEASE?1.75f:.57f+1.18f*(float)load;
         boolean quiet=h.phase()==Hunter.Phase.STALK||h.phase()==Hunter.Phase.STANDOFF||h.phase()==Hunter.Phase.RETREAT;

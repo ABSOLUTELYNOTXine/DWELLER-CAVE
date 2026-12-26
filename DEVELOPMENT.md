@@ -113,3 +113,5 @@ Encounter sensing now stores confirmed steps separately from the latest audible 
 - Foraging now checks eligible zombies in a 15-block radius, retains a selected meal while replanning, validates its live route and contact, and uses a successful-meal cooldown. The feeding clock also extends its post-meal pause when a player is visibly noticed; client stage 30 asserts the witness pause.
 
 - `Acoustics.reaches` checks direct rays, short around-corner routes, and a bounded floor route before a clue can be heard. `SignalRules` verifies freshness and selection across work, ordinary activity, and footsteps. Live propagation still needs an in-game client/server trial.
+
+- Client `LISTEN` pose now uses the server-selected ear side and a single eased 26-tick envelope to turn the head first, counter-shift the torso, and draw the near hand inward without moving loaded contacts. Visual acceptance still requires the in-game listening trial.
