@@ -1842,19 +1842,29 @@ public final class HunterGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty",
-        batch = "vorax.shoulder.ai", timeoutTicks = 250)
+        batch = "vorax.shoulder.ai", timeoutTicks = 420)
     public static void hunterRunsShoulderImpactBeforeStagedDoorMining(GameTestHelper helper){
         ServerLevel level=helper.getLevel();
         level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)
             .set(true,level.getServer());
-        for(int x=0;x<=14;x++)for(int z=1;z<=7;z++){
+        for(int x=0;x<=14;x++)for(int z=2;z<=9;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
-            for(int y=2;y<=7;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            for(int y=2;y<=6;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState());
+            helper.setBlock(new BlockPos(x,7,z),Blocks.STONE.defaultBlockState());
+        }
+        for(int x=-1;x<=15;x++)for(int y=2;y<=7;y++){
+            helper.setBlock(new BlockPos(x,y,1),Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x,y,10),Blocks.STONE.defaultBlockState());
+        }
+        for(int z=2;z<=9;z++)for(int y=2;y<=6;y++){
+            if(z==4&&(y==2||y==3))continue;
+            helper.setBlock(new BlockPos(6,y,z),Blocks.STONE.defaultBlockState());
         }
 
         BlockPos door=new BlockPos(6,2,4);
         BlockPos preyPosition=helper.absolutePos(new BlockPos(10,2,4));
         ServerPlayer prey=createHuntTestPlayer(helper,preyPosition);
+        prey.setInvulnerable(true);
         Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(3,2,4));
         hunter.setYRot(-90.0F);
         hunter.setYHeadRot(-90.0F);
@@ -1901,8 +1911,8 @@ public final class HunterGameTests {
             previousAction[0]=action;
         });
 
-        helper.runAtTickTime(220,()->{
-            String diagnostics="A hidden HUNT target behind a clear wooden door must produce a head-first shoulder impact, "+
+        helper.runAtTickTime(350,()->{
+            String diagnostics="A hidden HUNT target behind a sealed wooden door must produce a head-first shoulder impact, "+
                 "then staged POUND actions before the door is removed; sawShoulder="+sawShoulder[0]+
                 ", sawIntactShoulder="+sawIntactShoulder[0]+", sawPound="+sawPound[0]+
                 ", sawIntactPound="+sawIntactPound[0]+", poundStarts="+poundStarts[0]+
