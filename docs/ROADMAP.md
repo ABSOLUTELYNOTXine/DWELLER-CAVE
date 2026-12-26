@@ -102,7 +102,6 @@ This roadmap distinguishes completed repository preparation from features that s
 - [x] Centralize stable IDs, the nineteen primary region geometries and parent keys, all built-in detail geometries, and atlas UV origins in one client-independent `AnatomyModelCatalog`; make `AnatomyRegion`, `SkinMeshes`, and face/claw definitions consume those definitions.
 - [x] Remove duplicated face/claw geometry and parent IDs from articulation recipes; derive both from the canonical model-part ID while retaining only animated offsets, rotations and render-layer flags.
 - [x] Store the exact half-texel eye-quad UV centre in the canonical definition and use it in the client quad renderer.
-- [ ] Replace explicit primary-region and mesh-catalogue declarations with a renderer-owned lifecycle that automatically emits geometry, hierarchy, and collision policy for every created part.
 - [x] Keep `Rig.Box` SAT extents and voxel-clearance extents identical, including the wrist-frame palm axis permutation and expanded jaw protection volume; verify both custom shapes in `checkBehavior`.
 - [x] Add OBB narrow-phase math for current cuboid regions; verify rotated bounds and ray hits / misses.
 - [x] Extract the shared six-direction `BodyFrame` coordinate system and use it for renderer orientation.
@@ -135,7 +134,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [x] Replace the body-sized / multipart world blocker with four independent head-region OBBs; keep 19 per-region damage OBBs on one root entity.
 - [x] Keep the vanilla root AABB as a non-authoritative service envelope, expand culling/pick bounds to include solved anatomy, and disable vanilla full-body block collision; perform terrain movement with swept head-region OBBs only.
-- [x] Validate direct player-melee and projectile hits against nearest registered anatomical part geometry with block occlusion. Neck, torso, arms and legs are valid soft damage targets but never hard world blockers.
+- [x] Validate direct player-melee and projectile hits against nearest registered anatomical part geometry with block occlusion. Neck, torso, arms and legs are valid soft damage targets but never hard world blockers. `hunterResolvesServerPlayerMeleeAgainstAnatomy` exercises a real server `DamageSource.playerAttack`, checks health loss and the exact nearest part ID, then verifies that a solid occluder rejects the follow-up hit (CI #660). The networked client-side `Player.attack` path remains separately open.
 - [ ] Verify ordinary targeting, fluid behavior, entity pushes, tracking and multiplayer in a live dedicated client/server world.
 The earlier multipart prototype was superseded and removed. Current verification covers one root entity, 19 primary region OBBs, 15 facial components, 12 claws, dynamic procedural-part registration, head-only hard world collision, anatomy-aware culling/pick bounds, and custom swept collision. Connected-client targeting and tracking remain open as listed above.
 
