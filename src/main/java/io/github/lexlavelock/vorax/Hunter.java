@@ -377,6 +377,8 @@ public final class Hunter extends Monster {
     private BlockPos goal,planned,ambush,block;
     private BlockState barricade;
     private int strikes,nextHit;
+    private DoorShoulderBreach.Plan shoulderBreach;
+    private int shoulderStarted=-1,shoulderWaitStarted=-1,shoulderLastMovement=-1,nextShoulderAttempt;
     private ArrayDeque<Surface.Step> path=new ArrayDeque<>();
     private Surface.Step edge;
     private double falling;
@@ -1593,6 +1595,7 @@ public final class Hunter extends Monster {
         ServerLevel l=(ServerLevel)level();
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;
         updateSocialMemory(l);
+        if(shoulderBreach!=null&&advanceShoulderBreach(l))return;
         if(advancePriorityActions())return;
         if(tickCount<landAt){lookAtPrey(valid(prey)&&see(prey));return;}
         if(tickCount>=slopeUntil)entityData.set(GRADE,0);
@@ -1647,6 +1650,8 @@ public final class Hunter extends Monster {
         if(!visible&&tickCount%5==0)listen(l);
         goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
         if(tickCount%4==0)openTraversalBlock(l);
+        if((!visible||!connected)&&block==null&&shoulderBreach==null&&
+                tickCount>=nextShoulderAttempt&&tickCount%4==0&&tryStartShoulderBreach(l))return;
         if(!visible||!connected){
             if((glassPlan!=null||block!=null||tickCount%4==0)&&glassBreach(l))return;
             if((block!=null||tickCount%4==0)&&mine(l))return;
@@ -3029,6 +3034,7 @@ public final class Hunter extends Monster {
         }
     }
     private void stopMining(){
+        cancelShoulderBreach(0);
         if(block!=null){entityData.set(CONTACT,new org.joml.Vector3f());level().destroyBlockProgress(getId(),block,-1);block=null;barricade=null;strikes=0;}
         glassPlan=null;glassIndex=0;glassNextHit=0;
         doorGentle=false;doorInspectUntil=0;
@@ -3064,7 +3070,9 @@ public final class Hunter extends Monster {
         Vec3 from=position().add(0,.43,0),to=Vec3.atCenterOf(goal);
         if(from.distanceToSqr(to)<.04)return null;
         BlockHitResult hit=level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
-        return hit.getType()==HitResult.Type.BLOCK&&hit.getLocation().distanceTo(from)<=1.65?hit:null;
+        double reach=block==null?1.65:3.5;
+        if(hit.getType()!=HitResult.Type.BLOCK||hit.getLocation().distanceTo(from)>reach)return null;
+        return block==null||doorBase(level,hit.getBlockPos()).equals(block)?hit:null;
     }
     private boolean openTraversalBlock(ServerLevel level){
         if(!mobGriefing(level)||goal==null||action()!=IDLE)return false;
@@ -3111,6 +3119,89 @@ public final class Hunter extends Monster {
         frustrations++;
         return true;
     }
+    private boolean tryStartShoulderBreach(ServerLevel level){
+        if(!mobGriefing(level)||phase()!=Phase.HUNT||visible||prey==null||!valid(prey)||
+            prey.isInWater()||action()!=IDLE||block!=null||!stable()||!upright()||
+            held!=null||biteTarget!=null||obstacleJump!=null||jump!=null||
+            goal==null||connected&&edge!=null)return false;
+        DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(level,this,goal);
+        if(plan==null||!breakable(level,plan.door(),level.getBlockState(plan.door())))return false;
+        if(curious()&&socialMemory.familiar(prey.getUUID())&&
+            socialMemory.knowsDoor(prey.getUUID(),plan.door()))return false;
+        shoulderBreach=plan;
+        shoulderStarted=-1;
+        shoulderWaitStarted=tickCount;
+        shoulderLastMovement=-1;
+        momentum=0;
+        clearPath();
+        connected=false;
+        return true;
+    }
+
+    private boolean advanceShoulderBreach(ServerLevel level){
+        DoorShoulderBreach.Plan plan=shoulderBreach;
+        if(plan==null)return false;
+        BlockState state=level.getBlockState(plan.door());
+        if(!mobGriefing(level)||phase()!=Phase.HUNT||visible||!valid(prey)||
+            prey.isInWater()||block!=null||!breakable(level,plan.door(),state)||
+            !(state.getBlock() instanceof DoorBlock)||state.getValue(DoorBlock.OPEN)){
+            cancelShoulderBreach(80);
+            return false;
+        }
+        if(shoulderLastMovement==tickCount-1){
+            if(DoorShoulderBreach.matchesContact(level,this,plan,lastHeadContact)){
+                block=plan.door().immutable();
+                barricade=state;
+                doorGentle=false;
+                doorInspectUntil=0;
+                strikes=0;
+                nextHit=tickCount+DRAW;
+                entityData.set(PLUG,block);
+                entityData.set(CONTACT,Vec3.atCenterOf(block).subtract(position()).toVector3f());
+                shoulderBreach=null;
+                shoulderStarted=shoulderWaitStarted=shoulderLastMovement=-1;
+                momentum=0;
+                act(IDLE,0);
+                return false;
+            }
+            if(lastHeadContact!=null){
+                cancelShoulderBreach(80);
+                return false;
+            }
+        }
+        face(plan.point());
+        if(!DoorShoulderBreach.facing(getYRot(),plan)){
+            intent=Vec3.ZERO;
+            if(shoulderWaitStarted<0)shoulderWaitStarted=tickCount;
+            if(tickCount-shoulderWaitStarted>8)cancelShoulderBreach(80);
+            return shoulderBreach!=null;
+        }
+        if(shoulderStarted<0){
+            shoulderStarted=tickCount;
+            act(SHOULDER,DoorShoulderBreach.MAX_RUN_TICKS+4);
+            entityData.set(STRIKE_TICK,(int)level.getGameTime());
+        }
+        int age=tickCount-shoulderStarted;
+        if(age>=DoorShoulderBreach.MAX_RUN_TICKS){
+            cancelShoulderBreach(80);
+            return false;
+        }
+        double speed=DoorShoulderBreach.speed(age);
+        intent=plan.direction().scale(speed);
+        momentum=speed;
+        lastWalk=tickCount;
+        shoulderLastMovement=tickCount;
+        return true;
+    }
+
+    private void cancelShoulderBreach(int cooldown){
+        if(shoulderBreach!=null&&cooldown>0)
+            nextShoulderAttempt=Math.max(nextShoulderAttempt,tickCount+cooldown);
+        shoulderBreach=null;
+        shoulderStarted=shoulderWaitStarted=shoulderLastMovement=-1;
+        if(action()==SHOULDER)act(IDLE,0);
+    }
+
     private boolean mine(ServerLevel l){
         if(!Vorax.BREAK.get()||goal==null||connected&&edge!=null)return false;
         var hit=obstruction(l);

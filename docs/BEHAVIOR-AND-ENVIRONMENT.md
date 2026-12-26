@@ -72,7 +72,7 @@ The default `vorax:breachable_glass` tag includes vanilla clear, tinted and stai
 
 These are design requirements, not all completed features:
 
-- Doors: staged wooden-door mining and familiar-shelter inspection are implemented. A curious individual near a remembered, player-placed familiar door pauses to listen, then uses a slower six-strike sequence. Door placement witnessed within 64 blocks is saved in that individual's social memory; the record is bounded and persists through NBT. Both halves of a door are normalized to the lower-half position. Iron doors are excluded. **The requested running shoulder-breach is not yet connected:** `Skin` contains a `SHOULDER` pose, but the server currently never enters the `SHOULDER` action; ordinary doors still use the `POUND` / work-point strike path.
+- Doors: a stable, aligned hunter can now detect a closed wooden door across a short clear run-up, drive its head into the exact door collision shape with the procedural `SHOULDER` pose, then hand the still-closed door to the existing staged `POUND` sequence. The shoulder contact never destroys the block by itself. Familiar remembered doors retain their slower inspection and six-strike behavior; iron doors are excluded. All destruction still passes through `mobGriefing`, `canEntityDestroy`, and Forge's `onEntityDestroyBlock` hook.
 - Trapdoors: implemented first pass. Wooden trapdoors are opened instead of destroyed; iron trapdoors are neither opened nor treated as ordinary barricades.
 - Fence gates: implemented first pass. Closed gates are opened rather than destroyed.
 - Cobwebs: the current locomotion slows while the body overlaps a cobweb instead of tearing down unrelated webs.

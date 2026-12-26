@@ -85,7 +85,8 @@ jobs:
             "VORAX_GAMETEST_PASS: hunterRestoresProceduralAnatomyAfterEntitySave",
             "VORAX_GAMETEST_PASS: hunterRestoresAndReleasesAnatomicalArrowAttachments",
             "VORAX_GAMETEST_PASS: hunterPickRadiusCoversEveryAnatomicalPart",
-            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey"
+            "VORAX_GAMETEST_PASS: hunterWandersWithoutPrey",
+            "VORAX_GAMETEST_PASS: hunterPlansShoulderImpactOnlyForAlignedClosedWoodenDoors"
           )
           foreach ($successMarker in $successMarkers) {
             if (-not $gameTestLog.Contains($successMarker)) {
