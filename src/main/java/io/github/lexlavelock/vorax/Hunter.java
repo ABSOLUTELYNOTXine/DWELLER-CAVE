@@ -457,8 +457,9 @@ public final class Hunter extends Monster {
     private Vec3 retreatStart;
     private double hideGap;
     private long checkedNoise;
-    private long heardAt=-1,scentAt=-1;
-    private Vec3 attention;
+    private long heardAt=-1,scentAt=-1,checkedBreak=-1;
+    private Vec3 attention,workSite;
+    private int listenToPickUntil,workUntil,studyUntil,nextScreen;
     static EntityDataAccessor<Integer> data(){return SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.INT);}
     private static final EntityDimensions[] SIZE={
         EntityDimensions.scalable(.90f,2.94f).withEyeHeight(2.44f),
@@ -597,7 +598,7 @@ public final class Hunter extends Monster {
         releasePost();postHiddenUntil=0;
         dropCrossing();nextCrossing=0;crossingSound=-1;
         closeTicks=stationary=lastStrike=lastClaw=0;anchor=null;
-        resetRecedingSamples();prey=p;
+        resetRecedingSamples();prey=p;forgetWork();
         // Stalking is private. Register aggression with other mods only on pursuit.
         visible=see(p);lookAtPrey(visible);
         if(phase()==Phase.HUNT||phase()==Phase.BANK)setTarget(visible&&!waitingForSight?p:null);
@@ -611,6 +612,7 @@ public final class Hunter extends Monster {
     }
     private void stage(Phase phase){
         if(phase()==phase)return;
+        forgetWork();
         if(phase!=Phase.HUNT){
             openedUntil=0;
             thrown=null;spareUntil=0;
@@ -687,30 +689,148 @@ public final class Hunter extends Monster {
             Encounter.clear(level(),getEyePosition(),p.position().add(0,.28,0),this)||
             getEyeHeight()>1.5&&Encounter.clear(level(),position().add(0,1.32,0),p.position().add(0,p.getEyeHeight()*.65,0),this);
     }
+    private Encounter.Noise lastProbe;
+    private BlockPos probeOrigin;
+    private boolean probeResult;
+    private int probeTick;
     private boolean audible(Encounter.Noise sound){
-        if(sound==null||level().getGameTime()-sound.time()>24)return false;
-        double d=position().distanceToSqr(sound.point()),r=sound.range();
-        return d<=r*r&&(d<=.36*r*r||Encounter.clear(level(),getEyePosition(),sound.point(),this));
+        if(sound==null)return false;
+        long age=level().getGameTime()-sound.time();
+        if(age<0||age>(sound.edit()?48:32))return false;
+        if(sound==lastProbe&&tickCount-probeTick<8&&blockPosition().equals(probeOrigin))
+            return probeResult;
+        lastProbe=sound;probeTick=tickCount;probeOrigin=blockPosition();
+        return probeResult=Acoustics.reaches(this,sound);
     }
-    private boolean listenFor(Encounter.Noise sound){
-        if(sound==null||sound.time()<=heardAt||!audible(sound))return false;
-        heardAt=sound.time();
-        Vec3 delta=sound.point().subtract(position());
+
+    private Encounter.Noise recent(Encounter.Trail trail,long after){
+        return recent(trail,after,heardAt);
+    }
+    private Encounter.Noise recent(Encounter.Trail trail,long after,long alreadyHeard){
+        if(trail==null)return null;
+        Encounter.Noise work=trail.work,other=trail.sound,step=trail.step;
+        long now=level().getGameTime();
+        return SignalRules.select(work,other,step,after,alreadyHeard,now,
+            audible(work),audible(other),audible(step));
+    }
+
+    private void pointEar(Vec3 point){
+        Vec3 delta=point.subtract(position());
         double yaw=Math.toRadians(getYRot());
         entityData.set(EAR,delta.x*Math.cos(yaw)+delta.z*Math.sin(yaw)<0?-1:1);
-        // Follow the actual contact cell. Rounding a footfall into the wall
-        // beside it is enough to lose a whole one-wide bend.
-        attention=sound.point();
-        if(!visible){
-            lastKnown=attention;drift=Vec3.ZERO;exit=null;checkExit=tickCount+38;
-            lastEvidence=tickCount;
-            if(phase()==Phase.HUNT){
-                if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
-                nextSense=tickCount+38;
-                return true;
-            }
+        attention=point;
+    }
+
+    private void forgetWork(){
+        workSite=null;
+        listenToPickUntil=workUntil=studyUntil=nextScreen=0;
+        checkedBreak=-1;
+    }
+
+    private boolean nearWork(){
+        return workSite!=null&&tickCount<workUntil&&lastKnown!=null
+            &&workSite.distanceToSqr(lastKnown)<49;
+    }
+
+    private void hearWork(Encounter.Noise sound){
+        if(phase()!=Phase.STALK||provoked||action()==FEED)return;
+        boolean fresh=workSite==null||tickCount>=workUntil;
+        workSite=sound.point();
+        workUntil=tickCount+112;
+        if(roaming!=null&&roaming.biteAt!=0)return;
+        if(roaming!=null)endRoam();
+        if(post!=null&&coverFocus!=null&&coverFocus.distanceToSqr(workSite)>49)leavePost();
+        if(post!=null)return;
+        if(corner!=null&&coverFocus!=null&&coverFocus.distanceToSqr(workSite)>49){
+            tuckAway();clearPath();goal=null;
         }
-        act(LISTEN,26);nextSense=tickCount+74+random.nextInt(44);
+        if(!fresh)return;
+        studyUntil=tickCount+88+random.nextInt(33);
+        nextScreen=tickCount;
+        if(corner!=null||!stable()||tickCount<withdrawUntil||
+            visible&&eyeContact(position().distanceTo(lastKnown))||
+            action()!=IDLE&&action()!=SNIFF&&action()!=LISTEN)return;
+        if(crossing!=null)dropCrossing();
+        closing=false;goal=null;clearPath();
+        pointEar(workSite);
+        listenToPickUntil=tickCount+26;
+        act(LISTEN,26);
+        nextSense=tickCount+84;
+    }
+
+    private void remember(Encounter.Noise sound){
+        pointEar(sound.point());
+        if(sound.movement())huntingTrail.contact(tickCount,sound.point().add(0,-.4,0));
+        if(unreachable>0&&(sound.edit()||lastKnown.distanceToSqr(sound.point())>1)){
+            unreachable=0;nextPlan=0;
+        }
+        lastKnown=sound.point();drift=Vec3.ZERO;exit=null;
+        checkExit=tickCount+20;heardAt=sound.time();lastEvidence=tickCount;
+        if(sound.edit())hearWork(sound);
+        if(phase()==Phase.HUNT){
+            if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
+            nextSense=tickCount+38;
+        }
+    }
+
+    private boolean listenFor(Encounter.Noise sound){
+        if(sound==null||sound.time()<=heardAt||!audible(sound))return false;
+        remember(sound);
+        if(sound.edit()&&phase()==Phase.STALK)return true;
+        if(phase()==Phase.HUNT)return true;
+        if(action()!=LISTEN){
+            act(LISTEN,26);
+            nextSense=tickCount+74+random.nextInt(44);
+        }
+        return true;
+    }
+
+    private boolean listenAtWork(double gap){
+        if(tickCount>=listenToPickUntil||action()!=LISTEN)return false;
+        if(!nearWork()||eyeContact(gap)||visible&&gap<10.8){
+            listenToPickUntil=0;act(IDLE,0);return false;
+        }
+        face(workSite);
+        return true;
+    }
+
+    private void noticeMining(ServerLevel level){
+        if(!visible||phase()!=Phase.STALK)return;
+        Encounter.Trail trail=Encounter.of(level).trails.get(prey.getUUID());
+        if(trail==null||trail.work==null||!trail.work.digging())return;
+        Encounter.Noise sound=trail.work;
+        if(checkedBreak>=sound.time()||level.getGameTime()-sound.time()>3)return;
+        checkedBreak=sound.time();
+        if(audible(sound))remember(sound);
+    }
+
+    private boolean inspectWork(ServerLevel level,Encounter.Trail trail){
+        if(trail==null||trail.edits.isEmpty()||!hasSeen)return false;
+        long after=Math.max(heardAt,scentAt),now=level.getGameTime();
+        int probes=0;
+        Encounter.Edit latest=null;
+        var edits=trail.edits.descendingIterator();
+        while(edits.hasNext()){
+            Encounter.Edit edit=edits.next();
+            if(edit.time()<=after||now-edit.time()>Math.min(600,20*Vorax.MEMORY.get()))break;
+            BlockPos pos=edit.pos();
+            if(pos.distToCenterSqr(position())>100||!level.hasChunkAt(pos))continue;
+            if(++probes>6)break;
+            BlockState current=level.getBlockState(pos);
+            if(edit.state().getCollisionShape(level,pos).isEmpty())continue;
+            if(edit.placed()){
+                if(!current.is(edit.state().getBlock()))continue;
+            }else if(!current.getCollisionShape(level,pos).isEmpty())continue;
+            var hit=level.clip(new ClipContext(position().add(0,.56,0),pos.getCenter(),
+                ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
+            if(hit.getType()!=HitResult.Type.MISS&&!hit.getBlockPos().equals(pos))continue;
+            latest=edit;
+            break;
+        }
+        if(latest==null)return false;
+        lastKnown=latest.pos().getCenter();attention=lastKnown;drift=Vec3.ZERO;
+        scentAt=latest.time();lastEvidence=tickCount;unreachable=0;
+        exit=null;checkExit=tickCount+20;nextPlan=0;
         return true;
     }
     @Override public void tick(){
@@ -724,7 +844,7 @@ public final class Hunter extends Monster {
         var it=trail.marks.descendingIterator();
         while(it.hasNext()){
             var mark=it.next();
-            if(mark.time()<=Math.max(scentAt,heardAt)||level().getGameTime()-mark.time()>160)break;
+            if(mark.time()<=Math.max(scentAt,heardAt)||level().getGameTime()-mark.time()>20L*Vorax.MEMORY.get())break;
             if(position().distanceToSqr(mark.point())>36||
                 !Encounter.clear(level(),position().add(0,.26,0),mark.point().add(0,.26,0),this))continue;
             attention=lastKnown=mark.point();drift=Vec3.ZERO;scentAt=mark.time();
@@ -743,13 +863,7 @@ public final class Hunter extends Monster {
         if(tickCount>=nextSense&&action()==IDLE){
             var trails=Encounter.of(l).trails;
             var trail=trails.get(prey.getUUID());
-            if(!listenFor(trail==null?null:trail.sound)){
-                if(!visible){
-                    for(var entry:trails.entrySet()){
-                        if(entry.getValue()==trail)continue;
-                        if(listenFor(entry.getValue().sound))return true;
-                    }
-                }
+            if(!listenFor(recent(trail,Math.max(heardAt,scentAt)))){
                 if(tickCount>=voiceBusy)sniff(trail);
                 else nextSense=Math.min(voiceBusy,tickCount+6);
             }
@@ -785,8 +899,9 @@ public final class Hunter extends Monster {
             else if(p==prey&&lastKnown!=null)clue=lastKnown;
             else{
                 var trail=Encounter.of(l).trails.get(p.getUUID());
-                if(trail==null||!audible(trail.sound))continue;
-                sound=trail.sound;sounds.put(p,sound);clue=sound.point();
+                sound=recent(trail,-1,-1);
+                if(sound==null)continue;
+                sounds.put(p,sound);clue=sound.point();
             }
             evidence.put(p,clue);
             shortlist.add(p);
@@ -996,7 +1111,7 @@ public final class Hunter extends Monster {
                     trailContactAt=step.time();
                     huntingTrail.contact(tickCount,step.point().add(0,-.4,0));
                 }
-                if(!visible)listenFor(track.sound);
+                if(!visible)listenFor(recent(track,Math.max(heardAt,scentAt)));
             }
         }
         double gap=position().distanceTo(lastKnown);
@@ -1314,6 +1429,8 @@ public final class Hunter extends Monster {
     }
     private void listen(ServerLevel l){
         // Placing blocks carries a few blocks through stone. It never resets the escape timer.
+        var trail=Encounter.of(l).trails.get(prey.getUUID());
+        if(inspectWork(l,trail))return;
         if(!hasSeen)return;
         double nearest=64;BlockPos here=null;
         for(var e:Encounter.of(l).plugs.entrySet()){
@@ -1516,7 +1633,8 @@ public final class Hunter extends Monster {
         Vec3 mouth=Vec3.atBottomCenterOf(screen.mouth());
         cornerHideGap=mouth.distanceTo(lastKnown);
         var trail=Encounter.of((ServerLevel)level()).trails.get(prey.getUUID());
-        cornerHideNoiseAt=trail==null||trail.sound==null?-1:trail.sound.time();
+        var baseline=recent(trail,-1,-1);
+        cornerHideNoiseAt=baseline==null?-1:baseline.time();
         blindCorner=screen;
         cornerRetreatStart=position();
         cornerBurstAt=0;
@@ -1571,8 +1689,8 @@ public final class Hunter extends Monster {
             }
         }
         var trail=Encounter.of(level).trails.get(prey.getUUID());
-        var noise=trail==null?null:trail.sound;
-        if(noise==null||noise.time()<=cornerHideNoiseAt||level.getGameTime()-noise.time()>5)return false;
+        var noise=recent(trail,cornerHideNoiseAt);
+        if(noise==null||level.getGameTime()-noise.time()>5)return false;
         double current=mouth.distanceTo(noise.point());
         if(current>=5.65||!Corner.approachedMouth(cornerHideGap,current)||
             !Encounter.clear(level,mouth.add(0,1.25,0),noise.point(),this))return false;
@@ -1694,7 +1812,7 @@ public final class Hunter extends Monster {
         if(tickCount>=f.until||visible&&gap<10||eyeContact(gap)&&f.meal==null&&goal!=null)return false;
         if(tickCount%6==0){
             var trail=Encounter.of(l).trails.get(prey.getUUID());
-            if(trail!=null&&listenFor(trail.sound))return false;
+            if(trail!=null&&listenFor(recent(trail,Math.max(heardAt,scentAt))))return false;
         }
         if(tickCount<f.wait)return true;
         if(f.meal!=null){
@@ -1925,15 +2043,18 @@ public final class Hunter extends Monster {
         if(corner==null&&post==null)eyeTicks=0;
         if(watchCorner(gap))return;
         if(post!=null&&watchPost(gap))return;
+        if(listenAtWork(gap))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
         }
 
-        if(!visible&&tickCount%5==0){
+        if(tickCount%5==0){
             var trail=Encounter.of(level).trails.get(prey.getUUID());
-            if(trail!=null&&trail.sound!=null&&trail.sound.time()>heardAt&&audible(trail.sound)){
-                heardAt=trail.sound.time();lastKnown=trail.sound.point();drift=Vec3.ZERO;
-                lastEvidence=tickCount;gap=position().distanceTo(lastKnown);
+            if(visible)noticeMining(level);
+            else if(trail!=null){
+                Encounter.Noise clue=recent(trail,Math.max(heardAt,scentAt));
+                if(clue!=null&&listenFor(clue))gap=position().distanceTo(lastKnown);
+                else if(inspectWork(level,trail))gap=position().distanceTo(lastKnown);
             }
         }
         // In winding caves a fixed radius can keep both parties on
