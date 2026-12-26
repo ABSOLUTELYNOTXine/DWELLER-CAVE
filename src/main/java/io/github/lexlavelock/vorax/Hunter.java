@@ -66,7 +66,7 @@ public final class Hunter extends Monster {
     static final EntityDataAccessor<Integer> BODY=data(), SIDE=data(), MOOD=data(), ACT=data(), HANDS=data(), AIM=data(), EAR=data(), GAZE=data(), GRADE=data(), CAPTIVE=data(), ARM=data(),ENTRY=data(),ENTRY_TIME=data();
     // Relative coordinates preserve the hit plane even far from world spawn.
     static final EntityDataAccessor<org.joml.Vector3f> CONTACT=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
-    static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data();
+    static final EntityDataAccessor<Integer> STRIKE_TICK=data(), RIM_TIME=data(), RIM_INFO=data(), PULL_MARK=data(), POSTURE=data();
     int pullMark(){return entityData.get(PULL_MARK);}
     private int nextPullMark;
     static final EntityDataAccessor<BlockPos> RIM=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BLOCK_POS);
@@ -337,7 +337,7 @@ public final class Hunter extends Monster {
     public Hunter(EntityType<? extends Hunter> type,Level level){super(type,level);xpReward=35;}
     protected void defineSynchedData(SynchedEntityData.Builder b){
         super.defineSynchedData(b);
-        b.define(FANG_TIME,0);b.define(BOUND,0);b.define(PULL_MARK,0);
+        b.define(FANG_TIME,0);b.define(BOUND,0);b.define(PULL_MARK,0);b.define(POSTURE,0);
         b.define(GRIP_BLOCK,BlockPos.ZERO);b.define(PEEK,0);b.define(RIM_TIME,0);b.define(RIM_INFO,-1);b.define(RIM,BlockPos.ZERO);
         b.define(PLUG,BlockPos.ZERO);b.define(CONTACT,new org.joml.Vector3f());b.define(STRIKE_TICK,0);b.define(ENTRY,0);b.define(ENTRY_TIME,0);b.define(CAST,new org.joml.Vector3f());
         b.define(BODY,TALL);b.define(SIDE,0);b.define(MOOD,0);b.define(ACT,0);b.define(HANDS,0);b.define(AIM,0);
