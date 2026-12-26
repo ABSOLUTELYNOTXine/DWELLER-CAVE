@@ -218,8 +218,12 @@ public final class Hunter extends Monster {
     private BlockPos exit;
     private static final EntityDataAccessor<Integer> PEEK=data();
     private static final EntityDataAccessor<BlockPos> GRIP_BLOCK=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.BLOCK_POS);
-    private Corner corner;
+    private Corner corner,blindCorner;
     private BlockPos lastCorner;
+    private Vec3 cornerRetreatStart;
+    private int cornerBurstAt;
+    private long cornerHideNoiseAt=-1;
+    private double cornerHideGap;
     private int nextCover,exposeAt,coverUntil,withdrawUntil,uprightAfter;
     public static final int BITE_CONTACT=12, SNAP_TIME=25;
     public int peekSide(){return Integer.signum(entityData.get(PEEK));}
@@ -424,6 +428,7 @@ public final class Hunter extends Monster {
         tuckAway();lastCorner=null;nextCover=0;
         openingTicks=observing=attackerUntil=0;
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
+        blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;cornerHideNoiseAt=-1;cornerHideGap=0;
         closeTicks=stationary=lastStrike=0;anchor=null;prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
         visible=see(p);lookAtPrey(visible);
@@ -442,6 +447,7 @@ public final class Hunter extends Monster {
         closing=false;
         if(roaming!=null)endRoam();
         if(phase!=Phase.STANDOFF)tuckAway();
+        if(phase!=Phase.RETREAT){blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;cornerHideNoiseAt=-1;}
         entityData.set(MOOD,phase.ordinal());phaseAge=0;nextChoice=nextPlan=styleUntil=0;
         goal=ambush=null;clearPath();stopMining();cling=false;
         eyeTicks=lookAway=creepUntil=openingTicks=0;
@@ -1006,7 +1012,9 @@ public final class Hunter extends Monster {
         stage(visible?Phase.ROAR:Phase.HUNT);
     }
     private Vec3 watchEyes(){
-        return corner!=null&&peekSide()!=0&&tickCount>=exposeAt+13?corner.eyes(getEyePosition()):getEyePosition();
+        return corner!=null&&peekSide()!=0&&tickCount>=exposeAt+13
+            ?corner.peekEyes(getEyePosition(),lastKnown.add(0,1.54,0),wrapsCorner())
+            :getEyePosition();
     }
     private void faceCover(){
         if(corner!=null){
@@ -1056,10 +1064,138 @@ public final class Hunter extends Monster {
         if(tickCount>=exposeAt-10&&peekSide()==0)plantAtCorner();
         if(tickCount>=exposeAt+13&&eyeContact(gap))eyeTicks++;
         else eyeTicks=0;
-        if(eyeTicks>=12&&tickCount>=nextStare&&stares<2)beginStare(gap);
-        else if(tickCount==exposeAt+36&&tickCount>=noiseAt)murmur(INHALE,33);
+        if(eyeTicks>=11||visible&&gap<=10.8){
+            hideAtCorner();
+            return true;
+        }
+        if(tickCount==exposeAt+36&&tickCount>=noiseAt)murmur(INHALE,33);
         return true;
     }
+
+    private void hideAtCorner(){
+        if(corner==null||peekSide()==0||provoked)return;
+        Corner screen=corner;
+        if(visible&&valid(prey))lastKnown=prey.position();
+        Vec3 mouth=Vec3.atBottomCenterOf(screen.mouth());
+        cornerHideGap=mouth.distanceTo(lastKnown);
+        var trail=Encounter.of((ServerLevel)level()).trails.get(prey.getUUID());
+        cornerHideNoiseAt=trail==null||trail.sound==null?-1:trail.sound.time();
+        blindCorner=screen;
+        cornerRetreatStart=position();
+        cornerBurstAt=0;
+        retreatFromCombat=false;
+        stage(Phase.RETREAT);
+        // tuckAway() reserves a longer withdrawal for normal peeks. This
+        // is a deliberate same-corner maneuver, so only keep a short settle.
+        withdrawUntil=tickCount+6;
+        listenUntil=tickCount+166+random.nextInt(65);
+        hideGap=cornerHideGap;
+    }
+
+    private boolean cornerStep(Vec3 step){
+        if(step.horizontalDistanceSqr()<.0001||!stable())return false;
+        if(step.horizontalDistanceSqr()>.25*.25)step=step.normalize().scale(.25);
+        if(!space(getBoundingBox().expandTowards(step)))return false;
+        Surface surface=new Surface(level());
+        BlockPos landing=BlockPos.containing(position().add(step));
+        if(!surface.floor(landing))return false;
+        intent=step;
+        return true;
+    }
+
+    private boolean cornerStepTo(Vec3 point,double pace){
+        Vec3 delta=point.subtract(position()).multiply(1,0,1);
+        double distance=delta.horizontalDistance();
+        if(distance<.012)return false;
+        return cornerStep(delta.scale(Math.min(distance,pace)/distance));
+    }
+
+    private void stepBehind(Corner screen){
+        Vec3 back=Vec3.atLowerCornerOf(screen.forward().getOpposite().getNormal());
+        Vec3 inside=Vec3.atLowerCornerOf(screen.openSide().getOpposite().getNormal());
+        Vec3 moved=position().subtract(cornerRetreatStart);
+        double pace=phaseAge<9?.196:.135;
+        Vec3 a=back.scale(Math.clamp(1.04-moved.dot(back),0,pace));
+        Vec3 b=inside.scale(Math.clamp(.81-moved.dot(inside),0,pace*.78));
+        Vec3 mouth=Vec3.atBottomCenterOf(screen.mouth()).add(0,1.45,0);
+        if(b.lengthSqr()>.0001&&!Encounter.clear(level(),getEyePosition().add(b),mouth,this)){
+            if(cornerStep(a.add(b))||cornerStep(b))return;
+        }
+        if(a.lengthSqr()>.0001)cornerStep(a);
+    }
+
+    private boolean newCornerApproach(ServerLevel level,Corner screen){
+        Vec3 mouth=Vec3.atBottomCenterOf(screen.mouth());
+        if(visible&&valid(prey)){
+            double current=mouth.distanceTo(prey.position().add(0,.4,0));
+            if(Corner.approachedMouth(cornerHideGap,current)){
+                lastKnown=prey.position();
+                return true;
+            }
+        }
+        var trail=Encounter.of(level).trails.get(prey.getUUID());
+        var noise=trail==null?null:trail.sound;
+        if(noise==null||noise.time()<=cornerHideNoiseAt||level.getGameTime()-noise.time()>5)return false;
+        double current=mouth.distanceTo(noise.point());
+        if(current>=5.65||!Corner.approachedMouth(cornerHideGap,current)||
+            !Encounter.clear(level,mouth.add(0,1.25,0),noise.point(),this))return false;
+        cornerHideNoiseAt=noise.time();
+        lastKnown=noise.point();drift=Vec3.ZERO;lastEvidence=tickCount;
+        return true;
+    }
+
+    private void cornerRetreat(ServerLevel level,double gap){
+        Corner screen=blindCorner;
+        Vec3 mouth=Vec3.atBottomCenterOf(screen.mouth());
+        if(provoked){blindCorner=null;challenge();return;}
+        if(tickCount%10==0&&!screen.intact(new Surface(level))){
+            blindCorner=null;stage(Phase.STALK);nextChoice=nextCover=tickCount+18;return;
+        }
+        if(tickCount<withdrawUntil)return;
+        if(phaseAge<14){
+            face(mouth);
+            stepBehind(screen);
+            return;
+        }
+        if(cornerBurstAt==0){
+            if(newCornerApproach(level,screen)){
+                cornerBurstAt=tickCount;goal=screen.mouth();clearPath();
+                if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
+            }else if(tickCount>=listenUntil||phaseAge>220){
+                blindCorner=null;stage(Phase.STALK);
+                nextChoice=nextCover=tickCount+24;orbit=-orbit;
+                return;
+            }else{
+                face(mouth);
+                if(phaseAge==16)act(LISTEN,25);
+                return;
+            }
+        }
+        int elapsed=tickCount-cornerBurstAt;
+        if(visible&&valid(prey)&&!prey.isInWater()&&gap<=STARE_RANGE&&springAtPrey())return;
+        if(visible)face(lastKnown);
+        if(elapsed<9&&stable()&&upright()){
+            Vec3 shadow=screen.shadowLine(position(),lastKnown);
+            if(elapsed>0&&cornerStepTo(shadow,.224))return;
+            Vec3 turn=screen.turn(position());
+            if(position().distanceToSqr(mouth)>.088&&cornerStepTo(turn,Math.min(.47,.26+.113*elapsed)))return;
+        }
+        if(visible&&gap<BUFFER+.44||position().distanceToSqr(mouth)<.36||elapsed>24){
+            blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;
+            stage(Phase.HUNT);
+            if(visible){
+                face(lastKnown);lookAtPrey(true);
+                if(getTarget()==prey&&!prey.isInWater())vocal(SHRIEK);
+            }else{
+                nextPlan=0;goal=BlockPos.containing(lastKnown);
+            }
+            return;
+        }
+        // Continue the ordinary supported route once the shoulders have
+        // cleared the jamb. The collision graph remains authoritative.
+        goal=screen.mouth();walk(BOUND_SPEED);
+    }
+
     private void beginStare(double gap){
         watchFor-=phaseAge;
         stares++;stareFor=gap<11.6?69+random.nextInt(36):53+random.nextInt(42);
@@ -1173,6 +1309,10 @@ public final class Hunter extends Monster {
             (gap<=14||phaseAge>=watchFor+65);
     }
     private void stalk(ServerLevel level,double gap){
+        if(corner!=null&&peekSide()!=0&&visible&&gap<=STARE_RANGE&&!provoked){
+            hideAtCorner();
+            return;
+        }
         if(visible&&gap<=STARE_RANGE&&(phaseAge>=12||stares>0)&&roaming==null&&!prey.isInWater()){
             if(!springAtPrey())challenge();
             return;
@@ -1269,8 +1409,14 @@ public final class Hunter extends Monster {
         }
         if(provoked){challenge();return;}
         lookAway=eyeContact(gap)?0:lookAway+1;
-        if(lookAway>=6){
-            // Slip down one side of the remembered passage. No updates from an unseen player.
+        if(lookAway>=3){
+            // A brief loss of the player's gaze can open a route forward.
+            // Most of the time Vorax advances quietly; occasionally it commits
+            // to the chase. A blocked sightline never increments lookAway.
+            if(visible&&random.nextInt(4)==0){
+                challenge();
+                return;
+            }
             stage(Phase.STALK);
             nextStare=tickCount+105;creepUntil=tickCount+28+random.nextInt(16);
             nextSense=creepUntil+14;orbit=-orbit;
@@ -1319,6 +1465,7 @@ public final class Hunter extends Monster {
         return true;
     }
     private void retreat(ServerLevel level,double gap){
+        if(blindCorner!=null){cornerRetreat(level,gap);return;}
         if(provoked||visible&&(listenUntil>0?gap<hideGap-2||gap<4.5:phaseAge>14&&gap<3.25)){
             challenge();return;
         }

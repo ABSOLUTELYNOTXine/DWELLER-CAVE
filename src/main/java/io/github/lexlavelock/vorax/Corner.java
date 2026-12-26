@@ -8,8 +8,62 @@ import net.minecraft.world.phys.Vec3;
 /** Stand back from a return wall. The torso stays screened while the eyes clear the edge. */
 record Corner(BlockPos feet, Direction forward, int side) {
     Direction openSide(){return side>0?forward.getCounterClockWise():forward.getClockWise();}
-    Vec3 eyes(Vec3 center){
-        return center.relative(openSide(),.86).relative(forward,.41).add(0,-.12,0);
+    private static final double SOCKET_DEPTH=.74, OUTER_EYE=.16;
+
+    // Project the return-wall silhouette into the eye plane. The amount of
+    // lean is solved from the actual target bearing, not a fixed peek offset.
+    double lean(Vec3 base,Vec3 focus,boolean wrapped){
+        Vec3 center=Vec3.atBottomCenterOf(feet);
+        Direction out=openSide();
+        double dx=focus.x-center.x,dz=focus.z-center.z;
+        double across=dx*out.getStepX()+dz*out.getStepZ();
+        double along=dx*forward.getStepX()+dz*forward.getStepZ();
+        double plane=across>.5?1.5:wrapped?2.5:3.5;
+        double offsetX=center.x-base.x,offsetZ=center.z-base.z;
+        double depth=SOCKET_DEPTH-offsetX*forward.getStepX()-offsetZ*forward.getStepZ();
+        double edge=.5+offsetX*out.getStepX()+offsetZ*out.getStepZ();
+        double slope=(.5-across)/Math.max(1,along-plane);
+        return Math.clamp(edge+slope*(plane-depth+.33)+.138-OUTER_EYE,.23,.73);
+    }
+
+    Vec3 eyes(Vec3 center,double lean){
+        return center.relative(openSide(),lean+OUTER_EYE)
+            .relative(forward,SOCKET_DEPTH).add(0,-.12,0);
+    }
+
+    Vec3 peekEyes(Vec3 center,Vec3 focus,boolean wrapped){
+        return eyes(center,lean(center,focus,wrapped));
+    }
+
+    // Stay tangent to the return wall while moving the feet under the
+    // leading eye. The jaw remains behind the wall until the last turn.
+    Vec3 shadowLine(Vec3 base,Vec3 clue){
+        Vec3 center=Vec3.atBottomCenterOf(feet);
+        Direction out=openSide();
+        Vec3 target=clue.subtract(center),now=base.subtract(center);
+        double across=target.x*out.getStepX()+target.z*out.getStepZ();
+        double ahead=target.x*forward.getStepX()+target.z*forward.getStepZ();
+        double depth=now.x*forward.getStepX()+now.z*forward.getStepZ();
+        double next=Math.min(.22,depth+.032);
+        double plane=across>.5?1.5:2.5;
+        double tangent=.5+(.5-across)*(plane-next)/Math.max(1,ahead-plane);
+        double offset=Math.clamp(tangent+.08,-.12,1.26);
+        return center.relative(out,offset).relative(forward,next);
+    }
+
+    // Finish the turn only after the snout has cleared the inside corner.
+    Vec3 turn(Vec3 base){
+        Vec3 exit=Vec3.atBottomCenterOf(mouth()),delta=exit.subtract(base);
+        Direction out=openSide();
+        double across=delta.x*out.getStepX()+delta.z*out.getStepZ();
+        double ahead=delta.x*forward.getStepX()+delta.z*forward.getStepZ();
+        double back=Math.min(ahead-.16,1.58+across);
+        return across<=.055||back<=0?exit:exit.relative(forward.getOpposite(),back);
+    }
+
+    static boolean approachedMouth(double previous,double current){
+        return Double.isFinite(previous)&&Double.isFinite(current)&&
+            (current<previous-1.15||current<1.5);
     }
     boolean intact(Surface s){
         var wall=feet.relative(forward,2);
@@ -54,10 +108,12 @@ record Corner(BlockPos feet, Direction forward, int side) {
                     tall&&(!s.open(outside.above(3))||!s.open(lip.above(3))||!s.open(q.relative(front).above(3))))continue;
                 if(++rays>10)return pick;
                 if(Encounter.clear(h.level(),center,focus,h))continue;
-                Vec3 eye=candidate.eyes(center);
+                boolean thin=s.open(q.relative(front,3).above(tall?2:1));
+                Vec3 eye=candidate.peekEyes(center,focus,thin);
                 if(!Encounter.clear(h.level(),eye,focus,h)){
-                    // Sample a second bearing on the open side of the remembered
-                    // area. The actual eye ray still gates detection after leaning.
+                    // A rough clue may be a few blocks off. Permit the nearby
+                    // opening only for an uncertain encounter; the final live
+                    // recognition still requires its own unobstructed eye ray.
                     if(!uncertain||!Encounter.clear(h.level(),eye,focus.relative(side,3),h))continue;
                 }
                 double score=-r*.66-1.15*h.level().getBrightness(LightLayer.BLOCK,q)
