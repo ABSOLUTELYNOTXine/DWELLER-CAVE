@@ -71,7 +71,7 @@ final class Skin extends EntityRenderer<Hunter> {
         final HeadMotion head=new HeadMotion();
         double rawLevel,renderLevel;
         float stepWeight;
-        float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,hammer,biteEye=1.62f;
+        float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,biteEye=1.62f;
         final java.util.SplittableRandom rhythm;
         final float tempo,offset,restSide;
         Motion(Hunter hunter){
@@ -639,14 +639,12 @@ final class Skin extends EntityRenderer<Hunter> {
         m.swallow=m.feeding*Stride.ease((out+6)/6)*Stride.ease((11-out)/11);
         m.chewing=m.feeding*(.95f*Stride.ease((out+17)/11)*Stride.ease(-out/3)
             +.39f*Stride.ease((out-2)/5)*Stride.ease((11-out)/4)+.22f*Stride.ease((out-12)/6)*Stride.ease((Hunter.CHEW-out)/4));
-        boolean down=m.release.y<-.99;
-        if(hold)elapsed=out+(down?Hunter.SLAM_LIFT:Hunter.LIFT);
+        if(hold)elapsed=out+Hunter.LIFT;
         if(fling)elapsed=out;
         float grip=hold?Stride.ease(elapsed/6f):0;
         float toss=fling?Stride.ease((16-elapsed)/10f):0;
         m.haul=hold?Stride.ease((elapsed-7)/12f):toss;
-        m.driveOut=fling?Stride.ease(elapsed/(down?2.25f:3.6f))*toss:0;
-        m.hammer=down?m.driveOut:0;
+        m.driveOut=fling?Stride.ease(elapsed/3.6f)*toss:0;
         float cast=grip+toss;
         float swingTwist=wind*h.swingSide()*(.86f-1.96f*cut);
         m.strike=Mth.lerp(damp(dt,.92f),m.strike,swingTwist);
@@ -710,12 +708,11 @@ final class Skin extends EntityRenderer<Hunter> {
         // against the loaded side, then crosses the hips on release.
         if(cast>0&&down){
             float side=h.swingSide();
-            float dip=m.hammer;
-            float stretch=m.haul*(1-m.hammer);
-            hip=hip.lerp(v(-side*(.094-.13*stretch),1.29+.72*stretch-.39*dip,-.47+.19*stretch+.18*m.hammer),cast);
-            neck=neck.lerp(v(side*(.171-.27*stretch),2.02+.95*stretch-.63*dip,.113-.395*stretch+.41*m.hammer),cast);
-            torque=Mth.lerp(cast,torque,side*(-.45+.67*stretch-.70*m.hammer));
-            roll=Mth.lerp(cast,roll,side*(.24*stretch-.22*m.hammer-.163*dip));
+            float stretch=m.haul;
+            hip=hip.lerp(v(-side*.094,1.29+.72*stretch,-.47+.19*stretch),cast);
+            neck=neck.lerp(v(side*(.171-.27*stretch),2.02+.95*stretch,.113-.395*stretch),cast);
+            torque=Mth.lerp(cast,torque,side*(-.45+.67*stretch));
+            roll=Mth.lerp(cast,roll,side*.24*stretch);
         }
         if(m.bite>0){
             float side=h.swingSide();
