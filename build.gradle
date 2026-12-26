@@ -185,8 +185,10 @@ def verifyAudioTiming = tasks.register('checkSoundTiming', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'io.github.lexlavelock.vorax.SoundTimingCheck'
     inputs.file(artifact)
+    inputs.dir(file('src/main/java/io/github/lexlavelock/vorax'))
     doFirst {
-        args artifact.get().asFile.absolutePath
+        args artifact.get().asFile.absolutePath,
+            file('src/main/java/io/github/lexlavelock/vorax').absolutePath
     }
 }
 

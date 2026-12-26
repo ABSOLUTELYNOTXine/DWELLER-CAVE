@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,6 +20,7 @@ public final class SoundTimingCheck {
     private static final Pattern EVENT = Pattern.compile(
         "\"([a-zA-Z0-9_]+)\"\\s*:\\s*\\{\\s*\"subtitle\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"sounds\"\\s*:\\s*\\[(.*?)\\]",
         Pattern.DOTALL);
+    private static final Pattern EVENT_REFERENCE = Pattern.compile("\\bVorax\\.([A-Z][A-Z0-9_]*)\\b");
     private static final Pattern SUBTITLE = Pattern.compile(
         "\"(subtitles\\.vorax\\.[a-zA-Z0-9_]+)\"\\s*:\\s*\"([^\"]+)\"");
     private static final Set<String> NO_ENVELOPE = Set.of("bite0", "blow0", "rattle0", "scrape0");
@@ -25,8 +28,9 @@ public final class SoundTimingCheck {
     private SoundTimingCheck() {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) throw new IllegalArgumentException("Expected the built mod JAR path.");
+        if (args.length != 2) throw new IllegalArgumentException("Expected the built mod JAR path and Java source directory.");
         Path jar = Path.of(args[0]);
+        Path sourceDirectory = Path.of(args[1]);
         Set<String> clips = new LinkedHashSet<>();
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             var soundBank = zip.getEntry("assets/vorax/sounds.json");
@@ -36,6 +40,7 @@ public final class SoundTimingCheck {
                 json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
             verifySoundEvents(zip,json);
+            verifySoundEventEmitters(sourceDirectory,json);
             Matcher matcher = SOUND.matcher(json);
             while (matcher.find()) clips.add(matcher.group(1));
             if (clips.size() != 35) throw new IllegalStateException("Expected 35 unique clips, got " + clips.size());
@@ -126,6 +131,31 @@ public final class SoundTimingCheck {
         System.out.println("Verified "+events.size()+" sound events and exact English subtitle coverage.");
     }
 
+    private static void verifySoundEventEmitters(Path sourceDirectory,String soundJson)throws IOException{
+        if(!Files.isDirectory(sourceDirectory))
+            throw new IllegalStateException("Missing Java source directory: "+sourceDirectory);
+        Set<String> events=new LinkedHashSet<>();
+        Matcher eventMatcher=EVENT.matcher(soundJson);
+        while(eventMatcher.find())events.add(eventMatcher.group(1));
+
+        Set<String> emitted=new LinkedHashSet<>();
+        try(var paths=Files.walk(sourceDirectory)){
+            for(Path source:paths.filter(Files::isRegularFile)
+                    .filter(path->path.toString().endsWith(".java")).toList()){
+                String java=Files.readString(source,StandardCharsets.UTF_8);
+                Matcher references=EVENT_REFERENCE.matcher(java);
+                while(references.find()){
+                    String event=references.group(1).toLowerCase(Locale.ROOT);
+                    if(events.contains(event))emitted.add(event);
+                }
+            }
+        }
+        Set<String> unused=new LinkedHashSet<>(events);
+        unused.removeAll(emitted);
+        if(!unused.isEmpty())
+            throw new IllegalStateException("Sound events have no gameplay emitter references: "+unused);
+        System.out.println("Verified gameplay emitter references for all "+events.size()+" sound events.");
+    }
     private record OggInfo(int sampleRate, int channels, long samples) {}
 
     private static OggInfo inspect(byte[] data, String clip) throws IOException {
