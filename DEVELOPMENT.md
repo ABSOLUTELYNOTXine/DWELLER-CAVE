@@ -63,7 +63,7 @@ The Gradle `check` task runs as part of `build`. The repository also includes a 
 - `checkSurfaceStates` verifies that route costs for the same `BlockPos` remain independent across all six support faces and across separate positions.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
 
-Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lifetime checks.
+Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lifetime checks. This client trial also constructs a no-floor east-wall-to-overhead-roof route and checks that the path changes support face without a 180-degree reversal.
 
 Run the client checks with `-Dvorax.registryTrial=true` for a short test of the mod ID, entities, stun effect, skin, translated name and sound events in Minecraft.
 

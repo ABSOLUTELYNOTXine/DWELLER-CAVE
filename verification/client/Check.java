@@ -1023,6 +1023,27 @@ public final class Check {
                 previous=step.face();
             }
             check(supported,"staggered pillars do not flip the body between opposite walls");
+
+            // Force a continuous wall-to-roof traversal with no floor route.
+            fill(-5,-1,-12,5,5,12,Blocks.AIR);
+            fill(2,1,-5,2,4,-1,Blocks.STONE);
+            fill(0,2,0,3,2,6,Blocks.STONE);
+            var wallToRoof=new Surface(l).find(at(1,1,-5),at(1,1,5),false,256);
+            boolean wall=false,roof=false,transition=false,orientationSafe=true;
+            Direction last=Direction.EAST;
+            for(var step:wallToRoof.steps()){
+                if(step.face()==Direction.EAST)wall=true;
+                if(step.face()==Direction.UP){
+                    if(wall)transition=true;
+                    roof=true;
+                }
+                if(last.getAxis().isHorizontal()&&step.face()==last.getOpposite())
+                    orientationSafe=false;
+                last=step.face();
+            }
+            check(wallToRoof.reached()&&wall&&roof&&transition&&orientationSafe,
+                "surface route transfers from a supported east wall to an overhead roof without reversing the body");
+
             clear();next();
         }
         return;
