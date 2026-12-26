@@ -30,6 +30,14 @@ public final class WatchPostCheck {
                 "A hanging-post eye anchor must extend beyond the head under the roof.");
             require(Math.abs(underRoof.y-(base.y+.47))<1e-6,
                 "A hanging-post eye height must remain below the roof plane.");
+            require(Math.abs(WatchPost.eyeHeight(Hunter.TALL)-2.44)<1e-6
+                &&Math.abs(WatchPost.eyeHeight(Hunter.BENT)-1.48)<1e-6
+                &&Math.abs(WatchPost.eyeHeight(Hunter.LOW)-.49)<1e-6
+                &&Math.abs(WatchPost.eyeHeight(Hunter.LOOM)-3.42)<1e-6,
+                "The observation eye must use the current anatomical body profile.");
+            require(WatchPost.clearanceCells(2.44)==3&&WatchPost.clearanceCells(1.48)==2
+                &&WatchPost.clearanceCells(.49)==1&&WatchPost.clearanceCells(3.42)==4,
+                "Each body profile must require its complete collision volume.");
             orientations++;
         }
         System.out.println("PASS ground and hanging watch-post eye geometry in "+orientations+" orientations");

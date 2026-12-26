@@ -16,6 +16,19 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
     static final int LOOK=1,DUCK=2,HANG=3;
     static final double DIP=.43;
 
+    static double eyeHeight(int body){
+        return switch(body){
+            case Hunter.LOW -> .49;
+            case Hunter.BENT -> 1.48;
+            case Hunter.LOOM -> 3.42;
+            default -> 2.44;
+        };
+    }
+
+    static int clearanceCells(double eye){
+        return eye>=3?4:eye>=2?3:eye>=1?2:1;
+    }
+
     Vec3 eyes(Vec3 feetNow,double drop){
         return feetNow.add(toward.scale(hanging?.87:.63)).add(0,eye-drop,0);
     }
@@ -23,12 +36,15 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
     boolean intact(Hunter hunter){
         Surface map=new Surface(hunter.level());
         if(!hunter.level().hasChunkAt(feet)||!map.open(feet))return false;
+        int cells=clearanceCells(eye);
         if(hanging){
-            return (map.support(feet)&Surface.ROOF)!=0
-                &&map.open(feet.below())&&map.open(feet.below(2));
+            if((map.support(feet)&Surface.ROOF)==0)return false;
+            for(int i=1;i<cells;i++)if(!map.open(feet.below(i)))return false;
+            return true;
         }
-        return map.floor(feet)&&map.open(feet.above())
-            &&(eye<2&&hunter.body()==Hunter.LOW||eye>=2&&map.open(feet.above(2)));
+        if(!map.floor(feet))return false;
+        for(int i=1;i<cells;i++)if(!map.open(feet.above(i)))return false;
+        return true;
     }
 
     private static boolean blocked(Hunter hunter,Vec3 from,Vec3 to){
@@ -70,9 +86,11 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
                 if(floor==null||previous!=null&&floor.distManhattan(previous)<3
                     ||hunter.level().canSeeSky(floor))continue;
                 if(!map.open(floor.above()))continue;
-                boolean two=map.open(floor.above(2)),three=two&&map.open(floor.above(3));
-                if(!two&&hunter.body()!=Hunter.LOW)continue;
-                double height=three?2.44:1.44;
+                double height=eyeHeight(hunter.body());
+                int cells=clearanceCells(height);
+                boolean clear=true;
+                for(int i=1;i<cells;i++)if(!map.open(floor.above(i))){clear=false;break;}
+                if(!clear)continue;
                 Vec3 base=Vec3.atBottomCenterOf(floor);
                 Vec3 delta=focus.subtract(base).multiply(1,0,1);
                 double distance=delta.length();
@@ -107,11 +125,14 @@ record WatchPost(BlockPos feet, Vec3 base, Vec3 toward, double eye, boolean hang
             for(int forward=0;forward<=5;forward++){
                 for(int rise=-2;rise<=5;rise++){
                     BlockPos q=origin.relative(front,forward).relative(side,offset*orbit).above(rise);
+                    int cells=clearanceCells(eyeHeight(hunter.body()));
                     if(!hunter.level().hasChunkAt(q)||hunter.level().canSeeSky(q)
                         ||(map.support(q)&Surface.ROOF)==0
-                        ||!map.open(q.below())||!map.open(q.below(2))
                         ||!map.open(q.relative(front))||!map.open(q.relative(front).above())
-                        ||!map.open(q.relative(front.getOpposite())) )continue;
+                        ||!map.open(q.relative(front.getOpposite())))continue;
+                    boolean volume=true;
+                    for(int i=1;i<cells;i++)if(!map.open(q.below(i))){volume=false;break;}
+                    if(!volume)continue;
                     Vec3 base=Vec3.atBottomCenterOf(q);
                     double distance=base.distanceTo(focus);
                     if(base.y<focus.y+.58||distance<11||distance>22

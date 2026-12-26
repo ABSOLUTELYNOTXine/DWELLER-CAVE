@@ -515,6 +515,7 @@ public final class Hunter extends Monster {
         return tickCount-e.first>=(d<=16*16?12:d<=24*24?20:32);
     }
     private boolean sightLine(ServerPlayer p){
+        if(tickCount<postHiddenUntil)return false;
         if(post!=null&&settledAt!=0||corner!=null&&exposeAt>0)
             return Encounter.clear(level(),watchEyes(),p.getEyePosition(),this);
         return Encounter.clear(level(),getEyePosition(),p.getEyePosition(),this)||
@@ -1456,7 +1457,7 @@ public final class Hunter extends Monster {
             return;
         }
         if(provoked||tickCount>=postHiddenUntil&&readyToHunt(gap)){challenge();return;}
-        if(tickCount<postHiddenUntil&&gap>STARE_RANGE){face(lastKnown);return;}
+        if(tickCount<postHiddenUntil){face(lastKnown);return;}
         int memory=20*Vorax.MEMORY.get();
         if(!visible&&phaseAge>=watchFor&&tickCount-lastEvidence>memory&&
             !(closing&&tickCount-lastWalk<=2&&stalls==0&&tickCount-lastEvidence<memory+100)){

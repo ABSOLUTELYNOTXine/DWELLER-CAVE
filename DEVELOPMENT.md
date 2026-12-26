@@ -61,6 +61,7 @@ The Gradle `check` task runs as part of `build`. The repository also includes a 
 - `checkAtlas` reads the skin from the finished JAR and checks coverage, tooth length, eye sockets and nail placement.
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
 - `checkSurfaceStates` verifies that route costs for the same `BlockPos` remain independent across all six support faces and across separate positions.
+- `checkWatchPosts` verifies observation eye anchors, ground ducking, hanging eye height, and body-profile clearance volumes.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
 - The static event-to-emitter map is documented in [`docs/SOUND-EMITTER-MAP.md`](docs/SOUND-EMITTER-MAP.md). It does not replace live audio review.
 - `checkSoundEmitters` checks that every registered `Vorax` sound supplier is referenced by production Java source outside the registration class.

@@ -72,7 +72,7 @@ final class Skin extends EntityRenderer<Hunter> {
         double rawLevel,renderLevel;
         float stepWeight;
         float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,biteEye=1.62f;
-        float shelf,lowerHead;
+        float shelf,lowerHead,overhead;
         final java.util.SplittableRandom rhythm;
         final float tempo,offset,restSide;
         Motion(Hunter hunter){
@@ -456,6 +456,7 @@ final class Skin extends EntityRenderer<Hunter> {
         int posture=h.watchSignal();
         m.shelf=Mth.approach(m.shelf,posture==0?0:1,dt*(posture==0?.085f:.12f));
         m.lowerHead=Mth.approach(m.lowerHead,posture==WatchPost.DUCK?1:0,dt*.14f);
+        m.overhead=Mth.approach(m.overhead,posture==WatchPost.HANG?1:0,dt*.10f);
         // A brief contraction with a smaller rebound, separated by quiet
         // stretches. Only the upper chain reacts, never a planted contact.
         if(t>=m.nextTwitch){
@@ -671,9 +672,10 @@ final class Skin extends EntityRenderer<Hunter> {
             -.22*u-.43*b-.635*c-.09*hit-.14*m.air);
         Vec3 neck=v(roll+.054*rest*m.restSide+lean+.13*torque,
             2.18*u+.95*rise+1.28*b+.672*c+.715*extended+.04*m.breathing+.043*m.voice-sink
-            +u*(.09*scream-.26*sniff+.083*breath-.27*run)+.058*m.grade+.09*m.air,
+            +u*(.09*scream-.26*sniff+.083*breath-.27*run)+.058*m.grade+.09*m.air
+            -.22*Stride.ease(m.lowerHead)-.12*Stride.ease(m.overhead),
             .178*u+.26*b+.37*c+.13*sniff-.10*scream+.268*run*u-.17*hit+.19*m.air
-            +recoil+.48*wind*cut+.27*m.carry);
+            +recoil+.48*wind*cut+.27*m.carry+.16*Stride.ease(m.lowerHead));
         // The pelvis trails on steps. Rotate the spine toward the new
         // tread, maintaining its length even in a one-block passage.
         // Reach on one side while the opposite hip drives the body. The
