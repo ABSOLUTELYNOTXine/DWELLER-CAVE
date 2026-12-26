@@ -92,8 +92,22 @@ final class AnatomyKinematics {
             if(fallback==null)return new org.joml.Quaternionf();
             return new org.joml.Quaternionf(fallback).normalize();
         }
-        return new org.joml.Quaternionf().rotationTo(0,1,0,
-            (float)(delta.x/length),(float)(delta.y/length),(float)(delta.z/length)).normalize();
+        // Compute the shortest rotation from local +Y in double precision.
+        // Float dot products lose meaningful low bits when a link points almost
+        // straight down (dot ~= -1), which makes the resulting OBB axis drift
+        // away from the exact decoded IK endpoints.
+        double dx=delta.x/length,dy=delta.y/length,dz=delta.z/length;
+        double qx=dz,qz=-dx,qw=1.0+dy;
+        double quaternionLengthSquared=qx*qx+qz*qz+qw*qw;
+        if(quaternionLengthSquared<1.0e-24){
+            // The exact antiparallel case has no unique shortest-turn axis.
+            // Pick a deterministic half-turn around X, which maps +Y to -Y.
+            return new org.joml.Quaternionf(1,0,0,0);
+        }
+        double inverseLength=1.0/Math.sqrt(quaternionLengthSquared);
+        return new org.joml.Quaternionf(
+            (float)(qx*inverseLength),0,(float)(qz*inverseLength),
+            (float)(qw*inverseLength)).normalize();
     }
 
     private static double clamp(double value,double min,double max){

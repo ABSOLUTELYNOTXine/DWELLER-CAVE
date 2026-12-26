@@ -2097,6 +2097,28 @@ public final class BehaviorCheck {
                 Math.abs(folded.target().distanceTo(folded.joint())-1.1)<1.0e-6,
             "a target inside the chain's minimum span must clamp to the valid folded annulus");
 
+        net.minecraft.world.phys.Vec3 nearDownStart=
+            new net.minecraft.world.phys.Vec3(.23095703125,1.253173828125,-.104248046875);
+        net.minecraft.world.phys.Vec3 nearDownEnd=
+            new net.minecraft.world.phys.Vec3(.22509765625,.1513671875,-.102294921875);
+        org.joml.Quaternionf nearDownRotation=
+            AnatomyKinematics.orientationAlongY(nearDownStart,nearDownEnd,null);
+        org.joml.Vector3f nearDownAxis=nearDownRotation.transform(
+            new org.joml.Vector3f(0,1,0));
+        net.minecraft.world.phys.Vec3 expectedNearDown=
+            nearDownEnd.subtract(nearDownStart).normalize();
+        require(new net.minecraft.world.phys.Vec3(
+                nearDownAxis.x,nearDownAxis.y,nearDownAxis.z)
+                .distanceTo(expectedNearDown)<1.0e-6,
+            "near-antiparallel IK links must preserve their exact decoded longitudinal axis");
+
+        org.joml.Quaternionf invertedRotation=AnatomyKinematics.orientationAlongY(
+            net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(0,-1,0),null);
+        org.joml.Vector3f invertedAxis=invertedRotation.transform(new org.joml.Vector3f(0,1,0));
+        require(new net.minecraft.world.phys.Vec3(invertedAxis.x,invertedAxis.y,invertedAxis.z)
+                .distanceTo(new net.minecraft.world.phys.Vec3(0,-1,0))<1.0e-6,
+            "an exactly downward link must use a deterministic 180-degree orientation");
+
         boolean rejected=false;
         try{
             AnatomyKinematics.projectTwoBoneJoint(root,tip,pole,Double.NaN,lower);
