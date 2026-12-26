@@ -2181,8 +2181,8 @@ public final class Hunter extends Monster {
             return;
         }
         var trail=Encounter.of(level).trails.get(prey.getUUID());
-        var noise=trail==null?null:trail.sound;
-        if(noise!=null&&noise.time()>checkedNoise){
+        var noise=recent(trail,checkedNoise);
+        if(noise!=null){
             checkedNoise=noise.time();
             if(listenFor(noise)){
                 face(attention);
