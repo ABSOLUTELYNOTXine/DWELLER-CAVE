@@ -116,6 +116,13 @@ jobs:
             Remove-Item -LiteralPath $logPath -Force
           }
 
+          $configDirectory = Join-Path "run-client-check" "config"
+          New-Item -ItemType Directory -Force -Path $configDirectory | Out-Null
+          @(
+            'earlyWindowProvider = "none"'
+            'earlyWindowLogHelpMessage = false'
+          ) | Set-Content -LiteralPath (Join-Path $configDirectory "fml.toml")
+
           & .\gradlew.bat --no-daemon runClientCheck
           $gradleExitCode = $LASTEXITCODE
           if (-not (Test-Path -LiteralPath $resultPath)) {
