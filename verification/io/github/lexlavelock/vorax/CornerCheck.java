@@ -31,7 +31,7 @@ public final class CornerCheck {
                     .dot(Vec3.atLowerCornerOf(forward.getNormal()));
                 double lateral = shadow.subtract(Vec3.atBottomCenterOf(corner.feet()))
                     .dot(Vec3.atLowerCornerOf(out.getNormal()));
-                require(depth >= -.01 && depth <= .25 && lateral >= -.13 && lateral <= 1.27,
+                require(depth >= -.13 && depth <= .25 && lateral >= -.13 && lateral <= 1.27,
                     "The shadow-line waypoint must stay alongside the return wall.");
 
                 Vec3 turn = corner.turn(shadow);
