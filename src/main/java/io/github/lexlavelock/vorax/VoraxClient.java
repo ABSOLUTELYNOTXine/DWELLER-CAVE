@@ -706,7 +706,7 @@ final class Skin extends EntityRenderer<Hunter> {
         neck=neck.lerp(v(0,1.92-.59*slam+.52*m.draw,face-2.10+.33*slam-.33*m.draw),work*(1-m.slot));
         // Drive vertical throws from the legs. The free shoulder winds
         // against the loaded side, then crosses the hips on release.
-        if(cast>0&&down){
+        if(cast>0){
             float side=h.swingSide();
             float stretch=m.haul;
             hip=hip.lerp(v(-side*.094,1.29+.72*stretch,-.47+.19*stretch),cast);
