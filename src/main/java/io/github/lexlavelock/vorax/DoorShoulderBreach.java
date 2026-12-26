@@ -45,8 +45,10 @@ final class DoorShoulderBreach {
 
     static Plan find(ServerLevel level,Entity entity,BlockPos target){
         if(level==null||entity==null||target==null||!level.hasChunkAt(target))return null;
-        Vec3 from=entity.position().add(0,.43,0);
-        Vec3 to=Vec3.atCenterOf(target);
+        if(!(entity instanceof Hunter hunter))return null;
+        AnatomyPose pose=hunter.anatomyPose();
+        Vec3 from=pose.require(AnatomyRegion.MUZZLE).worldCenter();
+        Vec3 to=Vec3.atCenterOf(target).add(0,.8,0);
         if(from.distanceToSqr(to)<.04)return null;
         BlockHitResult hit=level.clip(new ClipContext(
             from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,entity));

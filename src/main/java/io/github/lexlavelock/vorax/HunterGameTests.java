@@ -1730,8 +1730,6 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 70)
-    @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
     public static void hunterPlansShoulderImpactOnlyForAlignedClosedWoodenDoors(GameTestHelper helper){
         for(int x=0;x<=12;x++)for(int z=1;z<=8;z++){
