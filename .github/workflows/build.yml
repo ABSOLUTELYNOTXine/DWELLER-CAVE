@@ -148,7 +148,7 @@ jobs:
           EOF
           xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX +render -noreset" \
             timeout 1200s env LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe ALSOFT_DRIVERS=null \
-            ./gradlew --no-daemon runClientCheck
+            bash ./gradlew --no-daemon runClientCheck
           test -f run-client-check/result.txt
           grep -Eq "TOTAL [0-9]+ passed, 0 failed" run-client-check/result.txt
 
