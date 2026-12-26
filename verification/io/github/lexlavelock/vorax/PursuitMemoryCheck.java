@@ -73,7 +73,7 @@ public final class PursuitMemoryCheck {
         require(m.workExit(22,new Vec3(20.5,.5,.5))!=null,
             "A new placed block records the visible side of the work face.");
         m.resume(30);
-        require(m.workExit(31,new BlockPos(20.5,.5,.5))==null,
+        require(m.workExit(31,new Vec3(20.5,.5,.5))==null,
             "Changing quarry clears the previous work direction.");
     }
 
