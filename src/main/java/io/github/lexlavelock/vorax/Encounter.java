@@ -85,7 +85,7 @@ public final class Encounter {
     }
     static void activity(VanillaGameEvent event){
         if(!(event.getCause() instanceof ServerPlayer p)||!(event.getLevel() instanceof ServerLevel l))return;
-        GameEvent type=event.getVanillaEvent();
+        var type=event.getVanillaEvent();
         int range;
         if(type==GameEvent.PROJECTILE_SHOOT||type==GameEvent.SPLASH)range=36;
         else if(type==GameEvent.CONTAINER_OPEN||type==GameEvent.CONTAINER_CLOSE
