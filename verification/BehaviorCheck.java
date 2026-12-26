@@ -1557,6 +1557,17 @@ public final class BehaviorCheck {
     }
     private static void checkHunterPerceptionExposure(){
         HunterPerception perception=new HunterPerception();
+        require(!perception.exposureReached(7004,0,15,2),
+            "A visual exposure beginning on entity tick zero must not recognize immediately.");
+        require(!perception.exposureReached(7004,1,15,2),
+            "A zero-tick exposure must preserve its original start on the next tick.");
+        require(perception.exposureReached(7004,2,15,2),
+            "A zero-tick exposure must recognize at its exact elapsed-tick boundary.");
+        require(!perception.exposureReached(7005,10,15,2),
+            "An independent exposure must begin at its own first observation.");
+        require(perception.exposureReached(7005,25,15,2),
+            "A sight gap exactly equal to the reset threshold must remain continuous.");
+
         require(!perception.exposureReached(7001,100,15,12),
             "A new visual exposure must begin at zero elapsed ticks.");
         require(!perception.exposureReached(7001,110,15,12),
