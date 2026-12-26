@@ -1850,10 +1850,18 @@ public final class Hunter extends Monster {
         return true;
     }
 
+    private boolean workingAtKnownLocation(ServerLevel level){
+        if(prey==null||lastKnown==null)return false;
+        var trail=Encounter.of(level).trails.get(prey.getUUID());
+        if(trail==null||trail.work==null)return false;
+        long age=level.getGameTime()-trail.work.time();
+        return age>=0&&age<=112&&trail.work.point().distanceToSqr(lastKnown)<49;
+    }
+
     private boolean considerMeal(ServerLevel level,double gap){
         if(!hungry()||tickCount<nextForage||tickCount<creepUntil||tickCount<postHiddenUntil
-            ||tickCount<withdrawUntil||nearWork()||opening()||block!=null||ambush!=null
-            ||corner!=null||blindCorner!=null||post!=null||crossing!=null||pacingPick
+            ||tickCount<withdrawUntil||workingAtKnownLocation(level)||opening()||block!=null||ambush!=null
+            ||corner!=null||blindCorner!=null||post!=null||crossing!=null
             ||provoked||!stable()||!upright()||gap<12||gap>26
             ||action()!=IDLE&&action()!=SNIFF
             ||watchFor-phaseAge<TAKE+RELEASE_MEAL+72)return false;
