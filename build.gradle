@@ -86,6 +86,7 @@ sourceSets {
 minecraft {
     runs {
         clientCheck {
+            merge runs.client, true
             client true
             taskName 'runClientCheck'
             workingDirectory project.file('run-client-check')
