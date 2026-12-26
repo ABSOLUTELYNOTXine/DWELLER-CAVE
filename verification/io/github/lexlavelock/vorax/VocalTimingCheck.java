@@ -23,6 +23,12 @@ public final class VocalTimingCheck {
         require(!schedule.start(32,Hunter.SHRIEK),"A shriek cannot cut the higher-priority breach call.");
         require(schedule.start(160,Hunter.GROWL),"A new cue is accepted after the active duration.");
 
+        VocalTiming echo=new VocalTiming();
+        echo.reserve(30,40);
+        require(!echo.start(69,Hunter.GROWL),"A reserved warning echo cannot be interrupted.");
+        require(!echo.start(69,Hunter.BREACH_CUE),"Even a higher priority call waits for the reserved echo.");
+        require(echo.start(70,Hunter.GROWL),"The voice slot reopens at the exact end of the reservation.");
+        
         VocalTiming tail=new VocalTiming();
         require(tail.start(10,Hunter.CHASE),"A new chase starts.");
         require(!tail.start(108,Hunter.GROWL),"A grunt cannot interrupt the committed first part of a chase.");

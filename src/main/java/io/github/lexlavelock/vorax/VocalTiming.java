@@ -53,10 +53,15 @@ final class VocalTiming {
         };
     }
 
-    private int end,commitment,priority,previous;
+    private int end,commitment,priority,previous,reservedUntil;
+
+    void reserve(int now,int remaining){
+        if(remaining>0)reservedUntil=Math.max(reservedUntil,now+remaining);
+    }
 
     boolean start(int now,int cue){
         if(contact(cue))return true;
+        if(now<reservedUntil)return false;
         int rank=cue==BREACH_CUE?4:shout(cue)?3:
             cue==GROWL||cue==ANGER||cue==SNARL?2:1;
         if(now<end){

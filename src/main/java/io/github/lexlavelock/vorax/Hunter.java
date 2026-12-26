@@ -277,6 +277,7 @@ public final class Hunter extends Monster {
     static final int CHASE=10,SCREAM=11,NEARBY=12,MUTTER=13,GROWLING=14,SNARL=15;
     private int lastWhisper,nearAt,voiceBusy;
     void waitForEcho(int remaining){
+        calls.reserve(tickCount,remaining);
         voiceBusy=Math.max(voiceBusy,tickCount+remaining);
         nextSense=Math.max(nextSense,voiceBusy);
     }

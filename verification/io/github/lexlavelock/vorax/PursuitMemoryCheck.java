@@ -70,7 +70,7 @@ public final class PursuitMemoryCheck {
         require(exit!=null&&exit.x>.99&&Math.abs(exit.z)<.001,
             "A short sequence of neighboring breaks records its observed direction.");
         m.change(21,new BlockPos(20,0,0),true,observer);
-        require(m.workExit(22,new BlockPos(20.5,.5,.5))!=null,
+        require(m.workExit(22,new Vec3(20.5,.5,.5))!=null,
             "A new placed block records the visible side of the work face.");
         m.resume(30);
         require(m.workExit(31,new BlockPos(20.5,.5,.5))==null,
