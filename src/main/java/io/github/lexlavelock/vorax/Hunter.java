@@ -26,14 +26,10 @@ public final class Hunter extends Monster {
     public static final int TALL=0,BENT=1,LOW=2,LOOM=3;
     public static final int IDLE=0,SWIPE=1,POUND=2,HOLD=3,RELEASE=4,SNIFF=5,LISTEN=6,ROARING=7;
     public static final int COIL=8,LEAP=9,LAND=10,BITE=11,SNAP=12,FEED=13;
-    public static final int HAMMER=14,REEL=15,MAUL=16;
-    static boolean isStrike(int move){return move==SWIPE||move==HAMMER||move==REEL||move==MAUL;}
-    static int windup(int move){
-        return switch(move){case HAMMER->18;case REEL->10;case MAUL->14;default->STRIKE;};
-    }
-    static int recovery(int move){
-        return switch(move){case HAMMER->20;case REEL->12;case MAUL->16;default->SWING-STRIKE;};
-    }
+    public static final int RAKE=14,REEL=15,MAUL=16;
+    static boolean isStrike(int move){return move==SWIPE||move==RAKE||move==REEL||move==MAUL;}
+    static int windup(int move){return switch(move){case RAKE->8;case REEL->7;case MAUL->8;default->STRIKE;};}
+    static int recovery(int move){return switch(move){case RAKE->8;case REEL->7;case MAUL->8;default->SWING-STRIKE;};}
     static final int TAKE=39, CHEW=22, RELEASE_MEAL=69;
     private Forage roaming;
     void beginRoam(){roaming=new Forage(this);lookAtPrey(false);}
@@ -159,7 +155,7 @@ public final class Hunter extends Monster {
             murmur(cue,switch(cue){case INHALE->33;case MOAN->62;case MUTTER->106;default->114;});
         }
     }
-    static final int BREATH_TICKS=16, STRIKE=11, SWING=24, LIFT=25, SLAM_LIFT=39;
+    static final int BREATH_TICKS=16, STRIKE=11, SWING=24, LIFT=25;
     static final int BLOWS=4, BEAT=21, DRAW=12, COIL_TIME=10;
     static final EntityDataAccessor<org.joml.Vector3f> CAST=SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.VECTOR3);
     private Impact.Cast choice;
@@ -174,8 +170,12 @@ public final class Hunter extends Monster {
     public org.joml.Vector3f cast(){return entityData.get(CAST);}
     private void cast(Vec3 velocity){entityData.set(CAST,velocity.toVector3f());}
     private ServerPlayer strikeTarget;
-    private Vec3 anchor,commitment;
-    private int stationary,lastStrike;
+    private Vec3 anchor,commitment,lastStrikeSample;
+    private int stationary,lastStrike,lastClaw;
+    private final double[] recedingGaps=new double[9];
+    private final int[] recedingTicks=new int[9];
+    private int recedingCursor,recedingCount;
+    private double recedingSpeed,stepLeft,hookPace;
     int captive(){return entityData.get(CAPTIVE);}
     private int hitAt,lastWalk=-20;
     private double momentum;
@@ -429,7 +429,8 @@ public final class Hunter extends Monster {
         openingTicks=observing=attackerUntil=0;
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
         blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;cornerHideNoiseAt=-1;cornerHideGap=0;
-        closeTicks=stationary=lastStrike=0;anchor=null;prey=p;
+        closeTicks=stationary=lastStrike=lastClaw=0;anchor=null;
+        resetRecedingSamples();prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
         visible=see(p);lookAtPrey(visible);
         if(phase()==Phase.HUNT||phase()==Phase.BANK)setTarget(visible&&!waitingForSight?p:null);
@@ -645,6 +646,34 @@ public final class Hunter extends Monster {
         prey=null;lastKnown=null;goal=ambush=null;hasSeen=visible=waitingForSight=false;
         act(IDLE,0);phaseAge=noPrey=lost=watchFor=0;
     }
+    private void resetRecedingSamples(){
+        recedingCursor=recedingCount=0;
+        recedingSpeed=0;
+    }
+
+    // Radial movement is sampled on the server. A nine-tick window filters
+    // sidesteps and isolated corrections before a chase hook is selected.
+    private void sampleReceding(){
+        if(!visible||phase()!=Phase.HUNT||!valid(prey)||prey.isInWater()){
+            resetRecedingSamples();
+            return;
+        }
+        double gap=position().distanceTo(prey.position());
+        if(recedingCount>0){
+            int newest=(recedingCursor+recedingGaps.length-1)%recedingGaps.length;
+            if(tickCount-recedingTicks[newest]>1)resetRecedingSamples();
+        }
+        recedingGaps[recedingCursor]=gap;
+        recedingTicks[recedingCursor]=tickCount;
+        recedingCursor=(recedingCursor+1)%recedingGaps.length;
+        recedingCount=Math.min(recedingCount+1,recedingGaps.length);
+        if(recedingCount>=2){
+            int oldest=(recedingCursor-recedingCount+recedingGaps.length)%recedingGaps.length;
+            int elapsed=tickCount-recedingTicks[oldest];
+            recedingSpeed=elapsed>0?(gap-recedingGaps[oldest])/elapsed:0;
+        }else recedingSpeed=0;
+    }
+
     protected void customServerAiStep(){
         ServerLevel l=(ServerLevel)level();
         intent=Vec3.ZERO;nextPullMark=0;phaseAge++;
@@ -723,6 +752,7 @@ public final class Hunter extends Monster {
         noPrey=0;
         double alert=Awareness.alert(this,prey);
         visible=recognizes(prey,alert);if(roaming==null)lookAtPrey(visible&&phase()!=Phase.RETREAT);if(!visible)closeTicks=0;
+        sampleReceding();
         // Track a patch of ground, not the velocity field of a remote player.
         // Small steps and turning in place still count as standing one's ground.
         if(!visible||phase()!=Phase.HUNT||prey.isInWater()||distanceToSqr(prey)>100){
@@ -2038,35 +2068,71 @@ public final class Hunter extends Monster {
         }
         if(!upright())return;
         if(closeTicks>=CLOSE_TICKS&&tickCount>=nextBite&&random.nextInt(100)<7&&windBite())return;
-        if(tickCount>=nextGrab&&side()==Direction.DOWN&&random.nextInt(100)<Vorax.GRABS.get()&&!Impact.busy(prey)&&lift(random.nextInt(Impact.Style.values().length))){
-            nextGrab=tickCount+190;return;
+        if(tickCount>=nextGrab&&side()==Direction.DOWN&&random.nextInt(100)<Vorax.GRABS.get()&&!Impact.busy(prey)){
+            boolean lowHealth=prey.getHealth()<=prey.getMaxHealth()*.30f;
+            boolean started=lowHealth&&random.nextBoolean()
+                ?windBite():lift(random.nextInt(Impact.Style.values().length));
+            nextGrab=tickCount+190;
+            if(started)return;
         }
         beginStrike(selectStrike());
     }
 
     private int selectStrike(){
-        // A planted target gives enough time for a committed high blow or a
-        // sideways bite. A runner is easier to catch with an extended hook.
         boolean planted=stationary>=7||hits>0&&tickCount<=hitUntil||prey.isBlocking();
-        if(prey.isBlocking()&&lastStrike!=HAMMER)return HAMMER;
-        int hammer=planted&&lastStrike!=HAMMER?5:0;
+        if(prey.isBlocking()&&lastStrike!=RAKE)return RAKE;
+        if(!planted&&lastStrike!=REEL&&recedingSpeed>.18)return REEL;
+        int rake=lastStrike==RAKE?0:planted?5:2;
         int bite=lastStrike==MAUL?0:planted?4:2;
         int hook=lastStrike==REEL?0:planted?2:4;
-        int rake=planted||lastStrike==SWIPE?0:4;
-        int pick=random.nextInt(hammer+bite+hook+rake);
-        if(pick<hammer)return HAMMER;
-        if(pick<hammer+bite)return MAUL;
-        return pick<hammer+bite+hook?REEL:SWIPE;
+        int swipe=lastStrike==SWIPE?0:4;
+        int pick=random.nextInt(rake+bite+hook+swipe);
+        if(pick<rake)return RAKE;
+        if(pick<rake+bite)return MAUL;
+        return pick<rake+bite+hook?REEL:SWIPE;
     }
     private void beginStrike(int move){
         lastStrike=move;
-        entityData.set(ARM,-swingSide());
-        strikeTarget=prey;commitment=prey.position();
+        if(move==SWIPE||move==RAKE){
+            lastClaw=lastClaw!=0?-lastClaw:random.nextBoolean()?1:-1;
+            entityData.set(ARM,lastClaw);
+        }else entityData.set(ARM,-swingSide());
+        setAim(move);
         int draw=windup(move),duration=draw+recovery(move);
         hitAt=tickCount+draw;
         entityData.set(STRIKE_TICK,(int)level().getGameTime()+draw);
         act(move,duration);attackAt=tickCount+duration+(move==REEL?3:9);
-        vocal(switch(move){case HAMMER->ANGER;case REEL->SNARL;case MAUL->SNATCH;default->GROWL;});
+        vocal(switch(move){case RAKE->ANGER;case REEL->SNARL;case MAUL->SNATCH;default->GROWL;});
+    }
+
+    private void setAim(int move){
+        strikeTarget=prey;commitment=lastStrikeSample=prey.position();
+        if(move==REEL){
+            hookPace=Mth.clamp(recedingSpeed+.04,.26,.345);
+            stepLeft=hookPace*(windup(REEL)-2);
+        }else stepLeft=switch(move){case RAKE->.64;case MAUL->1.64;default->1.52;};
+    }
+
+    private void followStrike(ServerPlayer p,int move){
+        int left=hitAt-tickCount;
+        int plant=move==RAKE?5:move==MAUL?4:3;
+        Vec3 here=p.position();
+        if(left>plant){
+            Vec3 drift=here.subtract(lastStrikeSample).multiply(1,0,1);
+            commitment=drift.lengthSqr()<=.36*.36&&move!=RAKE
+                ?here.add(drift.scale(Math.min(left-1,2))):here;
+            lastStrikeSample=here;
+        }
+        face(commitment);
+        if(!stable())return;
+        double spare=here.subtract(position()).horizontalDistance()-BUFFER;
+        if(spare<0){makeRoom();return;}
+        if(stepLeft<=0||left<=1||move==RAKE&&left<=plant)return;
+        Vec3 toward=commitment.subtract(position()).multiply(1,0,1);
+        if(toward.lengthSqr()<.0001)return;
+        double pace=switch(move){case RAKE->.13;case MAUL->.22;case REEL->hookPace;default->.26;};
+        double step=Math.min(Math.min(spare,toward.length()-BUFFER),Math.min(stepLeft,pace));
+        if(step>.002&&groundedStep(toward.normalize().scale(step)))stepLeft-=step;
     }
     private void advanceStrike(){
         if(!upright()){act(IDLE,0);strikeTarget=null;return;}
@@ -2080,45 +2146,37 @@ public final class Hunter extends Monster {
         int move=action();
         boolean exposed=sight&&p==prey&&getTarget()==p&&!p.isInWater();
         if(tickCount<hitAt){
-            // The shoulders commit first. The eyes can still follow a dodge.
-            if(exposed&&hitAt-tickCount>(move==HAMMER?9:move==MAUL?6:4))commitment=p.position();
-            face(commitment);
-            if(exposed&&stable())makeRoom();
+            if(exposed)followStrike(p,move);
+            else face(commitment);
             return;
         }
         strikeTarget=null; // Spend the attempt, including misses, exactly once.
         if(!exposed)return;
-        double reach=move==REEL?2.58:move==HAMMER?2.22:2.04;
-        double radius=move==HAMMER?.91:move==MAUL?1.03:1.42;
+        double reach=move==REEL?2.58:move==RAKE?2.22:2.04;
+        double radius=move==RAKE?.91:move==MAUL?1.03:1.42;
         Vec3 aim=p.position().add(0,Math.min(p.getEyeHeight(),move==REEL?.78:1.34),0);
         if(distanceToSqr(p)>reach*reach||p.position().subtract(commitment).horizontalDistanceSqr()>radius*radius||
             getViewVector(1).dot(p.position().subtract(position()).normalize())<-.05||
             !Encounter.clear(level(),getEyePosition(),aim,this))return;
         if(move==SWIPE){doHurtTarget(p);return;}
         DamageSource source=damageSources().mobAttack(this);
-        boolean shield=move==HAMMER&&p.isBlocking()&&p.isDamageSourceBlocked(source);
+        boolean shield=move==RAKE&&p.isBlocking()&&p.isDamageSourceBlocked(source);
         float power=(float)getAttributeValue(Attributes.ATTACK_DAMAGE);
-        boolean landed=p.hurt(source,power*(move==HAMMER?1.5f:move==MAUL?1.28f:1));
+        boolean landed=p.hurt(source,power*(move==RAKE?1.5f:move==MAUL?1.28f:1));
         if(shield&&p.isBlocking())p.disableShield();
         if(!landed&&!shield)return;
         if(!isSilent())level().playSound(null,aim.x,aim.y,aim.z,
-            move==MAUL?Vorax.BITE.get():move==HAMMER?Vorax.CRACK.get():Vorax.GRIP.get(),
-            SoundSource.HOSTILE,1.55f,move==REEL?.92f:.79f);
+            move==MAUL?Vorax.BITE.get():move==RAKE?Vorax.CRACK.get():Vorax.GRIP.get(),
+            SoundSource.HOSTILE,1.94f,move==REEL?1.06f:move==SWIPE?.95f:.79f);
         if(!landed||!p.isAlive())return;
         Vec3 away=p.position().subtract(position()).multiply(1,0,1);
         if(move==REEL){
-            // Pull short of our own collider. A successful hook sets up the
-            // next strike, but never teleports the player or locks movement.
             double pull=Mth.clamp((away.length()-BUFFER)*.32,0,.42)*(1-.6*p.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
-            if(pull>0){
-                p.setDeltaMovement(away.normalize().scale(-pull).add(0,.135,0));
-                p.hurtMarked=true;
-            }
+            if(pull>0){p.setDeltaMovement(away.normalize().scale(-pull).add(0,.135,0));p.hurtMarked=true;}
         }else if(move==MAUL){
-            p.knockback(1.24,-swingSide()*away.z,swingSide()*away.x);
-            p.hurtMarked=true;
+            p.knockback(1.24,-swingSide()*away.z,swingSide()*away.x);p.hurtMarked=true;
         }else{
-            p.knockback(.9,-away.x,-away.z);
+            p.knockback(.9,-away.x+.72*swingSide()*away.z,-away.z-.72*swingSide()*away.x);
             p.hurtMarked=true;
         }
     }
@@ -2127,22 +2185,21 @@ public final class Hunter extends Monster {
         Vec3 d=prey.position().subtract(position()).multiply(1,0,1).normalize();
         if(prey.position().subtract(position()).horizontalDistance()<BUFFER-.01||d.lengthSqr()<.5||Math.abs(prey.getY()-getY())>.5||!space(SIZE[TALL].makeBoundingBox(position())))return false;
         gripStart=prey.position();forward=d;
-        int sign=roll==Impact.Style.RIGHT.ordinal()?-1:roll==Impact.Style.LEFT.ordinal()?1:random.nextBoolean()?1:-1;
-        // Extend the grasp away from the snout before the body rises.
-        // Decline the pickup rather than shorten it against a wall.
         Vec3 base=position().add(d.scale(GRASP));
-        gripEnd=base.add(0,.82,0);
-        if(!space(prey.getBoundingBox().expandTowards(gripEnd.subtract(gripStart)))||!see(prey))return false;
-        choice=Impact.choose(prey,gripEnd,d,roll);
-        boolean slam=choice.style()==Impact.Style.SLAM;
-        if(slam){
-            for(double high:new double[]{2.16,1.88,1.46,1.14,1.0}){
-                Vec3 raised=base.add(0,high,0);
-                if(space(prey.getBoundingBox().expandTowards(raised.subtract(gripStart)))){gripEnd=raised;break;}
-            }
+        if(!see(prey))return false;
+        choice=null;
+        for(double rise:new double[]{1.10,.82}){
+            gripEnd=base.add(0,rise,0);
+            if(!space(prey.getBoundingBox().expandTowards(gripEnd.subtract(gripStart))))continue;
+            choice=Impact.choose(prey,gripEnd,d,roll);
+            if(choice!=null)break;
         }
+        if(choice==null)return false;
+        int sign=switch(choice.style()){
+            case RIGHT->-1;case LEFT->1;default->random.nextBoolean()?1:-1;
+        };
         entityData.set(ARM,sign);cast(choice.velocity());
-        heldFor=slam?SLAM_LIFT:LIFT;
+        heldFor=LIFT;
         entityData.set(STRIKE_TICK,(int)level().getGameTime()+heldFor);
         held=prey;heldTicks=0;act(HOLD,heldFor+1);Impact.stun(prey,heldFor+1);
         entityData.set(CAPTIVE,random.nextInt(100)<Vorax.FOCUS.get()?prey.getId():-1);
@@ -2155,9 +2212,16 @@ public final class Hunter extends Monster {
         p.resetFallDistance();p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(to.x,to.y,to.z,p.getYRot(),p.getXRot(),RelativeMovement.ROTATION);
     }
+    private void letGo(){
+        if(held!=null){
+            var effect=held.getEffect(Vorax.STUN);
+            if(effect!=null&&!effect.isAmbient()&&effect.getDuration()<=LIFT+1)held.removeEffect(Vorax.STUN);
+        }
+        lookAtPrey(false);held=null;choice=null;act(IDLE,0);attackAt=tickCount+18;
+    }
     private void hold(){
         if(!valid(held)||Impact.downed(held)||held.isPassenger()||held.isInWater()||distanceToSqr(held)>12||!see(held)){
-            lookAtPrey(false);held=null;act(IDLE,0);attackAt=tickCount+20;return;
+            letGo();return;
         }
         heldTicks++;
         face(position().add(forward));
@@ -2165,12 +2229,14 @@ public final class Hunter extends Monster {
         Vec3 p=gripStart.lerp(gripEnd,smooth((heldTicks-1)/7.))
             .with(Direction.Axis.Y,Mth.lerp(progress,gripStart.y,gripEnd.y));
         if(!space(held.getBoundingBox().expandTowards(p.subtract(held.position())))){
-            held=null;attackAt=tickCount+18;act(IDLE,0);return;
+            letGo();return;
         }
         carry(held,p);
         if(heldTicks>=heldFor){
-            act(RELEASE,16);vocal(THROW);attackAt=tickCount+58;
-            cast(Impact.throwPlayer(this,held,choice));held=null;choice=null;
+            Impact.Cast released=Impact.release(this,held,choice,forward);
+            if(released==null){letGo();return;}
+            cast(released.velocity());act(RELEASE,16);vocal(THROW);attackAt=tickCount+58;
+            held=null;choice=null;
         }
     }
 }

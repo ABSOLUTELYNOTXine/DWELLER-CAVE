@@ -357,7 +357,7 @@ public final class Check {
     Class<?> bounds=Class.forName("io.github.lexlavelock.vorax.Clearance");
     int samples=0;
     long start=(long)field(bounds,"overlaps");
-    for(int move:new int[]{Hunter.HAMMER,Hunter.REEL,Hunter.MAUL}){
+    for(int move:new int[]{Hunter.RAKE,Hunter.REEL,Hunter.MAUL}){
         int draw=(int)call(Hunter.class,"windup",move),recover=(int)call(Hunter.class,"recovery",move);
         for(int body:new int[]{Hunter.LOOM,Hunter.TALL})for(int side:new int[]{-1,1})for(float yaw:new float[]{-157,-50,0,36,110,180}){
             var actor=Vorax.TYPE.get().create(mc.level);
@@ -863,11 +863,11 @@ public final class Check {
     for(long seed=1;seed<1000;seed++){
         var rng=net.minecraft.util.RandomSource.create(seed);
         rng.nextInt(100);
-        if(rng.nextInt(5)==variant){
+        if(rng.nextInt(4)==variant){
             h.getRandom().setSeed(seed);
             call(h,"attack");
             String actual=String.valueOf(field(field(h,"choice"),"style"));
-            String expected=new String[]{"WALL","SLAM","ARC","LEFT","RIGHT"}[variant];
+            String expected=new String[]{"WALL","ARC","LEFT","RIGHT"}[variant];
             check(h.action()==Hunter.HOLD&&expected.equals(actual),"space permits "+expected+" selected "+actual);
             field(h,"attackAt",9999);return;
         }
@@ -1860,8 +1860,8 @@ public final class Check {
     case 32:{
         if(Boolean.getBoolean("vorax.feedTrial")){finish(null);break;}
         int which=(age-1)/51,dt=(age-1)%51;
-        int move=new int[]{Hunter.SWIPE,Hunter.REEL,Hunter.MAUL,Hunter.HAMMER}[which];
-        String name=new String[]{"swipe","hook","maul","hammer"}[which];
+        int move=new int[]{Hunter.SWIPE,Hunter.REEL,Hunter.MAUL,Hunter.RAKE}[which];
+        String name=new String[]{"swipe","hook","maul","rake"}[which];
         if(dt==0){
             if(which==0){clear();fill(-5,0,-6,5,4,8,Blocks.AIR);hall();}
             armor(true);p.setHealth(20);p.invulnerableTime=0;
@@ -1903,10 +1903,10 @@ public final class Check {
                 int id=(int)call(h,"selectStrike");moves.add(id);repeats|=last==id;
                 last=id;field(h,"lastStrike",id);
             }
-            check(!repeats&&moves.equals(Set.of(Hunter.REEL,Hunter.HAMMER,Hunter.MAUL)),"standing target 100 draws no swats or repeats "+moves);
+            check(!repeats&&moves.equals(Set.of(Hunter.SWIPE,Hunter.REEL,Hunter.RAKE,Hunter.MAUL)),"standing target 100 draws all four attacks without repeats "+moves);
             call(h,"attack");check(moves.contains(h.action()),"real attack chooses a special for stationary target "+h.action());
         }
-        if(dt==15&&n>0)call(h,"beginStrike",n==1?Hunter.HAMMER:Hunter.MAUL);
+        if(dt==15&&n>0)call(h,"beginStrike",n==1?Hunter.RAKE:Hunter.MAUL);
         if(dt==16&&n==0)teleport(.5,5.75,180,0);
         if(dt==28&&n==1)teleport(1.62,2.08,180,0);
         if(dt==25&&n==2)fill(0,0,1,0,4,1,Blocks.DEEPSLATE);
@@ -1924,8 +1924,8 @@ public final class Check {
         if(h!=null)meter(p,100);
         if(age==12){
             var options=Class.forName("io.github.lexlavelock.vorax.Impact$Style").getEnumConstants();
-            check(Arrays.toString(options).equals("[WALL, SLAM, ARC, LEFT, RIGHT]"),"only five throw directions "+Arrays.toString(options));
-            check((boolean)call(h,"lift",1)&&(int)call(h,"captive")==p.getId(),"slam picks only the lifted viewer");
+            check(Arrays.toString(options).equals("[WALL, ARC, LEFT, RIGHT]"),"four directional throw styles "+Arrays.toString(options));
+            check((boolean)call(h,"lift",1)&&(int)call(h,"captive")==p.getId(),"validated directional throw picks only the lifted viewer");
         }
         if(age>=13&&age<=48&&p.position().subtract(h.position()).horizontalDistance()<1.79)throw new AssertionError("crowded pickup");
         if(age==40)check(h.action()==Hunter.HOLD&&p.position().subtract(h.position()).horizontalDistance()>2.14&&p.getY()>Y+1.95,"raised grip stays at arm length, horizontal gap "+p.position().subtract(h.position()).horizontalDistance());
@@ -1950,8 +1950,8 @@ public final class Check {
         if(age==1){teleport(.5,1.98,180,0);p.setItemSlot(EquipmentSlot.OFFHAND,new ItemStack(Items.SHIELD));}
         if(age==8){spawn(0,Hunter.Phase.HUNT);field(h,"attackAt",9999);}
         if(age==16){
-            check(p.isBlocking()&&(int)call(h,"selectStrike")==Hunter.HAMMER,"raised shield draws an overhead smash");
-            call(h,"beginStrike",Hunter.HAMMER);field(h,"attackAt",9999);
+            check(p.isBlocking()&&(int)call(h,"selectStrike")==Hunter.RAKE,"raised shield draws an overhead smash");
+            call(h,"beginStrike",Hunter.RAKE);field(h,"attackAt",9999);
         }
         if(age==37)check(p.getHealth()==20&&p.getCooldowns().isOnCooldown(Items.SHIELD),"shield takes the hit and goes on cooldown");
         if(age==49){
