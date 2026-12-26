@@ -769,7 +769,10 @@ public final class Hunter extends Monster {
         }
         lastKnown=sound.point();drift=Vec3.ZERO;exit=null;
         checkExit=tickCount+20;heardAt=sound.time();lastEvidence=tickCount;
-        if(sound.edit())hearWork(sound);
+        if(sound.edit()){
+            if(sound.digging())workRhythm.breakHeard(sound.time(),sound.point());
+            hearWork(sound);
+        }
         if(phase()==Phase.HUNT){
             if(action()==LISTEN||action()==SNIFF)act(IDLE,0);
             nextSense=tickCount+38;
@@ -831,9 +834,8 @@ public final class Hunter extends Monster {
         if(trail==null||trail.work==null||!trail.work.digging())return;
         Encounter.Noise sound=trail.work;
         if(checkedBreak>=sound.time()||level.getGameTime()-sound.time()>3)return;
-        checkedBreak=sound.time();
         if(!audible(sound))return;
-        workRhythm.breakHeard(sound.time(),sound.point());
+        checkedBreak=sound.time();
         remember(sound);
     }
 
@@ -2074,22 +2076,26 @@ public final class Hunter extends Monster {
             }
         }
         if(corner==null&&post==null)eyeTicks=0;
+
+        // Consume fresh evidence before a missed mining beat can start its
+        // pause. Otherwise a strike arriving on that tick is processed late.
+        if(visible)noticeMining(level);
+        else if(tickCount%5==0){
+            var trail=Encounter.of(level).trails.get(prey.getUUID());
+            if(trail!=null){
+                Encounter.Noise clue=recent(trail,Math.max(heardAt,scentAt));
+                if(clue!=null)listenFor(clue);
+                else inspectWork(level,trail);
+            }
+        }
+        gap=position().distanceTo(lastKnown);
+
         if(watchCorner(gap))return;
         if(post!=null&&watchPost(gap))return;
         if(listenAtWork(gap))return;
         if(stopAtSilence(level,gap))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
-        }
-
-        if(tickCount%5==0){
-            var trail=Encounter.of(level).trails.get(prey.getUUID());
-            if(visible)noticeMining(level);
-            else if(trail!=null){
-                Encounter.Noise clue=recent(trail,Math.max(heardAt,scentAt));
-                if(clue!=null&&listenFor(clue))gap=position().distanceTo(lastKnown);
-                else if(inspectWork(level,trail))gap=position().distanceTo(lastKnown);
-            }
         }
         // In winding caves a fixed radius can keep both parties on
         // opposite sides of a wall. Approach the last clue until there
