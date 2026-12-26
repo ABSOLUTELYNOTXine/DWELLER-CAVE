@@ -86,8 +86,9 @@ sourceSets {
 minecraft {
     runs {
         clientCheck {
-            merge runs.client, true
+            parent runs.client
             client true
+            main 'cpw.mods.bootstraplauncher.BootstrapLauncher'
             taskName 'runClientCheck'
             workingDirectory project.file('run-client-check')
             property 'forge.logging.markers', 'REGISTRIES'
