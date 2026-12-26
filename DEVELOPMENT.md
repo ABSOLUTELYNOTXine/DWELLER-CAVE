@@ -60,6 +60,7 @@ The Gradle `check` task runs as part of `build`. The repository also includes a 
 
 - `checkAtlas` reads the skin from the finished JAR and checks coverage, tooth length, eye sockets and nail placement.
 - `checkPulls` compares tunnel movement with the planted wrist across 71,680 steps, including turns, different speeds and negative coordinates.
+- `checkSurfaceStates` verifies that route costs for the same `BlockPos` remain independent across all six support faces and across separate positions.
 - `checkSounds` checks the packaged event definitions, subtitle keys and sound files.
 
 Use `-Dvorax.pursuitTrial=true` for the pursuit, tunnel, ledge and encounter lifetime checks.

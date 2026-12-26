@@ -77,12 +77,34 @@ public final class Surface {
         return Math.max(x,z)+.414*Math.min(x,z)+Math.abs(a.getY()-b.getY());
     }
     private final PriorityQueue<Node> queue=new PriorityQueue<>();
-    private final Long2DoubleOpenHashMap costs=new Long2DoubleOpenHashMap();
+
+    /** Best-known route cost for each (block position, support face) state. */
+    static final class StateCosts {
+        private final Long2ObjectOpenHashMap<double[]> values=new Long2ObjectOpenHashMap<>();
+
+        double get(BlockPos pos,Direction face){
+            double[] byFace=values.get(pos.asLong());
+            return byFace==null?Double.POSITIVE_INFINITY:byFace[face.ordinal()];
+        }
+
+        void put(BlockPos pos,Direction face,double cost){
+            double[] byFace=values.get(pos.asLong());
+            if(byFace==null){
+                byFace=new double[DIR.length];
+                Arrays.fill(byFace,Double.POSITIVE_INFINITY);
+                values.put(pos.asLong(),byFace);
+            }
+            byFace[face.ordinal()]=cost;
+        }
+
+        void clear(){values.clear();}
+    }
+
+    private final StateCosts costs=new StateCosts();
     private BlockPos goal;
     private boolean spider;
     private void offer(Node from,BlockPos dest,BlockPos via,double dist){
         double g=from.cost+dist;
-        if(costs.get(dest.asLong())<=g)return;
         int mask=support(dest);
         if(mask==0)return;
         Direction side=face(mask,from.face,spider);
@@ -109,20 +131,20 @@ public final class Surface {
             if(from.from!=null&&from.face==side&&from.pos.getY()==dest.getY()&&
                 !from.pos.subtract(from.from.pos).equals(dest.subtract(from.pos)))g+=.09;
         }
-        if(g>=costs.get(dest.asLong()))return;
-        costs.put(dest.asLong(),g);
+        if(g>=costs.get(dest,side))return;
+        costs.put(dest,side,g);
         queue.add(new Node(dest,side,from,via,g,g+distance(dest,goal)*1.22));
     }
     public Route find(BlockPos start,BlockPos end,boolean preferCling,int budget){
         goal=end; spider=preferCling; expanded=0;
-        costs.clear(); costs.defaultReturnValue(Double.POSITIVE_INFINITY);queue.clear();
+        costs.clear();queue.clear();
         int mask=support(start);
         var best=new Node(start,mask==0?Direction.DOWN:face(mask,Direction.DOWN,spider),null,null,0,0);
-        queue.add(best); costs.put(start.asLong(),0);
+        queue.add(best); costs.put(start,best.face,0.0);
         double nearest=distance(start,goal);
         while(!queue.isEmpty()&&expanded<budget){
             Node a=queue.poll();BlockPos p=a.pos;
-            if(costs.get(p.asLong())<a.cost)continue;
+            if(costs.get(p,a.face)<a.cost)continue;
             expanded++;
             double d=distance(p,goal);
             if(d<nearest||d==nearest&&a.cost<best.cost){nearest=d;best=a;}

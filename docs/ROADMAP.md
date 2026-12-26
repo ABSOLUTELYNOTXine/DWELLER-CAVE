@@ -15,6 +15,7 @@ This roadmap distinguishes completed repository preparation from features that s
 
 - [x] Run the Windows Gradle build with JDK 21 (CI #21, HEAD `42e85bc`).
 - [x] Run `checkAtlas`, `checkPulls`, and `checkSounds` through `build` (CI #21: atlas checks passed, 448 tunnel cases / 71,680 pull steps passed, 23 sound events and 35 clips validated).
+- [x] Key surface-route costs by both block position and attachment face. `checkSurfaceStates` verifies independent costs for all six faces and multiple positions.
 - [ ] Run the registry and pursuit trials described in `DEVELOPMENT.md`.
 - [ ] Test a disposable single-player world and a dedicated-server / multiplayer world.
 - [ ] Capture current behavior for stalking, sound tracking, wall / ceiling traversal, attacks, grabs, feeding, and remains.
