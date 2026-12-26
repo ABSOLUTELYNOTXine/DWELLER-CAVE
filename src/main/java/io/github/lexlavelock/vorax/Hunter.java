@@ -880,6 +880,7 @@ public final class Hunter extends Monster {
             if(mark.time()<=Math.max(scentAt,heardAt)||level().getGameTime()-mark.time()>20L*Vorax.MEMORY.get())break;
             if(position().distanceToSqr(mark.point())>36||
                 !Encounter.clear(level(),position().add(0,.26,0),mark.point().add(0,.26,0),this))continue;
+            habits.hear(mark.point(),mark.time());
             attention=lastKnown=mark.point();drift=Vec3.ZERO;scentAt=mark.time();
             lastEvidence=tickCount;exit=null;checkExit=tickCount+18;clearPath();
             return true;
@@ -1116,7 +1117,9 @@ public final class Hunter extends Monster {
         if(visible){
             habits.observe(tickCount,prey.position(),prey.getLookAngle(),position());
             if(prey.isSprinting())habits.alarm(tickCount);
-            if(habits.turned(tickCount))nextPlan=0;
+            if(habits.turned(tickCount)){
+                nextPlan=0;interceptGoal=null;interceptUntil=0;
+            }
         }
         sampleReceding();
         // Track a patch of ground, not the velocity field of a remote player.

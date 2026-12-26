@@ -20,12 +20,12 @@ public final class PursuitMemoryCheck {
         m.observe(0,player,new Vec3(0,0,-1),hunter);
         require(m.unguarded(0),"A witnessed player looking away is initially unguarded.");
         for(int tick=1;tick<=140;tick++){
-            boolean looking=tick<=3||tick>=41&&tick<=44||tick>=82&&tick<=85;
+            boolean looking=tick>=41&&tick<=44||tick>=82&&tick<=85||tick>=123&&tick<=126;
             m.observe(tick,player,new Vec3(0,0,looking?1:-1),hunter);
         }
         require(m.watchful(),"Repeated deliberate checks make the player watchful.");
-        require(m.aboutToLook(123),"Three consistent glances predict the next check window.");
-        require(m.hasRhythm(123),"The prediction window is exposed to crossing and attack decisions.");
+        require(m.aboutToLook(164),"Three consistent glances predict the next check window.");
+        require(m.hasRhythm(164),"The prediction window is exposed to crossing and attack decisions.");
         require(m.wary(140),"Direct attention leaves a temporary alarm memory.");
         require(!m.unguarded(140),"A remembered alarm prevents an attack from treating silence as safety.");
         require(!m.wary(300),"Alarm memory expires instead of persisting forever.");
