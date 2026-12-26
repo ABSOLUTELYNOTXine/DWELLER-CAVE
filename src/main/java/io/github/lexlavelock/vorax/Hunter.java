@@ -1605,7 +1605,7 @@ public final class Hunter extends Monster {
                 attention=lastKnown;entityData.set(EAR,orbit);act(LISTEN,19);
                 listenAcross=tickCount+19;
             }else{
-                pauseUntil=tickCount+29+random.nextInt(30);
+                nextChoice=nextCover=tickCount+29+random.nextInt(30);
             }
             return true;
         }
