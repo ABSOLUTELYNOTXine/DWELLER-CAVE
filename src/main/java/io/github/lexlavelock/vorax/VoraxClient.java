@@ -70,6 +70,7 @@ final class Skin extends EntityRenderer<Hunter> {
         float sprint,walking,armPace,shiver,echo;
         final HeadMotion head=new HeadMotion();
         final ClimbPose climb=new ClimbPose();
+        final RestPose rest;
         double rawLevel,renderLevel;
         float stepWeight;
         float catchWall,peek,snapOpen,snapDrive,stare,cant,tilt,unwind,shift,breathing,biteEye=1.62f;
@@ -78,6 +79,7 @@ final class Skin extends EntityRenderer<Hunter> {
         final float tempo,offset,restSide;
         Motion(Hunter hunter){
             rhythm=new java.util.SplittableRandom(hunter.getUUID().getLeastSignificantBits());
+            rest=new RestPose(hunter.getUUID().getMostSignificantBits());
             tempo=.81f+.38f*rhythm.nextFloat();
             offset=6.28f*rhythm.nextFloat();
             restSide=rhythm.nextBoolean()?1:-1;
@@ -513,6 +515,10 @@ final class Skin extends EntityRenderer<Hunter> {
             m.jerk+=h.rimLead()*(.67f*flinch(age-5)-flinch(age-11)+.53f*flinch(age-20));
         }
         m.shift=.71f*sin(beat*.047)+.29f*sin(beat*.093+1.3);
+        boolean free=h.action()==Hunter.IDLE&&h.side()==Direction.DOWN&&h.onGround()
+            &&h.mantleAge()<0&&h.gazeId()<0&&h.peekSide()==0&&h.entry()==0
+            &&!h.bracing()&&h.deathTime==0;
+        m.rest.update(dt,free,m.loom*(1-m.move)*(1-Math.abs(m.catchWall))*(1-m.work));
         // Pick a point, settle, then unwind. A visible hunt target overrides the search.
         if(t>=m.searchAt){
             var random=m.rhythm;
@@ -556,6 +562,11 @@ final class Skin extends EntityRenderer<Hunter> {
         float tilt=Mth.lerp(m.hear,(m.sight==null?m.cant*interest*(1-.72f*m.move):.045f*m.shift)+.095f*m.turn,
             .86f*h.listenSide());
         tilt=Mth.lerp(Stride.ease(m.stare),tilt,m.restSide*(.34f+.037f*m.shift+.19f*Stride.ease((m.stareTime-30)/19)*Stride.ease((69-m.stareTime)/8)));
+        if(m.sight==null){
+            tilt+=m.rest.ear*(1-.75f*m.stare)*(1-m.hear);
+            yaw=Mth.lerp(m.rest.focus,yaw,.53f*m.rest.ear);
+            pitch+=m.rest.bow;
+        }
         m.tilt=Mth.lerp(damp(dt,.24f),m.tilt,tilt);
         m.pan=Mth.lerp(damp(dt,.34f),m.pan,focus*(yaw+.33f*m.turn));
         m.nod=Mth.lerp(damp(dt,.23f),m.nod,pitch*focus);
@@ -688,19 +699,21 @@ final class Skin extends EntityRenderer<Hunter> {
             +.156*charge*m.release.x-.085*m.haul*h.swingSide();
         double rest=u*(1-run)*(1-m.bite)*(1-cast),lean=(.071*m.shift+.019*m.breathing)*rest;
         double idle=rest*(1-work)*(1-wind);
-        roll+=.052*idle*m.shift;
+        RestPose still=m.rest;
+        sink+=still.sink;
+        roll+=.052*idle*m.shift+.075*still.shoulder;
         double recoil=(.061*sin(2*s-.6)-.092*m.load)*run-.24*wind*(1-cut)-.15*m.haul+.28*charge;
         double torque=m.twist+m.strike+.215*run*sin(s-.54)+.28*m.haul*h.swingSide()-.61*charge*m.release.x;
-        torque+=idle*(.097*m.shift-.043*m.breathing);
-        Vec3 hip=v(-roll*.55-.058*rest*m.restSide-.07*torque+.43*lean,
+        torque+=idle*(.097*m.shift-.043*m.breathing)+still.twist;
+        Vec3 hip=v(-roll*.55-.058*rest*m.restSide-.07*torque+.43*lean+still.weight,
             1.49*u+.74*rise+.91*b+.63*c+.47*extended-.58*sink-.134*u*run+.07*m.air,
-            -.22*u-.43*b-.635*c-.09*hit-.14*m.air);
-        Vec3 neck=v(roll+.054*rest*m.restSide+lean+.13*torque,
+            -.22*u-.43*b-.635*c-.09*hit-.14*m.air-.29*still.reach);
+        Vec3 neck=v(roll+.054*rest*m.restSide+lean+.13*torque+.55*still.weight,
             2.18*u+.95*rise+1.28*b+.672*c+.715*extended+.04*m.breathing+.043*m.voice-sink
-            +u*(.09*scream-.26*sniff+.083*breath-.27*run)+.058*m.grade+.09*m.air
-            -.22*Stride.ease(m.lowerHead)-.12*Stride.ease(m.overhead),
+            +u*(.09*scream-.26*sniff+.083f*breath-.27f*run)+.058*m.grade+.09*m.air
+            -.22f*Stride.ease(m.lowerHead)-.12f*Stride.ease(m.overhead),
             .178*u+.26*b+.37*c+.13*sniff-.10*scream+.268*run*u-.17*hit+.19*m.air
-            +recoil+.48*wind*cut+.27*m.carry+.16*Stride.ease(m.lowerHead));
+            +recoil+.48*wind*cut+.27*m.carry+.16*Stride.ease(m.lowerHead)+.27*still.reach);
         // The pelvis trails on steps. Rotate the spine toward the new
         // tread, maintaining its length even in a one-block passage.
         // Reach on one side while the opposite hip drives the body. The
@@ -1568,6 +1581,13 @@ final class Skin extends EntityRenderer<Hunter> {
             .554*u+.32*m.loom+.395*b+.22*c+idle*(.147*curl+.057*sign*m.restSide+.045*m.breathing)+m.move*(.17+.16*lift),
             .272+.068*b-(.43-.30*m.walking)*swing+idle*(.181*pendulum-.109*sign*m.restSide+.12*curl+.112*sign*m.jerk)+.11*m.turn);
         hanging=hanging.add(-.215*m.bank-.105*m.counter,-.084*Math.abs(m.bank),-.32*m.surge);
+        RestPose still=m.rest;
+        if(still.hand>0){
+            boolean raised=sign==still.side;
+            hanging=hanging.add(sign*(raised?.13:.045)*still.hand+.45*still.weight,
+                (raised?.54:-.13)*still.hand-.45*still.sink,
+                (raised?.43:-.18)*still.hand+still.reach);
+        }
         float drive=m.sprint;
         // The higher wrist alternates slowly. Keep the same foot phase
         // through acceleration and let measured travel open up the arc.
