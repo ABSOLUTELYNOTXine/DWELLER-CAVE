@@ -1892,10 +1892,10 @@ public final class HunterGameTests {
             net.minecraft.world.level.block.DoorBlock.HALF,
             net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         BlockPos absoluteDoor=helper.absolutePos(door);
-        BlockPos westDoorApproach=helper.absolutePos(new BlockPos(5,2,4));
-        int sideSupport=new Surface(level).support(westDoorApproach);
+        BlockPos westPaneApproach=helper.absolutePos(new BlockPos(5,2,3));
+        int sideSupport=new Surface(level).support(westPaneApproach);
         require((sideSupport&(1<<Direction.EAST.ordinal()))==0,
-            "Glass-pane enclosure must not provide an east-facing wall attachment for a Surface detour.");
+            "The glass pane beside the door must not provide an east-facing wall attachment for a Surface detour.");
 
         Surface.Route sealedRoute=new Surface(level).find(
             hunter.blockPosition(),prey.blockPosition(),false,512);
