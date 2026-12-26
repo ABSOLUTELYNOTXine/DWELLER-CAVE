@@ -141,7 +141,7 @@ The earlier multipart prototype was superseded and removed. Current verification
 
 - [ ] Validate client ray selection and the full networked `Player.attack` path on a real remote client.
 - [x] Keep one root damage entity with 19 independent anatomical region hitboxes; restrict hard block collision to the four separate head regions and keep the soft body non-blocking.
-- [ ] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation.
+- [x] Keep soft neck and torso constraints from becoming rigid blockers for players or navigation. The vanilla root is non-collidable/non-pushable; movement and posture fit use head OBBs only. `hunterWorldColliderIgnoresSoftTorso` and the paired soft-body/head-obstacle posture assertions pass in Forge GameTests.
 - [ ] Test every posture, turn, wall contact, ceiling contact, and transition.
 
 ## 6. Open-gap jump
@@ -159,7 +159,7 @@ The earlier multipart prototype was superseded and removed. Current verification
 
 ## 7. Audio and presentation
 
-- [ ] Trace every sound cue to its gameplay emitter.
+- [x] Trace every sound cue to its gameplay emitter. `checkSoundTiming` maps `Vorax` registration aliases to actual sound IDs (including `CRACK` → `blow`) and verifies gameplay-source references for all 23 sound events; CI #654 passed.
 - [x] Validate each packaged voice OGG against its 20 Hz jaw envelope: all 31 voice clips match within one tick, and four non-vocal effects correctly have no envelope (CI #791 / #805).
 - [x] Normalize Minecraft sound resource paths before jaw-envelope lookup, and verify bare, sounds/clip and packaged .ogg paths resolve to the same envelope (CI #102).
 - [ ] Verify perceived playback direction, attack-impact alignment, cue overlap, client tick offset, volume and distance attenuation in a live client and multiplayer session.
@@ -167,7 +167,7 @@ The earlier multipart prototype was superseded and removed. Current verification
 - [ ] Remove redundant events only after updating subtitles, jaw envelopes, and verification.
 - [ ] Resolve redistribution rights for all bundled recordings or replace clips that cannot be cleared.
 - [ ] Validate levels, overlap, cooldowns, distance attenuation, and multiplayer playback.
-- [ ] Keep camera tremor and other accessibility-sensitive presentation configurable.
+- [x] Keep camera tremor and other accessibility-sensitive presentation configurable. `Tremor.apply` scales voice/impact shake by Minecraft `screenEffectScale` and exits when it is zero; debris also honors `ParticleStatus` including minimal/decreased settings.
 
 ## 8. Identity and release migration
 
