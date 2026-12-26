@@ -71,4 +71,4 @@ These remain subject to the Pixabay Content License cited in `SOUND-CREDITS.txt`
 
 ## Release rule
 
-Every new audio, image, animation, model, texture, font, or other non-code asset must have a recorded source, creator, license, and required attribution before it is merged. If redistribution permission is unclear, do not include the asset in a public release. Never use the root MIT license as a substitute for checking asset provenance.
+Every new audio, image, animation, model, texture, font, or other non-code asset must have a recorded source, creator, license, and required attribution before it is merged. If redistribution permission is unclear, do not include the asset in a public release. Never use the root MIT license as a substitute for checking asset provenance. The GitHub Actions JAR upload is disabled by default and requires the repository variable `SOUND_ASSET_REDISTRIBUTION_CLEARED=true` after written permission is recorded or all restricted clips have been replaced and re-licensed. This gate does not retroactively clear the copies already present in the public source tree.

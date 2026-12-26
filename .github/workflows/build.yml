@@ -111,7 +111,14 @@ jobs:
           $hash = (Get-FileHash $jar.FullName -Algorithm SHA256).Hash
           "SHA-256: $($jar.Name) $hash" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Explain audio redistribution gate
+        if: vars.SOUND_ASSET_REDISTRIBUTION_CLEARED != 'true'
+        shell: pwsh
+        run: |
+          "JAR upload skipped. The bundled Schizo Cave Dweller recordings are not cleared for redistribution. Set repository variable SOUND_ASSET_REDISTRIBUTION_CLEARED=true only after written permission is recorded or every restricted clip has been replaced and its license verified." >> $env:GITHUB_STEP_SUMMARY
+
       - name: Upload Forge 1.20.1 mod JAR
+        if: vars.SOUND_ASSET_REDISTRIBUTION_CLEARED == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: dweller-cave-forge-1.20.1
