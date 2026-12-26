@@ -427,10 +427,10 @@ public final class HunterGameTests {
         boolean[] started={false},sawJump={false},sawLanding={false};
         boolean[] throwWhileAirborne={false},prematureExit={false},landedOnBlock={false};
         StringBuilder startDiagnostics=new StringBuilder();
-        double startY=hunter.getY();
+        double[] startY={Double.NaN};
         BlockPos farPlatformCell=helper.absolutePos(new BlockPos(farStart,2,6));
         double farPlatformX=farPlatformCell.getX();
-        double[] highestY={startY},furthestX={hunter.getX()};
+        double[] highestY={Double.NEGATIVE_INFINITY},furthestX={hunter.getX()};
         StringBuilder trace=new StringBuilder();
 
         helper.onEachTick(()->{
@@ -440,6 +440,9 @@ public final class HunterGameTests {
                     hunter.setYRot(-90);
                     hunter.setYHeadRot(-90);
                     hunter.setOnGround(true);
+                    if(!hunter.hasSupportAtAnchor()||!hunter.onGround())return;
+                    startY[0]=hunter.getY();
+                    highestY[0]=startY[0];
                     if(startDiagnostics.length()==0){
                         boolean supported=hunter.hasSupportAtAnchor();
                         boolean aligned=hunter.headAlignedForJump(Vec3.atCenterOf(destination));
@@ -492,7 +495,7 @@ public final class HunterGameTests {
         });
 
         helper.runAtTickTime(48,()->{
-            String state="gapWidth="+gapWidth+" position="+hunter.position()+" highestY="+highestY[0]+
+            String state="gapWidth="+gapWidth+" startY="+startY[0]+" position="+hunter.position()+" highestY="+highestY[0]+
                 " farPlatform="+farPlatformCell+" farPlatformX="+farPlatformX+
                 " clearancePastPlatform="+(furthestX[0]-farPlatformX)+
                 " furthestX="+furthestX[0]+" sawJump="+sawJump[0]+
@@ -501,7 +504,7 @@ public final class HunterGameTests {
                 " action="+hunter.action()+" trace="+trace;
             require(started[0]&&sawJump[0],"The controller never entered OBSTACLE_JUMP over the "+gapWidth+"-block gap: "+state+
                 " startDiagnostics="+startDiagnostics);
-            require(highestY[0]>startY+.40,
+            require(highestY[0]>startY[0]+.40,
                 "The Hunter did not gain height over the unsupported "+gapWidth+"-block gap: "+state);
             require(furthestX[0]>farPlatformX+.45,
                 "The head collider did not clear the far platform edge: "+state);
@@ -511,7 +514,7 @@ public final class HunterGameTests {
                 "The throw state may end only after actual landing support: "+state);
             require(hunter.getX()>farPlatformX+.45,
                 "The Hunter must finish on the far platform: "+state);
-            require(Math.abs(hunter.getY()-startY)<.22,
+            require(Math.abs(hunter.getY()-startY[0])<.22,
                 "The Hunter did not settle at the landing surface height: "+state);
             LOGGER.info("VORAX_GAMETEST_PASS: hunterExecutesGapJumpAcross"+gapWidth+"BlockGap");
             helper.succeed();

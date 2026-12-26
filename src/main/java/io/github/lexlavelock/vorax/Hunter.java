@@ -1650,7 +1650,7 @@ public final class Hunter extends Monster {
         if(!visible&&tickCount%5==0)listen(l);
         goal=ambush!=null?ambush:BlockPos.containing(lastKnown.add(visible?Vec3.ZERO:drift.scale(Math.min(lost,7))));
         if(tickCount%4==0)openTraversalBlock(l);
-        if(!visible&&!connected&&block==null&&shoulderBreach==null&&
+        if(!visible&&block==null&&shoulderBreach==null&&
                 tickCount>=nextShoulderAttempt&&tickCount%4==0&&tryStartShoulderBreach(l))return;
         if(!visible||!connected){
             if((glassPlan!=null||block!=null||tickCount%4==0)&&glassBreach(l))return;
@@ -3123,7 +3123,7 @@ public final class Hunter extends Monster {
         if(phase()!=Phase.HUNT||visible||prey==null||!valid(prey)||
             prey.isInWater()||action()!=IDLE||block!=null||!stable()||!upright()||
             held!=null||biteTarget!=null||obstacleJump!=null||jump!=null||
-            goal==null||connected&&edge!=null)return false;
+            goal==null)return false;
         if(!mobGriefing(level))return false;
         DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(level,this,goal);
         if(plan==null||!breakable(level,plan.door(),level.getBlockState(plan.door())))return false;
