@@ -1730,7 +1730,8 @@ public final class HunterGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty",
+        batch = "vorax.shoulder", timeoutTicks = 80)
     public static void hunterPlansShoulderImpactOnlyForAlignedClosedWoodenDoors(GameTestHelper helper){
         for(int x=0;x<=12;x++)for(int z=1;z<=8;z++){
             helper.setBlock(new BlockPos(x,1,z),Blocks.STONE.defaultBlockState());
@@ -1754,6 +1755,7 @@ public final class HunterGameTests {
         hunter.setNoAi(true);
         hunter.setYRot(-90);
         helper.runAtTickTime(2,()->{
+          try{
             var level=helper.getLevel();
             Vec3 muzzle=hunter.anatomyPose().require(AnatomyRegion.MUZZLE).worldCenter();
             Vec3 rayTarget=DoorShoulderBreach.aimPoint(absoluteTarget);
@@ -1761,9 +1763,16 @@ public final class HunterGameTests {
                 muzzle,rayTarget,net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));
             DoorShoulderBreach.Plan plan=DoorShoulderBreach.find(level,hunter,absoluteTarget);
-            String rayTrace="muzzle="+muzzle+", target="+rayTarget+", ray="+ray.getType()+
-                ", hit="+ray.getBlockPos()+", face="+ray.getDirection()+
-                ", expectedDoor="+absoluteDoor+", doorState="+level.getBlockState(absoluteDoor);
+            Vec3 rayForward=Vec3.atLowerCornerOf(ray.getDirection().getOpposite().getNormal());
+            Vec3 rayDelta=ray.getLocation().subtract(hunter.position()).multiply(1,0,1);
+            double rayRunUp=rayDelta.dot(rayForward);
+            double rayLateral=rayDelta.subtract(rayForward.scale(rayRunUp)).horizontalDistance();
+            String rayTrace="muzzle="+muzzle+", root="+hunter.position()+", target="+rayTarget+
+                ", ray="+ray.getType()+", hit="+ray.getBlockPos()+", hitPoint="+ray.getLocation()+
+                ", face="+ray.getDirection()+", runUp="+rayRunUp+", lateral="+rayLateral+
+                ", runUpValid="+DoorShoulderBreach.runUpValid(rayRunUp,rayLateral)+
+                ", expectedDoor="+absoluteDoor+", doorState="+level.getBlockState(absoluteDoor)+
+                ", hitState="+level.getBlockState(ray.getBlockPos());
             require(plan!=null&&plan.door().equals(absoluteDoor)&&
                 plan.direction().distanceTo(new Vec3(1,0,0))<1.0e-6&&
                 DoorShoulderBreach.runUpValid(plan.runUp(),0),
@@ -1813,6 +1822,9 @@ public final class HunterGameTests {
 
             LOGGER.info("VORAX_GAMETEST_PASS: hunterPlansShoulderImpactOnlyForAlignedClosedWoodenDoors");
             helper.succeed();
+          }finally{
+            hunter.discard();
+          }
         });
     }
 
