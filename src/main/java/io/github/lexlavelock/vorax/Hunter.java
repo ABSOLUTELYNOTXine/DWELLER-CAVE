@@ -447,7 +447,7 @@ public final class Hunter extends Monster {
         eyeTicks=lookAway=creepUntil=hits=0;provoked=false;orbit=random.nextBoolean()?1:-1;
         blindCorner=null;cornerRetreatStart=null;cornerBurstAt=0;cornerHideNoiseAt=-1;cornerHideGap=0;
         releasePost();postHiddenUntil=0;
-        dropCrossing();nextCrossing=0;
+        dropCrossing();nextCrossing=0;crossingSound=-1;
         closeTicks=stationary=lastStrike=lastClaw=0;anchor=null;
         resetRecedingSamples();prey=p;
         // Stalking is private. Register aggression with other mods only on pursuit.
@@ -1535,7 +1535,7 @@ public final class Hunter extends Monster {
     }
     private void dropCrossing(){
         crossing=null;crossingFrom=null;crossUntil=stillUntil=crossWait=listenAcross=0;
-        crossingSound=-1;emerging=false;
+        emerging=false;
         if(action()==LISTEN)act(IDLE,0);
         clearPath();goal=null;connected=false;
         nextChoice=tickCount+5;
@@ -1556,9 +1556,10 @@ public final class Hunter extends Monster {
             double gaze=prey.getLookAngle().dot(position().subtract(prey.position()).normalize());
             if(!visible||caught||tickCount<nextCrossing||gap<12.65||gap>19.75
                 ||corner!=null||blindCorner!=null||post!=null||roaming!=null||closing||exit!=null
-                ||block!=null||ambush!=null||!stable()||!upright()||action()!=IDLE
+                ||block!=null||ambush!=null||provoked||!stable()||!upright()||action()!=IDLE
                 ||Wading.swimming(prey)||gaze>-.20||tickCount<nextChoice
-                ||observing<65||openingTicks>18||tickCount<withdrawUntil)return false;
+                ||(observing<65&&openingTicks<8&&tickCount>=creepUntil)
+                ||openingTicks>18||tickCount<withdrawUntil)return false;
             crossing=Corner.crossing(this,new Surface(level),prey.getEyePosition(),
                 prey.getLookAngle(),prey.getDeltaMovement(),orbit);
             if(crossing==null)return false;
@@ -1636,7 +1637,10 @@ public final class Hunter extends Monster {
             if(!springAtPrey())challenge();
             return;
         }
-        if(provoked||tickCount>=postHiddenUntil&&readyToHunt(gap)){challenge();return;}
+        if(provoked){challenge();return;}
+        boolean caught=eyeContact(gap)&&stable();
+        if(passBehind(level,gap,caught))return;
+        if(tickCount>=postHiddenUntil&&readyToHunt(gap)){challenge();return;}
         if(post!=null&&post.hanging()&&duckAt!=0&&tickCount<postHiddenUntil){
             if(tickCount%8==0&&!post.intact(this)){leavePost();postHiddenUntil=tickCount+20;return;}
             if(heardAt>=level().getGameTime()-5&&position().distanceTo(lastKnown)<6.7){
@@ -1657,7 +1661,6 @@ public final class Hunter extends Monster {
         }
         // Eye contact preempts sniffing, changing cover and retreating.
         // The normal six-block warning distance still takes priority.
-        boolean caught=eyeContact(gap)&&stable();
         if(caught&&upright()&&stares<2&&tickCount>=nextStare&&
             (corner==null&&post==null||corner!=null&&(exposeAt==0||peekSide()!=0&&tickCount>=exposeAt+13))){
             if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
@@ -1672,7 +1675,6 @@ public final class Hunter extends Monster {
         if(corner==null&&post==null)eyeTicks=0;
         if(watchCorner(gap))return;
         if(post!=null&&watchPost(gap))return;
-        if(passBehind(level,gap,caught))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
         }

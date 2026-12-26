@@ -86,7 +86,7 @@ public final class Surface {
         return next;
     }
 
-    Route alongGround(ArrayDeque<BlockPos> cells){
+    static Route alongGround(ArrayDeque<BlockPos> cells){
         if(cells==null||cells.size()<2)return new Route(new ArrayDeque<>(),false,0,0);
         var iterator=cells.iterator();
         BlockPos previous=iterator.next();
