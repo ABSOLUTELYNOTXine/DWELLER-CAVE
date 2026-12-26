@@ -101,7 +101,7 @@ The GameTest workflow requires fresh log markers from the Forge server before ch
 
 The base AI review and remaining decisions are tracked in docs/AI-BEHAVIOR-AUDIT.md. Sound timing verification proves OGG duration and jaw-envelope alignment, not audible playback direction or live impact synchronization. All 35 OGG files and sounds.json are byte-identical to the original branch; the Forge port updates Stride at client-tick end instead of the original per-entity post-tick event, so this remains an in-game verification item.
 
-The separate `verification/client/Check.java` harness is still tied to the older NeoForge source and is not part of the Forge 1.20.1 build. Port those tests before using them; do not compile the old harness against the Forge development classpath.
+The legacy `verification/client/Check.java` harness is now adapted to Forge 1.20.1 and compiled through the separate `clientCheck` source set, which is required by the Gradle `check` task but is not packaged in the release JAR. Its event hooks use Forge END-phase tick events and the `AFTER_ENTITIES` render stage; damage sampling uses Forge's final post-mitigation `LivingDamageEvent.getAmount()`. This proves API compatibility only. The harness has not yet been launched in a connected client, so registry/pursuit/render trials remain unverified until the separate game run records its results.
 
 ## Assets
 

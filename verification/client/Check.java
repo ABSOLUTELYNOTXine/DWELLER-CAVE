@@ -22,12 +22,12 @@ import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.*;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.client.event.*;
+import net.minecraftforge.event.TickEvent;
 @Mod(value="vorax_checks",dist=Dist.CLIENT)
 public final class Check {
  static volatile boolean done,ready,working;
@@ -78,7 +78,8 @@ public final class Check {
         closestView=Math.min(closestView,e.getFOV());lenses++;
     }
  }
- void resist(RenderFrameEvent.Pre ev){
+ void resist(RenderLevelStageEvent ev){
+    if(ev.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
     if(stage==34&&looking&&mc.player!=null){
         // Force alternating, large attempts to look away at render frequency.
         mc.player.turn((++pushes&1)==0?180:-143,(pushes&1)==0?-126:147);
@@ -94,15 +95,16 @@ public final class Check {
  static final Minecraft mc=Minecraft.getInstance();
  public Check(){
     System.setProperty("vorax.verifyGeometry","true");
-    var bus=NeoForge.EVENT_BUS;
+    var bus=MinecraftForge.EVENT_BUS;
     bus.addListener(this::fov);bus.addListener(this::resist);bus.addListener(this::sounds);bus.addListener(this::client);bus.addListener(this::server);bus.addListener(this::render);bus.addListener(this::impact);
  }
- void impact(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event){
+ void impact(net.minecraftforge.event.entity.living.LivingDamageEvent event){
     if(event.getEntity()!=p||event.getSource().getEntity()!=h)return;
-    if(stage==21||stage==32||stage==33){landed++;loss+=event.getNewDamage();return;}
+    float applied=event.getAmount();
+    if(stage==21||stage==32||stage==33){landed++;loss+=applied;return;}
     if(stage<7||stage>8)return;
-    note("Impact event stage "+stage+" damage "+event.getNewDamage()+" original "+event.getOriginalDamage());
-    if(stage==7){wallTick=age;wallDamage+=event.getNewDamage();wallHits++;}else {groundDamage+=event.getNewDamage();groundHits++;}
+    note("Impact event stage "+stage+" final damage "+applied);
+    if(stage==7){wallTick=age;wallDamage+=applied;wallHits++;}else {groundDamage+=applied;groundHits++;}
  }
  static void note(String s){log.add(s);System.out.println("VORAX "+s);}
  static void check(boolean ok,String s){if(ok)passed++;else failed++;note((ok?"PASS ":"FAIL ")+s);}
@@ -131,11 +133,12 @@ public final class Check {
     return new WorldDimensions(out);
  }
  static volatile int breaths;
- void sounds(net.neoforged.neoforge.client.event.sound.PlaySoundEvent e){
+ void sounds(net.minecraftforge.client.event.sound.PlaySoundEvent e){
     var s=e.getSound();
     if(stage==12&&s!=null&&s.getLocation().toString().equals("vorax:sniff"))breaths++;
  }
- void client(ClientTickEvent.Post ev){
+ void client(TickEvent.ClientTickEvent ev){
+  if(ev.phase!=TickEvent.Phase.END)return;
   try{
     if(done){mc.stop();return;}
     if(!working&&mc.screen instanceof TitleScreen){
@@ -709,7 +712,8 @@ public final class Check {
         }
     }
  }
- void render(RenderFrameEvent.Post ev){
+ void render(RenderLevelStageEvent ev){
+    if(ev.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
     if(done||mc.level==null)return;
     if(Boolean.getBoolean("vorax.poses")&&stage==99&&age>=22){
         try{stress();}catch(Throwable failure){finish(failure);}
@@ -1041,7 +1045,7 @@ public final class Check {
             lowSteps=0;stopped=0;
         }
         if(age==5){
-            var hit=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(l,at(-2,0,6),Blocks.STONE.defaultBlockState(),p);
+            var hit=new net.minecraftforge.event.level.BlockEvent.BreakEvent(l,at(-2,0,6),Blocks.STONE.defaultBlockState(),p);
             call(Encounter.class,"dig",hit);
         }
         if(age==20){
@@ -1110,7 +1114,8 @@ public final class Check {
         fill(side*3,0,-2,side*3,0,-2,Blocks.TORCH);
     }
  }
- void server(ServerTickEvent.Post e){
+ void server(TickEvent.ServerTickEvent e){
+    if(e.phase!=TickEvent.Phase.END)return;
     if(!ready||done||e.getServer().getPlayerList().getPlayers().isEmpty())return;
     try{
     p=e.getServer().getPlayerList().getPlayers().getFirst();l=p.serverLevel();
@@ -1181,7 +1186,7 @@ public final class Check {
         if(age==51){
             check(h.phase()==Hunter.Phase.HUNT,"roar to hunt");
             clear();teleport(.5,8.5f,180,5);spawn(-8,Hunter.Phase.HUNT);
-            var fake=net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(l);fake.setPos(.5,Y,-3.5);
+            var fake=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(l);fake.setPos(.5,Y,-3.5);
             note("Factory player eligible "+call(h,"valid",fake)+" alive "+fake.isAlive()+" creative "+fake.isCreative()+" removed "+fake.isRemoved());
             var f=new ServerPlayer(l.getServer(),l,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SecondCaver"),ClientInformation.createDefault());
             f.setPos(.5,Y,-3.5);
@@ -1247,9 +1252,9 @@ public final class Check {
             var ctx=call(Encounter.class,"of",l);
             for(int z=0;z<2;z++)for(int y=0;y<2;y++){
                 var q=at(0,y,z);
-                var snap=net.neoforged.neoforge.common.util.BlockSnapshot.create(l.dimension(),l,q);
+                var snap=net.minecraftforge.common.util.BlockSnapshot.create(l.dimension(),l,q);
                 l.setBlock(q,Blocks.COBBLESTONE.defaultBlockState(),18);
-                call(Encounter.class,"place",new net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent(snap,Blocks.STONE.defaultBlockState(),p));
+                call(Encounter.class,"place",new net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent(snap,Blocks.STONE.defaultBlockState(),p));
             }
             note("Recorded barricades "+field(ctx,"plugs"));
         }
@@ -1310,7 +1315,7 @@ public final class Check {
             clear();fill(-2,0,-7,-2,4,4,Blocks.AIR);fill(-3,0,4,3,3,4,Blocks.STONE);
             teleport(.5,2.4,180,0);p.setHealth(20);p.invulnerableTime=0;
             spawn(0,Hunter.Phase.HUNT);
-            field(h,"attackAt",9999);((net.neoforged.neoforge.common.ModConfigSpec.IntValue)field(Vorax.class,"GRABS")).set(100);next();
+            field(h,"attackAt",9999);((net.minecraftforge.common.ForgeConfigSpec.IntValue)field(Vorax.class,"GRABS")).set(100);next();
         }break;
     }
     case 7:{
@@ -1357,9 +1362,9 @@ public final class Check {
         if(age%5==0)note("Ground t="+age+" player "+p.position()+" HP "+p.getHealth()+" action "+h.action()+" "+h.report());
         if(age==159){
             var q=at(4,0,1);
-            var snap=net.neoforged.neoforge.common.util.BlockSnapshot.create(l.dimension(),l,q);
+            var snap=net.minecraftforge.common.util.BlockSnapshot.create(l.dimension(),l,q);
             l.setBlock(q,Blocks.STONE.defaultBlockState(),18);
-            call(Encounter.class,"place",new net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent(snap,Blocks.STONE.defaultBlockState(),p));
+            call(Encounter.class,"place",new net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent(snap,Blocks.STONE.defaultBlockState(),p));
             l.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(false,e.getServer());
             check(!(boolean)call(h,"breakable",l,q,l.getBlockState(q)),"mobGriefing off protects placed stone");
             l.getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(true,e.getServer());
@@ -1420,7 +1425,7 @@ public final class Check {
         if(age==17)shot="sniff";
         if(age==58){
             check(breaths==3,"three audible sniff events in one sense action ("+breaths+")");
-            var hit=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(l,at(2,0,9),Blocks.STONE.defaultBlockState(),p);
+            var hit=new net.minecraftforge.event.level.BlockEvent.BreakEvent(l,at(2,0,9),Blocks.STONE.defaultBlockState(),p);
             call(Encounter.class,"dig",hit);field(h,"nextSense",h.tickCount);
         }
         if(age==64)check(h.action()==Hunter.LISTEN,"nearby digging prompts directional listening");
@@ -1636,7 +1641,7 @@ public final class Check {
         if(age==9){
             check(h.phase()==Hunter.Phase.RETREAT&&h.getTarget()==null&&h.gazeId()==-1,"no detection through stone");
             int z=h.blockPosition().getZ()+4;
-            var hit=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(l,at(h.blockPosition().getX(),0,z),Blocks.STONE.defaultBlockState(),p);
+            var hit=new net.minecraftforge.event.level.BlockEvent.BreakEvent(l,at(h.blockPosition().getX(),0,z),Blocks.STONE.defaultBlockState(),p);
             call(Encounter.class,"dig",hit);before=h.position();
         }
         if(age==13){
@@ -1667,7 +1672,7 @@ public final class Check {
     }
     case 24:{
         if(age==3){
-            var hit=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(l,at(0,0,6),Blocks.STONE.defaultBlockState(),p);
+            var hit=new net.minecraftforge.event.level.BlockEvent.BreakEvent(l,at(0,0,6),Blocks.STONE.defaultBlockState(),p);
             call(Encounter.class,"dig",hit);
         }
         if((int)field(h,"listenUntil")>0){
@@ -1897,7 +1902,7 @@ public final class Check {
         break;
     }
     case 34:{
-        var percent=(net.neoforged.neoforge.common.ModConfigSpec.IntValue)field(Vorax.class,"FOCUS");
+        var percent=(net.minecraftforge.common.ForgeConfigSpec.IntValue)field(Vorax.class,"FOCUS");
         if(age==1){p.setHealth(20);teleport(.5,1.94,8,22);percent.set(100);}
         if(age==7){spawn(0,Hunter.Phase.HUNT);field(h,"attackAt",9999);}
         if(h!=null)meter(p,100);

@@ -73,6 +73,14 @@ sourceSets.test {
     runtimeClasspath += sourceSets.main.runtimeClasspath
 }
 
+sourceSets {
+    clientCheck {
+        java.srcDir 'verification/client'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + compileClasspath + sourceSets.main.runtimeClasspath
+    }
+}
+
 def artifact = tasks.named('jar', Jar).flatMap { it.archiveFile }
 
 def verifySkin = tasks.register('checkAtlas', JavaExec) {
@@ -193,5 +201,6 @@ def verifyAudioTiming = tasks.register('checkSoundTiming', JavaExec) {
 }
 
 tasks.named('check') {
-    dependsOn verifySkin, verifyGait, verifyAudio, verifyAudioTiming, verifyBehavior, verifyMetadata
+    dependsOn verifySkin, verifyGait, verifyAudio, verifyAudioTiming, verifyBehavior, verifyMetadata,
+        tasks.named('clientCheckClasses')
 }
