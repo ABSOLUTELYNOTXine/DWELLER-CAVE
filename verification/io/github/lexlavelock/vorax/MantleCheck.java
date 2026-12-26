@@ -29,9 +29,10 @@ public final class MantleCheck {
         require(Mantle.reachTime(0,true)==0&&Mantle.reachTime(Mantle.FIRST,false)==0
             &&Mantle.reachTime(Mantle.SECOND,true)==1,
             "The second hand does not leave before the first hand catches.");
-        require(Mantle.palm(Mantle.KNEE+1,true)==0
-            &&Mantle.palm(Mantle.FINISH,false)==0,
-            "A released hand cannot continue carrying load.");
+        require(Mantle.palm(Mantle.KNEE+1,true)>0
+            &&Mantle.palm(Mantle.KNEE+5,true)==0
+            &&Mantle.palm(Mantle.RELEASE+4,false)==0,
+            "The leading hand stays loaded through the knee transfer, then both hands release.");
         for(float phase=0;phase<1;phase+=.01f){
             double drive=Mantle.drive(phase);
             require(drive>=.71f&&drive<=1.30f,
