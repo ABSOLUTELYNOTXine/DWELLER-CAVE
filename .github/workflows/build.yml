@@ -77,6 +77,7 @@ jobs:
             "VORAX_GAMETEST_PASS: hunterWorldColliderIgnoresSoftTorso",
             "VORAX_GAMETEST_PASS: hunterTracksRecentBloodDamage",
             "VORAX_GAMETEST_PASS: hunterUsesTrackedAnatomicalHitboxes",
+            "VORAX_GAMETEST_PASS: hunterResolvesServerPlayerMeleeAgainstAnatomy",
             "VORAX_GAMETEST_PASS: hunterPublishesTwelveLinkedAppendagePoses",
             "VORAX_GAMETEST_PASS: hunterTracksEveryRenderedFaceMeshComponent",
             "VORAX_GAMETEST_PASS: hunterTracksEveryRenderedAppendageClaw",
