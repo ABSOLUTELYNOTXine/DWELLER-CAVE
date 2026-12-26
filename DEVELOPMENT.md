@@ -115,3 +115,5 @@ Encounter sensing now stores confirmed steps separately from the latest audible 
 - `Acoustics.reaches` checks direct rays, short around-corner routes, and a bounded floor route before a clue can be heard. `SignalRules` verifies freshness and selection across work, ordinary activity, and footsteps. Live propagation still needs an in-game client/server trial.
 
 - Client `LISTEN` pose now uses the server-selected ear side and a single eased 26-tick envelope to turn the head first, counter-shift the torso, and draw the near hand inward without moving loaded contacts. Visual acceptance still requires the in-game listening trial.
+
+- `checkWorkRhythm` verifies that three or more same-site mining impacts establish a cadence, that a missing beat triggers only one short listening window, and that stale, duplicate, distant, or irregular impacts cannot extend it indefinitely. This is deterministic server-side coverage; the delayed-footstep behavior still needs an in-game mining trial.

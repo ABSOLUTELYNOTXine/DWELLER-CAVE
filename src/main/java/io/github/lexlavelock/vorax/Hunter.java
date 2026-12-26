@@ -459,7 +459,9 @@ public final class Hunter extends Monster {
     private long checkedNoise;
     private long heardAt=-1,scentAt=-1,checkedBreak=-1;
     private Vec3 attention,workSite;
-    private int listenToPickUntil,workUntil,studyUntil,nextScreen;
+    private int listenToPickUntil,workUntil,studyUntil,nextScreen,pickPause;
+    private long lastRest=-1;
+    private final WorkRhythm workRhythm=new WorkRhythm();
     static EntityDataAccessor<Integer> data(){return SynchedEntityData.defineId(Hunter.class,EntityDataSerializers.INT);}
     private static final EntityDimensions[] SIZE={
         EntityDimensions.scalable(.90f,2.94f).withEyeHeight(2.44f),
@@ -723,8 +725,9 @@ public final class Hunter extends Monster {
 
     private void forgetWork(){
         workSite=null;
-        listenToPickUntil=workUntil=studyUntil=nextScreen=0;
-        checkedBreak=-1;
+        listenToPickUntil=workUntil=studyUntil=nextScreen=pickPause=0;
+        checkedBreak=lastRest=-1;
+        workRhythm.clear();
     }
 
     private boolean nearWork(){
@@ -794,6 +797,34 @@ public final class Hunter extends Monster {
         return true;
     }
 
+    // A regular mining rhythm is more informative than a single impact.
+    // After one expected beat is missed, hold one short listening pause so
+    // the next movement step cannot fire immediately at the end of mining.
+    private boolean stopAtSilence(ServerLevel level,double gap){
+        long now=level.getGameTime();
+        int left=workRhythm.listeningTime(now,lastKnown);
+        if(pickPause>tickCount&&action()==LISTEN){
+            if(left>0&&nearWork()&&gap>9&&!eyeContact(gap)&&
+                (!visible||prey==null||!prey.isSprinting())){
+                face(workSite);
+                return true;
+            }
+            pickPause=0;
+            if(action()==LISTEN)act(IDLE,0);
+        }
+        if(left<9||!nearWork()||gap<10||gap>24||!stable()||!upright()||
+            tickCount-lastWalk>36||action()!=IDLE||lastRest==workRhythm.lastImpact()||
+            eyeContact(gap)||visible&&prey!=null&&prey.isSprinting()||
+            tickCount<withdrawUntil||crossing!=null)return false;
+        lastRest=workRhythm.lastImpact();
+        pickPause=tickCount+Math.min(27,left);
+        pointEar(workSite);
+        act(LISTEN,pickPause-tickCount);
+        nextSense=Math.max(nextSense,pickPause+40);
+        face(workSite);
+        return true;
+    }
+
     private void noticeMining(ServerLevel level){
         if(!visible||phase()!=Phase.STALK)return;
         Encounter.Trail trail=Encounter.of(level).trails.get(prey.getUUID());
@@ -801,7 +832,9 @@ public final class Hunter extends Monster {
         Encounter.Noise sound=trail.work;
         if(checkedBreak>=sound.time()||level.getGameTime()-sound.time()>3)return;
         checkedBreak=sound.time();
-        if(audible(sound))remember(sound);
+        if(!audible(sound))return;
+        workRhythm.breakHeard(sound.time(),sound.point());
+        remember(sound);
     }
 
     private boolean inspectWork(ServerLevel level,Encounter.Trail trail){
@@ -2044,6 +2077,7 @@ public final class Hunter extends Monster {
         if(watchCorner(gap))return;
         if(post!=null&&watchPost(gap))return;
         if(listenAtWork(gap))return;
+        if(stopAtSilence(level,gap))return;
         if(caught&&tickCount<creepUntil){
             clearPath();goal=null;faceCover();return;
         }
