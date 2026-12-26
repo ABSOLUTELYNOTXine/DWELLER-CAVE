@@ -1756,7 +1756,7 @@ public final class HunterGameTests {
         helper.runAtTickTime(2,()->{
             var level=helper.getLevel();
             Vec3 muzzle=hunter.anatomyPose().require(AnatomyRegion.MUZZLE).worldCenter();
-            Vec3 rayTarget=Vec3.atCenterOf(absoluteTarget).add(0,.8,0);
+            Vec3 rayTarget=DoorShoulderBreach.aimPoint(absoluteTarget);
             var ray=level.clip(new net.minecraft.world.level.ClipContext(
                 muzzle,rayTarget,net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE,hunter));

@@ -48,7 +48,7 @@ final class DoorShoulderBreach {
         if(!(entity instanceof Hunter hunter))return null;
         AnatomyPose pose=hunter.anatomyPose();
         Vec3 from=pose.require(AnatomyRegion.MUZZLE).worldCenter();
-        Vec3 to=Vec3.atCenterOf(target).add(0,.8,0);
+        Vec3 to=aimPoint(target);
         if(from.distanceToSqr(to)<.04)return null;
         BlockHitResult hit=level.clip(new ClipContext(
             from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,entity));
@@ -74,6 +74,14 @@ final class DoorShoulderBreach {
         Vec3 lateral=displacement.subtract(forward.scale(runUp));
         if(!runUpValid(runUp,lateral.horizontalDistance()))return null;
         return new Plan(door,hit.getBlockPos(),hit.getDirection(),forward,hit.getLocation(),runUp);
+    }
+
+    static Vec3 aimPoint(BlockPos target){
+        if(target==null)throw new IllegalArgumentException("Missing door-breach destination");
+        // Aim just below the destination floor plane. The head starts above a
+        // two-block doorway; aiming at the target's torso would let the ray
+        // pass over the lintel and miss the actual obstruction.
+        return Vec3.atBottomCenterOf(target).add(0,-.6,0);
     }
 
     static boolean runUpValid(double distance,double lateral){
