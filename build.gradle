@@ -71,6 +71,14 @@ def verifySurfaceStates = tasks.register('checkSurfaceStates', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'io.github.lexlavelock.vorax.SurfaceCheck'
 }
+
+def verifySoundEmitters = tasks.register('checkSoundEmitters', JavaExec) {
+    group = 'verification'
+    description = 'Ensure every registered sound event is referenced by production gameplay code.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'SoundEmitterCheck'
+}
 def verifyAudio = tasks.register('checkSounds') {
     group = 'verification'
     description = 'Check that every registered sound has clips and an English subtitle.'
@@ -100,4 +108,4 @@ def verifyAudio = tasks.register('checkSounds') {
         }
     }
 }
-tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, tasks.named('checkClientHarness') }
+tasks.named('check') { dependsOn verifySkin, verifyGait, verifyAudio, verifySurfaceStates, verifySoundEmitters, tasks.named('checkClientHarness') }

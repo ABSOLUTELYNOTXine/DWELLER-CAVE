@@ -37,6 +37,7 @@ The current `sounds.json` contains 23 event IDs and 35 clip references. `Vorax.j
 - `Vorax.java` registers all 23 event suppliers with the matching resource ID.
 - `sounds.json` assigns each event a subtitle key and one or more clip paths.
 - The `checkSounds` build task reads the finished JAR and validates that every event has a clip, every subtitle key exists, and the expected bank contains 23 events / 35 distinct files.
+- The `checkSoundEmitters` build task scans production Java source and fails when a registered sound supplier has no code reference outside `Vorax.java`.
 - The successful Windows/JDK 21 CI #21 run validated 23 event definitions and 35 sound files. Later builds continue to run the same check.
 
 ## What this audit does not establish
