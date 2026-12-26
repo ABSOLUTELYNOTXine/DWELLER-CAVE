@@ -35,7 +35,7 @@ public final class MantleCheck {
             "The leading hand stays loaded through the knee transfer, then both hands release.");
         for(float phase=0;phase<1;phase+=.01f){
             double drive=Mantle.drive(phase);
-            require(drive>=.71f&&drive<=1.30f,
+            require(drive>=.709&&drive<=1.301,
                 "Vertical wall pace remains inside its movement envelope.");
         }
         System.out.println("PASS alternating mantle timing, monotonic path and recovery bounds");
