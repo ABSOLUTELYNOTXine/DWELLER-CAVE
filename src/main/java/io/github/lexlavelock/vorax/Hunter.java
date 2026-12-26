@@ -1150,11 +1150,14 @@ public final class Hunter extends Monster {
         }
         if(eyeTicks>=7||!hanging&&tickCount>=postUntil-27){
             if(hanging){
-                leavePost();
+                duckAt=tickCount;
                 postHiddenUntil=tickCount+148+random.nextInt(189);
+                postUntil=postHiddenUntil;
                 nextSense=Math.max(nextSense,postHiddenUntil);
                 noiseAt=Math.max(noiseAt,postHiddenUntil);
                 openingTicks=0;closing=true;
+                entityData.set(POSTURE,WatchPost.DUCK);
+                lookAtPrey(false);
                 return true;
             }
             duckAt=tickCount;postUntil=tickCount+34+random.nextInt(21);
@@ -1457,6 +1460,13 @@ public final class Hunter extends Monster {
             return;
         }
         if(provoked||tickCount>=postHiddenUntil&&readyToHunt(gap)){challenge();return;}
+        if(post!=null&&post.hanging()&&duckAt!=0&&tickCount<postHiddenUntil){
+            if(tickCount%8==0&&!post.intact(this)){leavePost();postHiddenUntil=tickCount+20;return;}
+            if(heardAt>=level().getGameTime()-5&&position().distanceTo(lastKnown)<6.7){
+                leavePost();challenge();return;
+            }
+            face(lastKnown);return;
+        }
         if(tickCount<postHiddenUntil){face(lastKnown);return;}
         int memory=20*Vorax.MEMORY.get();
         if(!visible&&phaseAge>=watchFor&&tickCount-lastEvidence>memory&&
