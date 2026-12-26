@@ -17,6 +17,7 @@ final class HunterPerception {
 
     private static final class Exposure {
         int first,last;
+        boolean started;
     }
 
     private final Map<Integer,Exposure> exposures=new HashMap<>();
@@ -72,7 +73,10 @@ final class HunterPerception {
 
     boolean exposureReached(int entityId,int tickCount,int resetGap,int requiredTicks){
         Exposure exposure=exposures.computeIfAbsent(entityId,key->new Exposure());
-        if(exposure.last==0||tickCount-exposure.last>resetGap)exposure.first=tickCount;
+        if(!exposure.started||tickCount<exposure.last||tickCount-exposure.last>resetGap){
+            exposure.first=tickCount;
+            exposure.started=true;
+        }
         exposure.last=tickCount;
         return tickCount-exposure.first>=requiredTicks;
     }
