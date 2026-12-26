@@ -8,7 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +23,7 @@ public final class SoundTimingCheck {
         "\"([a-zA-Z0-9_]+)\"\\s*:\\s*\\{\\s*\"subtitle\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"sounds\"\\s*:\\s*\\[(.*?)\\]",
         Pattern.DOTALL);
     private static final Pattern EVENT_REFERENCE = Pattern.compile("\\bVorax\\.([A-Z][A-Z0-9_]*)\\b");
+    private static final Pattern SOUND_REGISTRATION = Pattern.compile("\\b([A-Z][A-Z0-9_]*)\\s*=\\s*sound\\(\\\"([a-zA-Z0-9_]+)\\\"\\)");
     private static final Pattern SUBTITLE = Pattern.compile(
         "\"(subtitles\\.vorax\\.[a-zA-Z0-9_]+)\"\\s*:\\s*\"([^\"]+)\"");
     private static final Set<String> NO_ENVELOPE = Set.of("bite0", "blow0", "rattle0", "scrape0");
@@ -138,15 +141,27 @@ public final class SoundTimingCheck {
         Matcher eventMatcher=EVENT.matcher(soundJson);
         while(eventMatcher.find())events.add(eventMatcher.group(1));
 
+        Path registrySource=sourceDirectory.resolve("Vorax.java");
+        if(!Files.isRegularFile(registrySource))
+            throw new IllegalStateException("Missing sound registration source: "+registrySource);
+        Map<String,String> registered=new LinkedHashMap<>();
+        Matcher registration=SOUND_REGISTRATION.matcher(Files.readString(registrySource,StandardCharsets.UTF_8));
+        while(registration.find())registered.put(registration.group(1),registration.group(2));
+        Set<String> registeredEvents=new LinkedHashSet<>(registered.values());
+        Set<String> missingRegistrations=new LinkedHashSet<>(events);
+        missingRegistrations.removeAll(registeredEvents);
+        if(!missingRegistrations.isEmpty())
+            throw new IllegalStateException("Sound events have no Vorax registration: "+missingRegistrations);
+
         Set<String> emitted=new LinkedHashSet<>();
-        try(var paths=Files.walk(sourceDirectory)){
-            for(Path source:paths.filter(Files::isRegularFile)
+        try(var sourceFiles=Files.walk(sourceDirectory)){
+            for(Path source:sourceFiles.filter(Files::isRegularFile)
                     .filter(path->path.toString().endsWith(".java")).toList()){
                 String java=Files.readString(source,StandardCharsets.UTF_8);
                 Matcher references=EVENT_REFERENCE.matcher(java);
                 while(references.find()){
-                    String event=references.group(1).toLowerCase(Locale.ROOT);
-                    if(events.contains(event))emitted.add(event);
+                    String event=registered.get(references.group(1));
+                    if(event!=null&&events.contains(event))emitted.add(event);
                 }
             }
         }
