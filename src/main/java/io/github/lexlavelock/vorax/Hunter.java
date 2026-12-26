@@ -1850,7 +1850,7 @@ public final class Hunter extends Monster {
     private void beginStare(double gap){
         watchFor-=phaseAge;
         stares++;stareFor=gap<11.6?69+random.nextInt(36):53+random.nextInt(42);
-        bluff=!feinted&&random.nextFloat()<.55f;
+        bluff=!feinted&&random.nextFloat()<(habits.pressing()?.88f:habits.watchful()?.74f:.43f);
         stage(Phase.STANDOFF);
         faceCover();
     }
@@ -2006,8 +2006,8 @@ public final class Hunter extends Monster {
             crossingSound=heardAt;
             crossUntil=tickCount+137;
             nextCrossing=tickCount+240+random.nextInt(141);
-            crossWait=prey.isSprinting()?4+random.nextInt(6):
-                12+random.nextInt(15)+(observing>watchFor?8:0);
+            crossWait=habits.running()?4+random.nextInt(6):
+                12+random.nextInt(15)+(habits.watchful()?12:0);
             if(habits.hasRhythm(tickCount+crossWait))crossWait+=12;
             stillUntil=0;emerging=false;
             goal=planned=crossing.recess();
@@ -2083,7 +2083,8 @@ public final class Hunter extends Monster {
             ||action()!=IDLE&&action()!=SNIFF
             ||watchFor-phaseAge<TAKE+RELEASE_MEAL+72)return false;
         if(visible
-            ?eyeContact(gap)||prey.isCrouching()||prey.isSprinting()||gap>19
+            ?eyeContact(gap)||habits.watching()||habits.pressing()||habits.running()||
+                prey.isCrouching()||prey.isSprinting()||gap>19
             :lost<32||tickCount-lastEvidence<32)return false;
         nextForage=tickCount+36+random.nextInt(27);
         var meal=Forage.find(this,level,lastKnown);
@@ -2312,7 +2313,9 @@ public final class Hunter extends Monster {
         BlockPos pick=null;
         boolean creeping=!fleeing&&tickCount<creepUntil;
         // Alternate between hiding the silhouette and showing it down a dark sight line.
-        boolean glimpse=!fleeing&&(creeping||lost>46||!hasSeen||random.nextInt(4)==0);
+        boolean cautious=!fleeing&&habits.wary(tickCount);
+        boolean glimpse=!fleeing&&(lost>46||!hasSeen||!cautious&&(creeping||random.nextInt(4)==0));
+        Vec3 line=habits.running()?habits.heading().normalize():Vec3.ZERO;
         double radius=anchor.distanceTo(position());
         double distance=fleeing?19:creeping?Mth.clamp(radius-4,13,16):glimpse?15:16+random.nextInt(3);
         nextChoice=creeping?creepUntil:tickCount+(fleeing?26:51+random.nextInt(44));
@@ -2333,6 +2336,13 @@ public final class Hunter extends Monster {
                 if(visible&&prey.getLookAngle().dot(to.subtract(anchor).normalize())>.65)score-=glimpse?1:6;
                 boolean open=Encounter.clear(level(),to.add(0,.86,0),anchor.add(0,1.45,0),this);
                 score+=open==glimpse?5:0;
+                if(cautious&&open)score-=7;
+                else if(habits.watchful()&&open&&!creeping)score-=4.3;
+                if(visible&&line.lengthSqr()>.001){
+                    Vec3 offset=to.subtract(anchor).multiply(1,0,1).normalize();
+                    double behind=-offset.dot(line);
+                    score-=Math.abs(behind-.74)*(habits.watchful()?6:3);
+                }
                 score+=side*(creeping?4:2.5);
                 if(creeping)score-=Math.abs(d-distance)*1.25+position().distanceTo(to)*.55;
                 else if(to.distanceToSqr(position())<5)score-=5;
