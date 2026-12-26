@@ -827,18 +827,12 @@ public final class Hunter extends Monster {
         }
     }
 
-    static boolean followUpCandidate(boolean creative,boolean justThrown,boolean wet,
-            boolean current,double distanceSquared,int evidenceAge,boolean visible,long soundAge){
-        if(creative||justThrown||wet)return false;
-        if(current)return evidenceAge<60&&distanceSquared<32*32;
-        return distanceSquared<=24*24&&(visible||soundAge<=16);
-    }
-
     private boolean otherQuarry(ServerPlayer player,Encounter.Noise sound,boolean visible,
             boolean wet,Vec3 clue){
         long age=sound==null?Long.MAX_VALUE:level().getGameTime()-sound.time();
-        return followUpCandidate(player.isCreative(),thrown!=null&&player.getUUID().equals(thrown),
-            wet,player==prey,position().distanceToSqr(clue),tickCount-lastEvidence,visible,age);
+        return PursuitRules.followUpCandidate(player.isCreative(),
+            thrown!=null&&player.getUUID().equals(thrown),wet,player==prey,
+            position().distanceToSqr(clue),tickCount-lastEvidence,visible,age);
     }
     private boolean natural(){return encounterSpawn&&!isPersistenceRequired()&&!hasCustomName();}
     private boolean observed(ServerLevel level){
