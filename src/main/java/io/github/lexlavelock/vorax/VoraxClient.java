@@ -1521,6 +1521,7 @@ final class Skin extends EntityRenderer<Hunter> {
     }
     private void arm(Hunter h,Vec3 root,int sign,double swing,Motion m,float t,float wind,float arc){
         ClimbPose climb=m.climb;
+        float latch=climb.weight>0?climb.plant(sign):0;
         double b=m.bent,c=m.low,u=Math.max(0,1-b-c);
         int i=sign<0?0:1;
         float p=Stride.handCycle(m.phase,i,h.pullMark()!=0);
@@ -1714,7 +1715,6 @@ final class Skin extends EntityRenderer<Hunter> {
                 rail*=1-hook;
             }
         }
-        float latch=climb.weight>0?climb.plant(sign):0;
         if(climb.wall>0){
             double clawLift=Stride.lift(p)*m.move;
             double spread=.61+.23*clawLift;
