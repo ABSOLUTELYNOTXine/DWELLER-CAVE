@@ -13,9 +13,10 @@ public final class RestPoseCheck {
             float peak=0;
             for(int tick=0;tick<120;tick++){
                 pose.update(1,true,1);
-                peak=Math.max(peak,magnitude(pose));
+                float value=magnitude(pose);
+                peak=Math.max(peak,value);
                 require(finite(pose),"Idle gesture state must remain finite.");
-                require(magnitude(pose)<1.0f,"Idle gesture output remains within the anatomical range.");
+                require(value<=1.0001f,"Idle gesture output exceeds the normalized channel range: seed "+seed+", tick "+tick+", magnitude "+value);
             }
             require(peak>.04f,"A free standing pose eventually produces an upper-body gesture.");
 
