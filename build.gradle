@@ -76,8 +76,30 @@ sourceSets.test {
 sourceSets {
     clientCheck {
         java.srcDir 'verification/client'
+        resources.srcDir 'verification/clientResources'
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += output + compileClasspath + sourceSets.main.runtimeClasspath
+    }
+}
+
+
+minecraft {
+    runs {
+        clientCheck {
+            client true
+            taskName 'runClientCheck'
+            workingDirectory project.file('run-client-check')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods {
+                vorax {
+                    source sourceSets.main
+                }
+                vorax_checks {
+                    source sourceSets.clientCheck
+                }
+            }
+        }
     }
 }
 

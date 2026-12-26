@@ -66,11 +66,11 @@ The automated audio checks cover 23 registered sound events, 35 OGG clips, subti
 
 The licensing blocker is real, not a CI inconvenience: 18 clips are identified as Schizo Cave Dweller recordings that must not be redistributed without permission. They remain in the public source tree. Some other credits also have inconsistent Freesound/Pixabay labels that require source-page reconciliation. The project must not enable JAR publication until the restrictions are resolved or the clips are replaced with properly documented material.
 
-## CI #660 evidence
+## Current Forge CI evidence
 
-CI #660 ran on Windows Server 2022 with JDK 17 and completed successfully for the code commit listed above. The Gradle build and deterministic verification step passed. The Forge server GameTest step passed. The job log contains **31 registered GameTest methods and 32 distinct pass markers**; one planner test emits multiple markers for its checks. The checksum step passed.
+CI #743 ran on Windows Server 2022 with JDK 17 at commit `c838fd0ecfa58bf5b52633bb550c4c8a57ab01fd` and completed successfully. The Gradle build, deterministic verification, separate `clientCheck` compile, and Forge server GameTest batch all passed. The server log reports **31 required GameTests passed**; the job records 32 distinct pass markers because one planner test emits more than one marker. The SHA-256 recording step also passed.
 
-The JAR upload step was **skipped**, as intended, because audio redistribution has not been cleared. The workflow produced no downloadable artifact. Therefore this result proves source build and server verification, not release readiness.
+The JAR upload step was **skipped**, as intended, because audio redistribution has not been cleared. The workflow produced no downloadable artifact. The newly added `runClientCheck` launch task has not yet been run in a connected graphical client, so the client-side trials remain open. This result proves source build and server verification, not release readiness.
 
 ## Remaining work and why it is not safe to mark complete
 
@@ -81,7 +81,7 @@ The 41 distinct open roadmap entries fall into four real categories:
 3. **Audio and redistribution.** Listen to the actual set in-game before reducing the vocabulary; verify mix, overlap, direction and attenuation; then resolve the restricted recordings and inconsistent source credits. Source filenames and automated timing checks are not substitutes for listening or permission.
 4. **Owner-directed identity and release.** The final display name and mod identity are owner decisions. Only after that decision can the migration plan for IDs, resources, commands, saved worlds, configs, and integrations be finalized. The post-migration build and full release verification must happen afterward.
 
-The legacy `verification/client/Check.java` is still tied to NeoForge APIs (`net.neoforged.*`) and is excluded from the Forge 1.20.1 test source set. It is not valid evidence of a Forge client test. Porting it requires adapting and running its actual client behavior, not merely changing imports.
+The legacy `verification/client/Check.java` has been adapted to Forge 1.20.1. The separate `clientCheck` source set is compiled by the standard Gradle `check` task and is not packaged in the mod JAR. `runClientCheck` now starts the actual client harness with both mods in an isolated run directory and writes a test report to `run-client-check/result.txt`. This launch task is available, but it has not yet been executed in a connected graphical client; client registry, pursuit, render and interaction trials remain open.
 
 ## Audit conclusion
 

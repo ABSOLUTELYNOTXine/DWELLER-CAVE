@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="vorax_checks"
+version="1.0.0"
+displayName="Vorax Client Verification"
+description='''Disposable Forge 1.20.1 client-side verification harness for the Vorax source tree.'''
+
+[[dependencies.vorax_checks]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.28,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.vorax_checks]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.vorax_checks]]
+modId="vorax"
+mandatory=true
+versionRange="[1.0.0,)"
+ordering="AFTER"
+side="CLIENT"
