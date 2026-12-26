@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 /** A short detour during the opening stalk. All bearings are local or remembered. */
 final class Forage {
     final int until;
-    int nextLook, wait, biteAt, stillAt, leaveAt;
+    int nextLook, wait, biteAt, stillAt, leaveAt, noticedAt;
     Zombie meal;
     Vec3 start,point;
     private double rise;
@@ -29,22 +29,27 @@ final class Forage {
         for(var slot:z.getAllSlots())if(!slot.isEmpty())return false;
         return true;
     }
-    private Zombie find(Hunter h,ServerLevel l,Vec3 last){
-        if(!Vorax.FEED.get())return null;
+    static Zombie find(Hunter h,ServerLevel l,Vec3 last){
+        if(!h.hungry())return null;
         Zombie best=null;
-        double range=11*11;
-        for(Zombie z:l.getEntitiesOfClass(Zombie.class,h.getBoundingBox().inflate(11,2,11))){
+        double range=15*15;
+        for(Zombie z:l.getEntitiesOfClass(Zombie.class,h.getBoundingBox().inflate(15,3,15))){
             double d=h.distanceToSqr(z);
-            if(d>=range||z.position().distanceToSqr(last)<81||!edible(l,z)||h.isAlliedTo(z))continue;
+            if(d>=range||last!=null&&z.position().distanceToSqr(last)<81
+                ||!edible(l,z)||h.isAlliedTo(z))continue;
             if(!Encounter.clear(l,h.getEyePosition(),z.getEyePosition(),h))continue;
             best=z;range=d;
         }
         return best;
     }
+    boolean pursuing(Hunter h,ServerLevel l){
+        return eligible(l,meal)&&!h.isAlliedTo(meal)&&h.distanceToSqr(meal)<=16*16
+            &&Encounter.clear(l,h.getEyePosition(),meal.getEyePosition(),h);
+    }
     // A small fan of unlit pockets. Only one candidate gets a route search.
     BlockPos choose(Hunter h,ServerLevel l,Vec3 last){
-        nextLook=h.tickCount+32;
-        meal=find(h,l,last);
+        if(meal==null)meal=find(h,l,last);
+        nextLook=h.tickCount+(meal!=null?8:32);
         if(meal!=null)return meal.blockPosition();
         var map=new Surface(l);
         var rng=h.getRandom();
@@ -55,10 +60,13 @@ final class Forage {
             var q=map.nearFloor(BlockPos.containing(h.position().add(Math.sin(angle)*reach,0,Math.cos(angle)*reach)),1);
             if(q==null||!map.open(q.above(2))||!map.open(q.above())||!dark(l,q))continue;
             Vec3 pos=Vec3.atBottomCenterOf(q);
-            double gap=pos.distanceTo(last);
-            if(gap<13||gap>25)continue;
-            double score=-2*l.getBrightness(LightLayer.BLOCK,q)-.4*Math.abs(gap-17)+rng.nextDouble();
-            if(!Encounter.clear(l,pos.add(0,1.7,0),last.add(0,1.4,0),h))score+=4;
+            double gap=last==null?17:pos.distanceTo(last);
+            if(last!=null&&(gap<13||gap>25))continue;
+            double score=-2*l.getBrightness(LightLayer.BLOCK,q)+rng.nextDouble();
+            if(last!=null){
+                score-=.4*Math.abs(gap-17);
+                if(!Encounter.clear(l,pos.add(0,1.7,0),last.add(0,1.4,0),h))score+=4;
+            }
             if(score>best){best=score;choice=q;}
         }
         return choice;
@@ -78,7 +86,6 @@ final class Forage {
     }
     // No passengers, gravity or AI flags to restore if the hunt interrupts the lift.
     boolean lift(ServerLevel l,int age){
-        if(age<10)return true;
         if(start==null){
             start=meal.position();
             for(double height:new double[]{1.02,.82,.62}){
@@ -86,7 +93,7 @@ final class Forage {
             }
             if(rise==0)return false;
         }
-        double t=Math.min(1,(age-10)/19.);
+        double t=Math.max(0,Math.min(1,(age-10)/19.));
         point=start.add(0,rise*t*t*(3-2*t),0);
         if(!clear(l,point))return false;
         meal.setDeltaMovement(Vec3.ZERO);

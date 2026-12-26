@@ -1850,7 +1850,16 @@ public final class Check {
             if(bodies.isEmpty()){clear();meal.discard();next();break;}
             remains=bodies.getFirst();shot="remains";
         }
-        if(dt==77)check(h.gazeId()==p.getId()&&h.getTarget()==null&&h.action()==Hunter.FEED,"delayed glance without combat lock");
+        if(dt==77){
+            check(h.gazeId()==p.getId()&&h.getTarget()==null&&h.action()==Hunter.FEED,
+                "delayed glance without combat lock");
+            var feeding=field(h,"roaming");
+            int noticed=(int)field(feeding,"noticedAt");
+            int leaveAt=(int)field(feeding,"leaveAt");
+            int biteAt=(int)field(feeding,"biteAt");
+            check(noticed>0&&leaveAt>=h.tickCount-biteAt+44,
+                "feeding pauses for a visible player without truncating the meal");
+        }
         if(dt==133){
             check(field(h,"roaming")==null&&h.action()!=Hunter.FEED&&p.getHealth()==20,"feeding resolves without attacking witness");
             clear();

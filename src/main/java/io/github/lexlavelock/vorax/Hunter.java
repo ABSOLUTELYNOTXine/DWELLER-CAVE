@@ -32,8 +32,10 @@ public final class Hunter extends Monster {
     static int recovery(int move){return switch(move){case RAKE->8;case REEL->7;case MAUL->8;default->SWING-STRIKE;};}
     static final int TAKE=39, CHEW=22, RELEASE_MEAL=69;
     private Forage roaming;
+    private int nextMeal,nextForage;
+    boolean hungry(){return tickCount>=nextMeal&&Vorax.FEED.get();}
     void beginRoam(){roaming=new Forage(this);lookAtPrey(false);}
-    private boolean closing,detourConsidered;
+    private boolean closing;
 
     // Reuse the route checked at spawn. Its endpoint is the patch of
     // cave that triggered the warnings, never a live hidden player.
@@ -603,7 +605,7 @@ public final class Hunter extends Monster {
         lastKnown=visible?p.position():Vec3.atBottomCenterOf(p.blockPosition().offset(random.nextInt(7)-3,0,random.nextInt(7)-3));
         drift=Vec3.ZERO;lost=0;noPrey=0;exit=null;nextLock=checkExit=breachUntil=openedUntil=0;
         nextChoice=nextPlan=unreachable=patience=dryTicks=0;goal=ambush=null;
-        hasSeen=visible;closing=detourConsidered=false;lastEvidence=tickCount;clearPath();stopMining();
+        hasSeen=visible;closing=false;lastEvidence=tickCount;clearPath();stopMining();
         heardAt=scentAt=-1;attention=null;nextSense=tickCount+26;
         if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
     }
@@ -1639,6 +1641,8 @@ public final class Hunter extends Monster {
         faceCover();
     }
     private void endRoam(){
+        if(roaming!=null&&roaming.meal!=null)
+            nextMeal=Math.max(nextMeal,tickCount+55);
         roaming=null;
         if(action()==FEED)act(IDLE,0);
         goal=null;clearPath();nextChoice=nextCover=tickCount+9;
@@ -1669,11 +1673,19 @@ public final class Hunter extends Monster {
                 // Vanilla damage, death hooks and loot have run. Replace only the death pose.
                 if(l.addFreshEntity(body))z.discard();
                 f.meal=null;
+                nextMeal=tickCount+600+random.nextInt(301);
                 lookAtPrey(false);
                 if(!isSilent())l.playSound(null,body.blockPosition(),Vorax.BITE.get(),SoundSource.HOSTILE,1.42f,.83f+.08f*random.nextFloat());
             }
-            // Body stays facing the kill. Only a perceived witness gets the delayed look.
-            if(beat>=f.stillAt)lookAtPrey(visible);
+            // Keep feeding through a witnessed arrival, then look directly at the player.
+            if(beat>=f.stillAt){
+                if(visible&&gap<=24&&f.noticedAt==0){
+                    f.noticedAt=tickCount;
+                    f.leaveAt=Math.max(f.leaveAt,beat+44+random.nextInt(19));
+                    actionUntil=f.biteAt+f.leaveAt+1;
+                }
+                lookAtPrey(visible&&f.noticedAt!=0);
+            }
             if(beat<f.leaveAt)return true;
             orbit=-orbit;
             if(visible&&random.nextBoolean()&&beginRetreat(gap))return true;
@@ -1686,12 +1698,12 @@ public final class Hunter extends Monster {
         }
         if(tickCount<f.wait)return true;
         if(f.meal!=null){
-            if(!f.meal.isAlive()||f.meal.level()!=l||distanceToSqr(f.meal)>144||
-                !Encounter.clear(l,getEyePosition(),f.meal.getEyePosition(),this))return false;
+            if(!f.pursuing(this,l))return false;
             if(distanceToSqr(f.meal)<1.42*1.42&&stable()&&upright()&&action()==IDLE){
-                if(!f.contact(this,l)||watchFor-phaseAge<TAKE+RELEASE_MEAL+60)return false;
+                if(!f.contact(this,l)||watchFor-phaseAge<TAKE+RELEASE_MEAL+46)return false;
                 face(f.meal.position());goal=null;clearPath();
                 if(getViewVector(1).dot(f.meal.position().subtract(position()).normalize())<.88)return true;
+                if(!f.lift(l,0))return false;
                 f.biteAt=tickCount+TAKE;
                 f.stillAt=CHEW+4+random.nextInt(10);
                 f.leaveAt=RELEASE_MEAL+random.nextInt(16);
@@ -1838,6 +1850,26 @@ public final class Hunter extends Monster {
         return true;
     }
 
+    private boolean considerMeal(ServerLevel level,double gap){
+        if(!hungry()||tickCount<nextForage||tickCount<creepUntil||tickCount<postHiddenUntil
+            ||tickCount<withdrawUntil||nearWork()||opening()||block!=null||ambush!=null
+            ||corner!=null||blindCorner!=null||post!=null||crossing!=null||pacingPick
+            ||provoked||!stable()||!upright()||gap<12||gap>26
+            ||action()!=IDLE&&action()!=SNIFF
+            ||watchFor-phaseAge<TAKE+RELEASE_MEAL+72)return false;
+        if(visible
+            ?eyeContact(gap)||prey.isCrouching()||prey.isSprinting()||gap>19
+            :lost<32||tickCount-lastEvidence<32)return false;
+        nextForage=tickCount+36+random.nextInt(27);
+        var meal=Forage.find(this,level,lastKnown);
+        if(meal==null)return false;
+        if(action()==SNIFF)act(IDLE,0);
+        goal=null;clearPath();closing=false;
+        beginRoam();
+        roaming.meal=meal;
+        return true;
+    }
+
     private void stalk(ServerLevel level,double gap){
         if(corner!=null&&peekSide()!=0&&visible&&gap<=STARE_RANGE&&!provoked){
             hideAtCorner();
@@ -1917,12 +1949,7 @@ public final class Hunter extends Monster {
             closing=false;clearPath();goal=null;
             nextCover=nextChoice=tickCount+12;
         }
-        if(!detourConsidered&&hasSeen){
-            detourConsidered=true;
-            if(gap>15&&!caught&&Vorax.FEED.get()&&random.nextInt(4)==0){
-                beginRoam();return;
-            }
-        }
+        if(!caught&&considerMeal(level,gap))return;
         if(watchFor-phaseAge<=42&&visible&&gap<=18&&stable()){faceCover();return;}
         boolean creeping=tickCount<creepUntil;
         if(action()==IDLE&&gap<25&&tickCount>=nextCover&&tickCount>=nextChoice&&stable()&&seekCover())return;

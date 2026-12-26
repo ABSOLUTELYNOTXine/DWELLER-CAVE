@@ -109,3 +109,5 @@ Natural encounter timing now uses one warning, a randomized immediate/short/norm
 - `checkEncounterSignals` verifies that footsteps, mining, placement, and ordinary activity sounds retain distinct semantics.
 
 Encounter sensing now stores confirmed steps separately from the latest audible event, retains mining/placement edits as work evidence, and listens for projectile, splash, door/container, landing, eating and drinking GameEvents. These sound-driven behaviors still need an in-game client trial.
+
+- Foraging now checks eligible zombies in a 15-block radius, retains a selected meal while replanning, validates its live route and contact, and uses a successful-meal cooldown. The feeding clock also extends its post-meal pause when a player is visibly noticed; client stage 30 asserts the witness pause.
