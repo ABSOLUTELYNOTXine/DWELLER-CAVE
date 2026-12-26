@@ -194,7 +194,7 @@ A real connected remote client must still verify the ordinary targeting and atta
 
 ### 5. Oversized central classes remain a refactoring target
 
-`Hunter.java` still combines AI orchestration, perception, routing, movement, combat and world interaction. `Skin.java` still combines procedural model construction, interpolation, articulated geometry and visual clearance, but per-entity presentation state is isolated in `SkinMotion.java`. The bootstrap, voice scheduler and render-state container have been separated; remaining large classes require staged extraction with characterization tests rather than mechanical rewriting.
+`Hunter.java` still combines AI phase orchestration, target/evidence coordination, routing, movement, combat and world interaction. Delayed visual player/wildlife recognition and per-entity exposure history now live in `HunterPerception.java`; optional/local alert scoring remains in `Awareness.java`. `Skin.java` still combines procedural model construction, interpolation, articulated geometry and visual clearance, but per-entity presentation state is isolated in `SkinMotion.java`. The bootstrap, voice scheduler, perception exposure store and render-state container have been separated; remaining large classes require staged extraction with characterization tests rather than mechanical rewriting.
 
 ### 6. Audio presentation and redistribution are not release-ready
 
