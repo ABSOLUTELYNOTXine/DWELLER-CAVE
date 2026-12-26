@@ -975,10 +975,8 @@ public final class Hunter extends Monster {
         Vec3 d=point.subtract(position());
         if(d.horizontalDistanceSqr()<.001)return;
         float a=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
-        float delta=Mth.wrapDegrees(a-getYRot());
-        float speed=phase()==Phase.STALK?13f:26f;
-        setYRot(getYRot()+Mth.clamp(delta*.52f,-speed,speed));
-        setYHeadRot(Mth.approachDegrees(getYHeadRot(),a,33f));
+        setYRot(BehaviorRules.rootTurnYaw(getYRot(),a,phase()==Phase.STALK));
+        setYHeadRot(BehaviorRules.headTurnYaw(getYHeadRot(),a));
         yBodyRot=Mth.approachDegrees(yBodyRot,getYRot(),14f);
     }
     boolean headAlignedForJump(Vec3 target){

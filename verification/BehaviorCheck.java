@@ -38,6 +38,7 @@ public final class BehaviorCheck {
         checkBodyPoseSimulation();
         checkHeadSearchMemory();
         checkVisionModel();
+        checkHeadLedTurningPolicy();
         checkHunterPerceptionExposure();
         checkNoiseProfile();
         checkWildlifePreyKinds();
@@ -1538,6 +1539,22 @@ public final class BehaviorCheck {
             "a ceiling-facing head must reject targets outside its support-plane elevation");
     }
 
+    private static void checkHeadLedTurningPolicy(){
+        require(Math.abs(BehaviorRules.rootTurnYaw(0,90,true)-13)<1.0e-6,
+            "The stalking body must follow a large head-led turn at a 13-degree-per-tick cap.");
+        require(Math.abs(BehaviorRules.rootTurnYaw(0,90,false)-26)<1.0e-6,
+            "The non-stalking body must follow a large head-led turn at a 26-degree-per-tick cap.");
+        require(Math.abs(BehaviorRules.rootTurnYaw(0,10,true)-5.2f)<1.0e-5,
+            "Root yaw must preserve the 52-percent critically damped heading response below its cap.");
+        require(Math.abs(BehaviorRules.rootTurnYaw(0,-10,true)+5.2f)<1.0e-5,
+            "The head-led root response must remain symmetric for left and right turns.");
+        require(Math.abs(net.minecraft.util.Mth.wrapDegrees(
+                BehaviorRules.headTurnYaw(0,90)-0)-33)<1.0e-5,
+            "The independent head yaw must lead the root and track a new bearing by up to 33 degrees per tick.");
+        float seam=BehaviorRules.headTurnYaw(179,-179);
+        require(Math.abs(net.minecraft.util.Mth.wrapDegrees(seam-179)-2)<1.0e-5,
+            "Head yaw must take the two-degree shortest path across the wrap boundary.");
+    }
     private static void checkHunterPerceptionExposure(){
         HunterPerception perception=new HunterPerception();
         require(!perception.exposureReached(7001,100,15,12),

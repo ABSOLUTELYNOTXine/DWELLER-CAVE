@@ -1,10 +1,22 @@
 package io.github.lexlavelock.vorax;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 
 /** Pure policy predicates shared by the server AI and deterministic checks. */
 final class BehaviorRules {
     private BehaviorRules(){}
+
+    /** Head-led turning: the eyes/head track the bearing while the root follows at a bounded rate. */
+    static float rootTurnYaw(float currentYaw,float targetYaw,boolean stalking){
+        float delta=Mth.wrapDegrees(targetYaw-currentYaw);
+        float maximum=stalking?13f:26f;
+        return currentYaw+Mth.clamp(delta*.52f,-maximum,maximum);
+    }
+
+    static float headTurnYaw(float currentHeadYaw,float targetYaw){
+        return Mth.approachDegrees(currentHeadYaw,targetYaw,33f);
+    }
 
     static boolean mayAcquireReplacement(boolean currentPreyValid){
         return !currentPreyValid;
