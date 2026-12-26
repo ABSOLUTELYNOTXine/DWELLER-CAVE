@@ -100,8 +100,20 @@ public final class Surface {
             Direction direction=Direction.fromDelta(dx,0,dz);
             if(direction==null)return new Route(new ArrayDeque<>(),false,Double.POSITIVE_INFINITY,0);
             int grade=next.getY()>previous.getY()?1:next.getY()<previous.getY()?-1:0;
-            steps.addLast(new Step(next,Direction.DOWN,grade));
-            cost+=grade==0?1:1.9;
+            if(grade>0){
+                BlockPos lip=previous.above();
+                steps.addLast(new Step(lip,Direction.DOWN,1));
+                steps.addLast(new Step(next,Direction.DOWN,0));
+                cost+=1.9;
+            }else if(grade<0){
+                BlockPos lip=next.above();
+                steps.addLast(new Step(lip,Direction.DOWN,-1));
+                steps.addLast(new Step(next,Direction.DOWN,-1));
+                cost+=1.9;
+            }else{
+                steps.addLast(new Step(next,Direction.DOWN,0));
+                cost+=1;
+            }
             previous=next;
         }
         return new Route(steps,true,cost,0);

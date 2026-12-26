@@ -18,13 +18,15 @@ public final class CrossingCheck {
         points.add(new BlockPos(3,65,0));
         var route=Surface.alongGround(points);
         require(route.reached(),"A verified crossing sequence must produce a route.");
-        require(route.steps().size()==5,"The route must preserve every recorded destination.");
+        require(route.steps().size()==6,"The route must preserve every recorded destination and stair lip.");
         var step=route.steps().toArray(Surface.Step[]::new);
         require(step[0].pos().equals(new BlockPos(0,64,-1)),"The entrance begins at the first screened cell.");
         require(step[2].pos().equals(new BlockPos(2,64,-1)),"The exit cannot jump over the last covered bend.");
-        require(step[3].grade()==1&&step[3].face()==Direction.DOWN,
-            "A one-block rise must retain its supported step transition.");
-        require(step[4].pos().equals(new BlockPos(3,65,0)),
+        require(step[3].pos().equals(new BlockPos(2,65,-1))&&step[3].grade()==1,
+            "The ascent must include its supported approach lip.");
+        require(step[4].pos().equals(new BlockPos(3,65,-1))&&step[4].grade()==0,
+            "The ascent must complete on the upper tread.");
+        require(step[5].pos().equals(new BlockPos(3,65,0)),
             "The route must retain the final opening beyond the obstruction.");
 
         var broken=new ArrayDeque<BlockPos>();

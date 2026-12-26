@@ -1596,10 +1596,11 @@ public final class Hunter extends Monster {
         face(lastKnown);
         if(emerging){
             BlockPos lip=crossing.lip();
+            long baseline=crossingSound;
             dropCrossing();
             lastCorner=lip;
             nextCover=nextChoice=tickCount+24;
-            if(!visible&&heardAt==crossingSound&&action()==IDLE){
+            if(!visible&&heardAt==baseline&&action()==IDLE){
                 attention=lastKnown;entityData.set(EAR,orbit);act(LISTEN,19);
                 listenAcross=tickCount+19;
             }else{
