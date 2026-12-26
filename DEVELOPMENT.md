@@ -96,4 +96,6 @@ The 1.2 through-gap ambush scans real sight occlusion from both sides of a narro
 
 - `checkMantle` verifies the alternating handhold phases, monotonic rise across the lip, and bounded recovery of the ledge-climb trajectory.
 
-The server ledge climb is a separate, temporary movement state. It begins only at a verified wall-to-floor route transition with both upper and side support, owns movement until the landing is stable, and aborts if the lip or swept collision volume changes. The client still needs the matching procedural `ClimbPose` integration and an in-game climb trial.
+The server ledge climb is a separate, temporary movement state. It begins only at a verified wall-to-floor route transition with both upper and side support, owns movement until the landing is stable, and aborts if the lip or swept collision volume changes. The client ClimbPose now drives the same timestamp through torso, palms, elbows, toes, and recovery. Client scenario 39 builds a sealed wall and checks the live transition, upper-tread clearance, and resumed pursuit; it is compiled into the harness but still requires an actual client run before acceptance.
+
+- Client harness stage 39 is the in-game ledge-mantle trial. It exercises a sealed three-block barrier and checks the mantle state, peak height, body clearance, and pursuit after the crossing. It is not considered executed merely because the harness compiles.

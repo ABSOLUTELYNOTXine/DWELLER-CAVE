@@ -62,6 +62,8 @@ public final class Check {
  static float wallDamage,groundDamage;
  static int wallHits,groundHits,wallTick,landed;
  static float loss;
+ static int mantleFrames;
+ static double mantlePeak;
  static volatile int looks,pushes;
  static volatile float prevYaw,prevPitch,turnSpike,missYaw=180;
  static volatile boolean looking;
@@ -2076,6 +2078,37 @@ public final class Check {
         break;
     }
     case 39:{
+        if(age==1){
+            clear();hall();
+            fill(-5,0,0,5,2,0,Blocks.DEEPSLATE);
+            fill(-5,5,-2,5,5,2,Blocks.AIR);
+            teleport(.5,12.5,180,-6);p.setHealth(20);p.invulnerableTime=0;
+            mantleFrames=0;mantlePeak=Y;
+        }
+        if(age==7){
+            spawn(-8,Hunter.Phase.HUNT);
+            field(h,"attackAt",9999);field(h,"nextPlan",0);
+        }
+        if(age>=7&&h!=null){
+            meter(p,100);
+            int climb=(int)call(h,"mantleAge");
+            if(climb>=0)mantleFrames++;
+            mantlePeak=Math.max(mantlePeak,h.getY());
+        }
+        if(age==175){
+            check(mantleFrames>0,"Hunter entered the server-authoritative mantle state, active ticks "+mantleFrames);
+            check(mantlePeak>=Y+2.8,"Hunter cleared the three-block barrier, peak Y "+mantlePeak);
+        }
+        if(age==225){
+            check(h!=null&&h.getZ()>1.0,"Hunter resumed pursuit on the far side, Z "+(h==null?"removed":h.getZ()));
+            check(h!=null&&l.noBlockCollision(h,h.getBoundingBox()),"mantle leaves the complete body in clear collision space");
+            clear();
+            fill(-5,0,0,5,2,0,Blocks.AIR);
+            next();
+        }
+        break;
+    }
+    case 40:{
         if(age==1){
             if(Boolean.getBoolean("vorax.combatTrial")){finish(null);break;}
             check(joints>100&&allGap<.125,"rendered hand and forearm contact across "+joints+" samples, max distance "+allGap);

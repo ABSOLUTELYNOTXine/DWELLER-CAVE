@@ -1118,6 +1118,11 @@ final class Skin extends EntityRenderer<Hunter> {
         // down from full height must not drive the lower jaw into the ribs.
         float bow=Mth.lerp(scream,(.176f+m.neckPitch)*(1-.83f*c),-.055f+.12f*m.neckPitch);
         float chinPitch=.21f*m.slam+(1-.95f*m.slot)*(bow+.02f*sin(t*.19)+.049f*(float)bob*cos(2*s-1.88)+(.38f*sniff-.155f*breath)*(1-c)-.09f*listen-.055f*m.grade+.114f*m.air-.084f*wind);
+        if(m.climb.wall>0||m.climb.weight>0){
+            chinPitch=Mth.lerp(m.climb.wall,chinPitch,.23f);
+            chinPitch=Mth.lerp(m.climb.weight,chinPitch,.8f*m.climb.tilt+.034f);
+            m.headTilt+=.116f*(float)m.climb.bias()*m.climb.weight;
+        }
         float gape=.068f+.024f*sin(t*.17f)+.10f*m.move+.39f*wind+.28f*grip+m.air*.79f+scream*(1.045f+.036f*sin(t*1.82));
         gape=Math.max(gape,m.voice)*(1-.54f*m.brace);
         float snarl=.188f+.041f*m.breathing+.087f*m.voice+.037f*(float)catchLoad;
@@ -1134,6 +1139,11 @@ final class Skin extends EntityRenderer<Hunter> {
             float close=m.fangClose;
             gape=Mth.lerp(m.leaping,gape,.025f+1.13f*Stride.ease((fang+8)/4)*(1-close));
             m.headTilt=Mth.lerp(m.leaping,m.headTilt,m.restSide*(.23f-.46f*close));
+        }
+        if(m.climb.wall+m.climb.weight>0){
+            float clear=m.climb.weight>0?Mantle.blend(m.climb.time,Mantle.CLEAR-2,Mantle.KNEE+2):0;
+            float cap=.52f+.66f*clear;
+            gape=Mth.lerp(Math.min(1,(m.climb.wall+m.climb.weight)*1.55f),gape,Math.min(gape,cap));
         }
         var skullMatrix=matrix.last().pose();
         // Close the jaw, tuck the fringe and straighten the neck in a
