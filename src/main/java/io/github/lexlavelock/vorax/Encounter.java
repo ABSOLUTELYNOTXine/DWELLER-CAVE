@@ -25,8 +25,17 @@ public final class Encounter {
         int remaining,warnings,misses,outside;
         BlockPos lastMiss;
         int travelRetries;
+        long echoUntil;
         boolean fast;
         Clock(int seconds){remaining=seconds;}
+        static int delay(RandomSource random,int base,boolean repeat){
+            if(!repeat)return base+random.nextInt(base+1);
+            int jitter=base/2;
+            return base*2-jitter+random.nextInt(2*jitter+1);
+        }
+        static int arrival(RandomSource random,boolean fast){
+            return random.nextInt(3)==0?0:fast?1+random.nextInt(7):3+random.nextInt(34);
+        }
     }
     record Plug(BlockState block,long expiry,UUID owner){}
     final LinkedHashMap<BlockPos,Plug> plugs=new LinkedHashMap<>();
@@ -99,12 +108,12 @@ public final class Encounter {
             var s=of(p.serverLevel());
             if(s.crowded(p)){ctx.getSource().sendFailure(Component.literal("A hunter is already nearby or the cap is full."));return 0;}
             var c=new Clock(1);c.fast=true;s.clocks.put(p.getUUID(),c);
-            ctx.getSource().sendSuccess(()->Component.literal("Three warnings will sound. Stay underground near a dark passage."),false);return 1;
+            ctx.getSource().sendSuccess(()->Component.literal("One warning will sound. Stay near a dark passage."),false);return 1;
           })).then(Commands.literal("status").executes(ctx->{
             var p=ctx.getSource().getPlayerOrException();var s=of(p.serverLevel());
             var c=s.clocks.get(p.getUUID());
             ctx.getSource().sendSuccess(()->Component.literal("Vorax | loaded "+s.active.size()+" | cave "+underground(p)+" | "+
-                (c==null?"no countdown":"warnings "+c.warnings+"/3, next check in "+c.remaining+"s")),false);
+                (c==null?"no countdown":"warnings "+c.warnings+"/1, next check in "+c.remaining+"s")),false);
             for(Hunter h:s.active)ctx.getSource().sendSuccess(()->Component.literal(h.report()),false);
             return 1;
           })));
@@ -142,39 +151,64 @@ public final class Encounter {
                 if(c!=null&&++c.outside>30)clocks.remove(p.getUUID());
                 continue;
             }
-            var c=clocks.computeIfAbsent(p.getUUID(),id->new Clock(Vorax.DELAY.get()+r.nextInt(Vorax.DELAY.get()+1)));
+            var c=clocks.computeIfAbsent(p.getUUID(),
+                id->new Clock(Clock.delay(r,Vorax.DELAY.get(),false)));
             c.outside=0;
             if(crowded(p)){
-                c.warnings=0;c.remaining=Math.max(c.remaining,Vorax.DELAY.get());c.fast=false;continue;
+                int base=Vorax.DELAY.get();
+                if(c.fast||c.warnings!=0||c.remaining<base)
+                    c.remaining=Clock.delay(r,base,false);
+                c.warnings=c.misses=c.travelRetries=0;
+                c.lastMiss=null;c.fast=false;
+                continue;
             }
             if(--c.remaining>0)continue;
-            if(c.warnings<3){
-                double a=Math.toRadians(p.getYRot()+r.nextInt(110)-55);
-                int d=14-c.warnings*4;
-                // The accelerated test clock only has four seconds per cue.
-                var warning=switch(c.warnings){
-                    case 0 -> c.fast||r.nextInt(3)==0 ? Vorax.SCRAPE : Vorax.LURKING;
-                    case 1 -> !c.fast&&r.nextBoolean() ? Vorax.WARNING : Vorax.RUMBLE;
-                    default -> r.nextBoolean() ? Vorax.RATTLE : Vorax.BREATH;
-                };
-                l.playSound(null,p.getX()+Math.sin(a)*d,p.getY()+1,p.getZ()-Math.cos(a)*d,
-                    warning.get(),SoundSource.HOSTILE,2.1f+c.warnings*.24f,1f);
-                c.warnings++;c.remaining=c.fast?4:9+r.nextInt(10);continue;
+            if(c.warnings==0){
+                boolean nearby=false;
+                for(ServerPlayer other:l.players()){
+                    if(other==p||other.distanceToSqr(p)>=88*88)continue;
+                    Clock pending=clocks.get(other.getUUID());
+                    if(pending!=null&&pending.warnings>0&&pending.outside==0){
+                        nearby=true;break;
+                    }
+                }
+                if(nearby&&!c.fast){c.remaining=5;continue;}
+                if(!nearby){
+                    double angle=Math.toRadians(p.getYRot()+r.nextInt(161)-80);
+                    int distance=7+r.nextInt(11);
+                    int take=r.nextInt(6);
+                    var warning=switch(take){
+                        case 0->Vorax.SCRAPE;
+                        case 1->Vorax.LURKING;
+                        case 2->Vorax.WARNING;
+                        case 3->Vorax.RUMBLE;
+                        case 4->Vorax.RATTLE;
+                        default->Vorax.BREATH;
+                    };
+                    l.playSound(null,p.getX()+Math.sin(angle)*distance,p.getY()+1,
+                        p.getZ()-Math.cos(angle)*distance,warning.get(),
+                        SoundSource.HOSTILE,2.67f,1f);
+                    c.echoUntil=l.getGameTime()+switch(take){
+                        case 0->52;case 1->144;case 2->160;
+                        case 3->74;case 4->57;default->33;
+                    };
+                }
+                c.warnings=1;
+                c.remaining=Clock.arrival(r,c.fast);
+                if(c.remaining>0)continue;
             }
             if(spawn(l,p,r,(c.misses&1)!=0)){
-                clocks.put(p.getUUID(),new Clock(Vorax.DELAY.get()*2));
+                clocks.put(p.getUUID(),new Clock(Clock.delay(r,Vorax.DELAY.get(),true)));
             }else{
-                // A current can carry a player past several disconnected
-                // pockets before reaching a real bank. Allow extra tries
-                // only as the player changes location, never every tick.
-                if(p.isInWater()&&c.travelRetries<10&&
+                if(Wading.swimming(p)&&c.travelRetries<10&&
                     (c.lastMiss==null||c.lastMiss.distSqr(p.blockPosition())>=9)){
                     c.lastMiss=p.blockPosition();
                     c.travelRetries++;
                 }
-                if(++c.misses>=10+c.travelRetries){
+                if(++c.misses>=(c.fast?3:10+c.travelRetries)){
                     clocks.remove(p.getUUID());
-                    if(c.fast)p.sendSystemMessage(Component.literal("No connected dark passage found within 10–24 blocks."));
+                    if(c.fast)p.sendSystemMessage(Component.literal(
+                        "No connected dry passage found. Stand on the ground with at least 10 blocks of room."));
                 }else c.remaining=3;
             }
         }
@@ -278,6 +312,9 @@ public final class Encounter {
         if(h==null)return false;
         h.moveTo(best.getX()+.5,best.getY(),best.getZ()+.5,p.getYRot()+180,0);
         h.prepare(p);
+        Clock clock=of(l).clocks.get(p.getUUID());
+        if(clock!=null&&clock.echoUntil>l.getGameTime())
+            h.waitForEcho((int)(clock.echoUntil-l.getGameTime()));
         h.approach(route);
         return l.noCollision(h,h.getBoundingBox())&&l.addFreshEntity(h);
     }

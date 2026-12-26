@@ -274,6 +274,10 @@ public final class Hunter extends Monster {
     static final int GROWL=1,INHALE=2,SNIFF_CUE=3,ROAR_CUE=4,ANGER=5,MOAN=6,SHRIEK=7,SNATCH=8,THROW=9;
     static final int CHASE=10,SCREAM=11,NEARBY=12,MUTTER=13,GROWLING=14,SNARL=15;
     private int lastWhisper,nearAt,voiceBusy;
+    void waitForEcho(int remaining){
+        voiceBusy=Math.max(voiceBusy,tickCount+remaining);
+        nextSense=Math.max(nextSense,voiceBusy);
+    }
     private void murmur(int cue,int duration){
         if(tickCount<voiceBusy||action()!=IDLE)return;
         lastWhisper=cue;

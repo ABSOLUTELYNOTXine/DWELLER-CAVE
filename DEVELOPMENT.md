@@ -101,3 +101,7 @@ The server ledge climb is a separate, temporary movement state. It begins only a
 - Client harness stage 39 is the in-game ledge-mantle trial. It exercises a sealed three-block barrier and checks the mantle state, peak height, body clearance, and pursuit after the crossing. It is not considered executed merely because the harness compiles.
 
 - `checkThrows` verifies the v1.2 wall-throw launch vector and the post-throw target-selection window. The client harness also checks the solo-player reprieve and a visible close approach that starts pursuit before the roar track ends.
+
+- `checkEncounterClock` verifies the one-warning schedule's natural and fast arrival bounds, and the randomized initial/repeat cooldown ranges.
+
+Natural encounter timing now uses one warning, a randomized immediate/short/normal arrival, and a randomized repeat cooldown. The selected warning also reserves its remaining echo on the spawned Hunter so it does not immediately talk over the cue.
