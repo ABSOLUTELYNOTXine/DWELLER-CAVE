@@ -1299,6 +1299,67 @@ public final class HunterGameTests {
             helper.succeed();
         });
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 80)
+    public static void hunterResolvesServerPlayerMeleeAgainstAnatomy(GameTestHelper helper) {
+        Hunter hunter=helper.spawn(Vorax.TYPE.get(),new BlockPos(4,2,4));
+        hunter.setNoAi(true);
+        hunter.setNoGravity(true);
+        helper.runAtTickTime(2,()->{
+            AnatomyPose pose=hunter.anatomyPose();
+            AnatomyPose.PartTransform skull=pose.part("skull").orElseThrow();
+            Vec3 forward=pose.frame().forward().normalize();
+            Vec3 eye=skull.worldCenter().add(forward.scale(3.0));
+            ServerPlayer attacker=createHuntTestPlayer(helper,BlockPos.containing(eye));
+            attacker.setPos(eye.x,eye.y-attacker.getEyeHeight(),eye.z);
+
+            Vec3 delta=skull.worldCenter().subtract(attacker.getEyePosition());
+            double horizontal=Math.sqrt(delta.x*delta.x+delta.z*delta.z);
+            float yaw=(float)(Math.toDegrees(Math.atan2(delta.z,delta.x))-90.0);
+            float pitch=(float)-Math.toDegrees(Math.atan2(delta.y,horizontal));
+            attacker.setYRot(yaw);
+            attacker.setXRot(pitch);
+            attacker.setYHeadRot(yaw);
+            attacker.setYBodyRot(yaw);
+
+            Vec3 rayStart=attacker.getEyePosition();
+            Vec3 direction=attacker.getViewVector(1.0F).normalize();
+            double reach=attacker.getAttributeValue(
+                net.minecraftforge.common.ForgeMod.ENTITY_REACH.get());
+            Vec3 rayEnd=rayStart.add(direction.scale(reach));
+            AnatomyPose.RayHit expected=pose.rayPick(rayStart,rayEnd).orElse(null);
+            require(expected!=null,
+                "The player's actual eye ray must intersect a registered anatomical surface.");
+            require(Encounter.clear(helper.getLevel(),rayStart,expected.point(),attacker),
+                "The positive melee ray must be unobstructed up to the selected model surface.");
+
+            float before=hunter.getHealth();
+            int sequence=hunter.hitSequence();
+            require(hunter.hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
+                "A real playerAttack DamageSource must pass the server anatomical melee resolver.");
+            require(hunter.getHealth()<before,
+                "An accepted player melee hit must reduce health through the normal damage pipeline.");
+            require(expected.partId().equals(hunter.lastHitPartId())&&
+                    hunter.hitSequence()==sequence+1,
+                "The server must record the nearest exact model-part hit: expected "+
+                    expected.partId()+" but recorded "+hunter.lastHitPartId());
+
+            BlockPos obstruction=BlockPos.containing(rayStart.lerp(expected.point(),.5));
+            helper.setBlock(obstruction,Blocks.STONE.defaultBlockState());
+            float afterAcceptedHit=hunter.getHealth();
+            int acceptedSequence=hunter.hitSequence();
+            require(!hunter.hurt(helper.getLevel().damageSources().playerAttack(attacker),1.0F),
+                "A solid block between the player and anatomical surface must reject melee damage.");
+            require(hunter.getHealth()==afterAcceptedHit&&hunter.hitSequence()==acceptedSequence,
+                "An occluded player attack must neither damage Hunter nor publish a false hit region.");
+
+            LOGGER.info("VORAX_GAMETEST_PASS: hunterResolvesServerPlayerMeleeAgainstAnatomy");
+            attacker.discard();
+            helper.succeed();
+        });
+    }
+
     @PrefixGameTestTemplate(false)
     @GameTest(templateNamespace = Vorax.ID, template = "empty", timeoutTicks = 100)
     public static void hunterPublishesTwelveLinkedAppendagePoses(GameTestHelper helper) {
