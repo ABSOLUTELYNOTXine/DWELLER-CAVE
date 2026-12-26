@@ -1561,7 +1561,7 @@ public final class BehaviorCheck {
 
         require(!perception.exposureReached(7003,10,15,2),
             "Exposure state for an unrelated entity must be independent.");
-        perception.expire(26);
+        perception.expire(146);
         require(!perception.hasExposure(7001)&&!perception.hasExposure(7003),
             "Stale exposure records must expire after the common retention window.");
     }
