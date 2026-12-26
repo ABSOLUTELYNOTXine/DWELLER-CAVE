@@ -22,13 +22,12 @@ import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.client.event.*;
 import net.minecraftforge.event.TickEvent;
-@Mod(value="vorax_checks",dist=Dist.CLIENT)
+@Mod("vorax_checks")
 public final class Check {
  static volatile boolean done,ready,working;
  static volatile int grips;
@@ -119,18 +118,16 @@ public final class Check {
     Class<?> type=target instanceof Class c?c:target.getClass();
     var f=type.getDeclaredField(key);f.setAccessible(true);if(value.length>0)f.set(target,value[0]);return f.get(target);
  }
+ @SuppressWarnings("unchecked")
+ static net.minecraft.world.effect.MobEffect mobEffect(String key)throws Exception{
+    var registered=(net.minecraftforge.registries.RegistryObject<net.minecraft.world.effect.MobEffect>)field(Vorax.class,key);
+    return registered.get();
+ }
  static Object call(Object obj,String name,Object... args)throws Exception{
     for(Method m:(obj instanceof Class c?c:obj.getClass()).getDeclaredMethods())if(m.getName().equals(name)&&m.getParameterCount()==args.length){
         m.setAccessible(true);return m.invoke(obj,args);
     }
     throw new IllegalStateException(name);
- }
- static WorldDimensions dimensions(WorldDimensions d){
-    var out=new LinkedHashMap<>(d.dimensions());
-    var nether=net.minecraft.world.level.dimension.LevelStem.NETHER;
-    var overworld=net.minecraft.world.level.dimension.LevelStem.OVERWORLD;
-    out.put(nether,new net.minecraft.world.level.dimension.LevelStem(out.get(nether).type(),out.get(overworld).generator()));
-    return new WorldDimensions(out);
  }
  static volatile int breaths;
  void sounds(net.minecraftforge.client.event.sound.PlaySoundEvent e){
@@ -144,9 +141,12 @@ public final class Check {
     if(!working&&mc.screen instanceof TitleScreen){
         working=true;note("Loaded "+ModList.get().size()+" mods, Ragdollified "+ModList.get().isLoaded("ragdollified"));
         var rules=new GameRules();rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false,null);
-        rules.getRule(GameRules.RULE_SPAWN_CHUNK_RADIUS).set(0,null);
         rules.getRule(GameRules.RULE_NATURAL_REGENERATION).set(false,null);
-        mc.createWorldOpenFlows().createFreshLevel("Lab"+System.nanoTime(),new LevelSettings("Vorax Lab",GameType.SURVIVAL,false,Difficulty.NORMAL,true,rules,WorldDataConfiguration.DEFAULT),new WorldOptions(92323,false,false),r->dimensions(r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).createWorldDimensions()),mc.screen);
+        mc.createWorldOpenFlows().createFreshLevel("Lab"+System.nanoTime(),
+            new LevelSettings("Vorax Lab",GameType.SURVIVAL,false,Difficulty.NORMAL,true,rules,WorldDataConfiguration.DEFAULT),
+            new WorldOptions(92323,false,false),
+            r->r.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+                .getOrThrow(WorldPresets.FLAT).createWorldDimensions());
     }
     if(mc.level!=null&&mc.player!=null){
         if(!pfChecked&&h!=null&&ModList.get().isLoaded("presencefootsteps")&&mc.level.getEntity(h.getId()) instanceof Hunter client){
@@ -170,6 +170,7 @@ public final class Check {
     public VertexConsumer setUv1(int a,int b){return this;}
     public VertexConsumer setUv2(int a,int b){return this;}
     public VertexConsumer setNormal(float x,float y,float z){return this;}
+    public void unsetDefaultColor(){}
  }
  // Capture the real cutout pass in pad coordinates. Work in half-pixels
  // so an odd-width toe edge can be checked as exactly as an even palm.
@@ -299,7 +300,7 @@ public final class Check {
         actor.moveTo(-.88,Y,-4.01-.03*(k%32),yaw,0);actor.setOldPosAndRot();
         data(actor,"BODY",Hunter.LOOM);data(actor,"ACT",Hunter.LISTEN);
         data(actor,"MOOD",Hunter.Phase.RETREAT.ordinal());
-        if(k<32)actor.lerpTo(-1.5,Y,-7.41,yaw,0,3);
+        if(k<32)actor.lerpTo(-1.5,Y,-7.41,yaw,0,3,false);
         var renderer=mc.getEntityRenderDispatcher().getRenderer(actor);
         renderer.render(actor,yaw,.5f,stack,t->sink,0xf000f0);
         var state=((Map)field(renderer,"states")).get(actor);
@@ -592,7 +593,7 @@ public final class Check {
     if(stage==0){hall();stage=41;age=0;return;}
     if(h!=null&&h.isAlive()){
         routeSteps++;
-        if(!l.noBlockCollision(h,h.getBoundingBox().deflate(.001)))collisions++;
+        if(!WorldCollision.noBlockCollision(l,h,h.getBoundingBox().deflate(.001)))collisions++;
         if(oldSide!=null&&oldSide.getAxis().isHorizontal()&&oldSide==h.side().getOpposite())reversed++;
         oldSide=h.side();
     }
@@ -742,7 +743,7 @@ public final class Check {
                 // EntityCulling can skip the far end of the corridor and
                 // a spring that starts off camera. Never compare a cached frame to a
                 // new server position. Exercise the renderer into a sink.
-                float partial=ev.getPartialTick().getGameTimeDeltaPartialTick(false);
+                float partial=ev.getPartialTick();
                 if(pose==null||Math.abs((float)field(pose,"clock")-hunter.tickCount-partial)>.01){
                     skin.render(hunter,hunter.getYRot(),partial,new PoseStack(),t->offscreenSink,0xf000f0);
                     pose=((Map)field(skin,"states")).get(hunter);
@@ -1118,7 +1119,7 @@ public final class Check {
     if(e.phase!=TickEvent.Phase.END)return;
     if(!ready||done||e.getServer().getPlayerList().getPlayers().isEmpty())return;
     try{
-    p=e.getServer().getPlayerList().getPlayers().getFirst();l=p.serverLevel();
+    p=e.getServer().getPlayerList().getPlayers().get(0);l=p.serverLevel();
     if(stage==0&&age==0){
         checkRegistries();
         if(Boolean.getBoolean("vorax.registryTrial")){finish(null);return;}
@@ -1188,7 +1189,7 @@ public final class Check {
             clear();teleport(.5,8.5f,180,5);spawn(-8,Hunter.Phase.HUNT);
             var fake=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(l);fake.setPos(.5,Y,-3.5);
             note("Factory player eligible "+call(h,"valid",fake)+" alive "+fake.isAlive()+" creative "+fake.isCreative()+" removed "+fake.isRemoved());
-            var f=new ServerPlayer(l.getServer(),l,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SecondCaver"),ClientInformation.createDefault());
+            var f=new ServerPlayer(l.getServer(),l,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SecondCaver"));
             f.setPos(.5,Y,-3.5);
             if(stealth()){
                 check((boolean)call(Class.forName("io.github.lexlavelock.vorax.Awareness"),"integrated"),"native HnS stealth enabled");
@@ -1321,13 +1322,13 @@ public final class Check {
     case 7:{
         if(age==6)exerciseCast(0);
         held|=h.action()==Hunter.HOLD;
-        if(p.getHealth()<20&&p.hasEffect((net.minecraft.core.Holder)field(Vorax.class,"STUN")))stun=true;
+        if(p.getHealth()<20&&p.hasEffect(mobEffect("STUN")))stun=true;
         if(ModList.get().isLoaded("ragdollified"))rag|=(boolean)call(Class.forName("com.raiiiden.ragdollified.api.RagdollifiedServerApi"),"isLiveRagdoll",p.getId());
         if(age%10==0)note("throw t="+age+" "+p.position()+" HP "+p.getHealth()+" action "+h.action());
         if(age>78||wallTick>0&&age>=wallTick+24){
             check(held&&stun,"grab and impact stun");check(wallHits==1&&Math.abs(wallDamage-18)<.01,"single 18 damage impact");
             if(ModList.get().isLoaded("ragdollified"))check(rag&&!(boolean)call(Class.forName("com.raiiiden.ragdollified.api.RagdollifiedServerApi"),"isLiveRagdoll",p.getId()),"Ragdollified live and released");
-            check(!p.hasEffect((net.minecraft.core.Holder)field(Vorax.class,"STUN")),"stun ends by tick "+(age-wallTick)+" after impact");clear();
+            check(!p.hasEffect(mobEffect("STUN")),"stun ends by tick "+(age-wallTick)+" after impact");clear();
             long[] times=new long[120];int most=0;
             for(int j=0;j<times.length;j++){
                 long begin=System.nanoTime();var route=new Surface(l).find(at(0,0,-13),at(0,0,8),j%2==0,256);
@@ -1544,7 +1545,7 @@ public final class Check {
             for(int high:new int[]{4,3,2,1,4}){
                 fill(0,1,0,0,4,0,Blocks.AIR);fill(0,high,0,0,high,0,Blocks.STONE);
                 call(h,"fit",Vec3.ZERO,Direction.DOWN);
-                check(h.getBbHeight()>high-.26&&h.getBbHeight()<high&&l.noBlockCollision(h,h.getBoundingBox()),
+                check(h.getBbHeight()>high-.26&&h.getBbHeight()<high&&WorldCollision.noBlockCollision(l,h,h.getBoundingBox()),
                     "clearance "+high+" blocks, body "+h.getBbHeight()+" eye "+h.getEyeHeight());
             }
             fill(0,1,0,0,4,0,Blocks.AIR);
@@ -1777,7 +1778,7 @@ public final class Check {
                     meal.setItemSlot(slot,ItemStack.EMPTY);
                 }
             }
-            meal.setOnGround(!l.noBlockCollision(meal,meal.getBoundingBox().move(0,-.04,0)));
+            meal.setOnGround(!WorldCollision.noBlockCollision(l,meal,meal.getBoundingBox().move(0,-.04,0)));
             note("Fixture ground="+meal.onGround()+" persist="+meal.isPersistenceRequired()+" invisible="+meal.isInvisible()+" baby="+meal.isBaby()+" name="+meal.hasCustomName()+" pos="+meal.position());
             check((boolean)call(foraging,"edible",l,meal),"adult zombie in darkness eligible");
             meal.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.STICK));
@@ -1825,7 +1826,7 @@ public final class Check {
             var bodies=l.getEntitiesOfClass(Remains.class,h.getBoundingBox().inflate(6));
             check(!meal.isAlive()&&bodies.size()==1&&h.gazeId()==-1,"one headless body, no instant lock");
             if(bodies.isEmpty()){clear();meal.discard();next();break;}
-            remains=bodies.getFirst();shot="remains";
+            remains=bodies.get(0);shot="remains";
         }
         if(dt==77)check(h.gazeId()==p.getId()&&h.getTarget()==null&&h.action()==Hunter.FEED,"delayed glance without combat lock");
         if(dt==133){
@@ -1948,7 +1949,7 @@ public final class Check {
             teleport(.5,6.5,41,15);
         }
         if(age==99)check((int)call(h,"captive")==-1&&h.action()!=Hunter.BITE&&p.getHealth()==20&&
-            !p.hasEffect((net.minecraft.core.Holder)field(Vorax.class,"STUN")),"interrupted execution frees camera and stun");
+            !p.hasEffect(mobEffect("STUN")),"interrupted execution frees camera and stun");
         if(age==100){clear();next();}
         break;
     }
