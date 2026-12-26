@@ -1471,8 +1471,7 @@ public final class Hunter extends Monster {
         // The normal six-block warning distance still takes priority.
         boolean caught=eyeContact(gap)&&stable();
         if(caught&&upright()&&stares<2&&tickCount>=nextStare&&
-            (corner==null&&post==null||corner!=null&&(exposeAt==0||peekSide()!=0&&tickCount>=exposeAt+13)
-                ||post!=null&&duckAt!=0)){
+            (corner==null&&post==null||corner!=null&&(exposeAt==0||peekSide()!=0&&tickCount>=exposeAt+13))){
             if(action()==SNIFF||action()==LISTEN)act(IDLE,0);
             if(action()==IDLE){
                 if(corner!=null&&exposeAt==0)tuckAway();
