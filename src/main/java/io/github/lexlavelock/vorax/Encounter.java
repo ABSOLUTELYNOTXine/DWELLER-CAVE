@@ -10,6 +10,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.event.VanillaGameEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.*;
@@ -41,43 +44,99 @@ public final class Encounter {
     final LinkedHashMap<BlockPos,Plug> plugs=new LinkedHashMap<>();
     final Map<UUID,Clock> clocks=new HashMap<>();
     final Set<Hunter> active=new HashSet<>();
-    record Noise(Vec3 point,long time,int range,boolean movement){}
+    record Noise(Vec3 point,long time,int range,boolean movement,boolean digging,boolean placed){
+        Noise(Vec3 point,long time,int range){this(point,time,range,false,false,false);}
+        Noise(Vec3 point,long time,int range,boolean movement){this(point,time,range,movement,false,false);}
+        boolean edit(){return digging||placed;}
+    }
     record Scent(Vec3 point,long time){}
+    record Edit(BlockPos pos,BlockState state,boolean placed,long time){}
+    static final int MAX_PRINTS=128,WALK_RANGE=40,SPRINT_RANGE=56;
     static final class Trail {
         Vec3 prev;
-        Noise sound;
+        Noise sound,step,work;
+        final Deque<Edit> edits=new ArrayDeque<>();
         final Deque<Scent> marks=new ArrayDeque<>();
         long sampled;
     }
     final Map<UUID,Trail> trails=new HashMap<>();
+    static void startDig(LeftClickBlock e){
+        if(e.getAction()!=LeftClickBlock.Action.START||e.isCanceled()
+            ||!(e.getEntity() instanceof ServerPlayer p)||!(p.level() instanceof ServerLevel l))return;
+        var state=LEVELS.get(l);
+        if(state==null||state.active.isEmpty()||!eligible(p)||!p.canInteractWithBlock(e.getPos(),1)
+            ||l.getBlockState(e.getPos()).isAir())return;
+        var face=e.getFace();
+        Vec3 point=face==null?e.getPos().getCenter():e.getPos().getCenter().relative(face,.51);
+        noise(l,p,new Noise(point,l.getGameTime(),42,false,true,false));
+    }
+    private void recordEdit(ServerPlayer p,BlockPos pos,BlockState state,boolean placed,long now){
+        Trail trail=trails.computeIfAbsent(p.getUUID(),k->new Trail());
+        if(trail.edits.size()>=48)trail.edits.removeFirst();
+        trail.edits.addLast(new Edit(pos.immutable(),state,placed,now));
+    }
     static void dig(BlockEvent.BreakEvent e){
-        if(e.getPlayer() instanceof ServerPlayer p&&p.level() instanceof ServerLevel l)noise(l,p,e.getPos(),34);
+        if(e.isCanceled()||!(e.getPlayer() instanceof ServerPlayer p)||!(p.level() instanceof ServerLevel l))return;
+        Encounter state=LEVELS.get(l);
+        if(state==null||state.active.isEmpty()||!eligible(p)
+            ||state.active.stream().noneMatch(h->h.distanceToSqr(p)<72*72))return;
+        state.recordEdit(p,e.getPos(),e.getState(),false,l.getGameTime());
+        noise(l,p,new Noise(e.getPos().getCenter(),l.getGameTime(),60,false,true,false));
+    }
+    static void activity(VanillaGameEvent event){
+        if(!(event.getCause() instanceof ServerPlayer p)||!(event.getLevel() instanceof ServerLevel l))return;
+        GameEvent type=event.getVanillaEvent();
+        int range;
+        if(type==GameEvent.PROJECTILE_SHOOT||type==GameEvent.SPLASH)range=36;
+        else if(type==GameEvent.CONTAINER_OPEN||type==GameEvent.CONTAINER_CLOSE
+            ||type==GameEvent.BLOCK_OPEN||type==GameEvent.BLOCK_CLOSE)range=30;
+        else if(type==GameEvent.HIT_GROUND&&!p.isCrouching())range=28;
+        else if(type==GameEvent.EAT||type==GameEvent.DRINK)range=16;
+        else return;
+        Vec3 point=type==GameEvent.HIT_GROUND?p.position().add(0,.4,0):event.getEventPosition();
+        noise(l,p,new Noise(point,l.getGameTime(),range));
     }
     private static void noise(ServerLevel l,ServerPlayer p,BlockPos pos,int radius){
+        noise(l,p,new Noise(pos.getCenter(),l.getGameTime(),radius));
+    }
+    private static void noise(ServerLevel l,ServerPlayer p,Noise event){
         Encounter state=LEVELS.get(l);
-        if(state==null||state.active.isEmpty()||p.isSpectator()||p.isCreative())return;
-        state.trails.computeIfAbsent(p.getUUID(),k->new Trail()).sound=new Noise(pos.getCenter(),l.getGameTime(),radius,false);
+        if(state==null||state.active.isEmpty()||p.isSilent()||!eligible(p))return;
+        Trail trail=state.trails.computeIfAbsent(p.getUUID(),k->new Trail());
+        if(event.edit())trail.work=event;
+        if(trail.sound==null||trail.sound.range()<=event.range()
+            ||event.time()-trail.sound.time()>5)trail.sound=event;
     }
     void sample(ServerLevel l){
         if(active.isEmpty()){trails.clear();return;}
         long now=l.getGameTime();
         for(ServerPlayer p:l.players()){
-            if(!eligible(p)||active.stream().noneMatch(h->h.distanceToSqr(p)<62*62))continue;
+            if(!eligible(p)||active.stream().noneMatch(h->h.distanceToSqr(p)<88*88))continue;
             Trail t=trails.computeIfAbsent(p.getUUID(),k->new Trail());
             t.sampled=now;
-            if(t.prev!=null&&!p.isCrouching()&&!p.isSilent()&&(p.onGround()||p.isInWater())){
-                double step=p.position().subtract(t.prev).horizontalDistanceSqr();
-                if(step>.045&&step<16&&(t.sound==null||now-t.sound.time()>=5))
-                    t.sound=new Noise(p.position().add(0,.4,0),now,p.isSprinting()?34:p.isInWater()?25:18,true);
+            boolean grounded=p.onGround()||!l.noBlockCollision(p,
+                p.getBoundingBox().deflate(.02,0,.02).move(0,-.045,0));
+            if(t.prev!=null&&!p.isCrouching()&&!p.isSilent()&&(grounded||p.isInWater())){
+                double distance=p.position().subtract(t.prev).horizontalDistanceSqr();
+                if(distance>.025&&distance<25){
+                    Noise step=new Noise(p.position().add(0,.4,0),now,
+                        p.isSprinting()?SPRINT_RANGE:p.isInWater()?38:WALK_RANGE,true,false,false);
+                    t.step=step;
+                    noise(l,p,step);
+                }
             }
             t.prev=p.position();
-            while(!t.marks.isEmpty()&&now-t.marks.getFirst().time()>160)t.marks.removeFirst();
-            if(p.onGround()&&!p.isInWater()&&(t.marks.isEmpty()||p.distanceToSqr(t.marks.getLast().point())>3)){
-                if(t.marks.size()>=12)t.marks.removeFirst();
+            int lifetime=20*Vorax.MEMORY.get();
+            while(!t.edits.isEmpty()&&now-t.edits.getFirst().time()>Math.min(600,lifetime))
+                t.edits.removeFirst();
+            while(!t.marks.isEmpty()&&now-t.marks.getFirst().time()>lifetime)t.marks.removeFirst();
+            if(grounded&&!p.isInWater()&&!p.isCrouching()&&!p.isSilent()
+                &&(t.marks.isEmpty()||p.distanceToSqr(t.marks.getLast().point())>.80)){
+                if(t.marks.size()>=MAX_PRINTS)t.marks.removeFirst();
                 t.marks.addLast(new Scent(p.position(),now));
             }
         }
-        if(now%80==0)trails.values().removeIf(t->now-t.sampled>180);
+        if(now%80==0)trails.values().removeIf(t->now-t.sampled>20L*Vorax.MEMORY.get());
     }
 
     static void join(EntityJoinLevelEvent e){
@@ -88,11 +147,13 @@ public final class Encounter {
     }
     static void stop(ServerStoppedEvent e){LEVELS.clear();Impact.clear();}
     static void place(BlockEvent.EntityPlaceEvent e){
+        if(e.isCanceled())return;
         if(e.getEntity() instanceof ServerPlayer p && e.getLevel() instanceof ServerLevel l){
             Encounter state=of(l);
             if(state.active.isEmpty())return;
             if(state.active.stream().noneMatch(h->h.distanceToSqr(p)<64*64))return;
-            noise(l,p,e.getPos(),24);
+            if(eligible(p))state.recordEdit(p,e.getPos(),e.getPlacedBlock(),true,l.getGameTime());
+            noise(l,p,new Noise(e.getPos().getCenter(),l.getGameTime(),42,false,false,true));
             var m=state.plugs;
             if(m.size()>=512)m.remove(m.keySet().iterator().next());
             m.put(e.getPos().immutable(),new Plug(e.getPlacedBlock(),l.getGameTime()+1000,p.getUUID()));

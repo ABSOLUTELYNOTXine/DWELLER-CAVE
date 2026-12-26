@@ -105,3 +105,7 @@ The server ledge climb is a separate, temporary movement state. It begins only a
 - `checkEncounterClock` verifies the one-warning schedule's natural and fast arrival bounds, and the randomized initial/repeat cooldown ranges.
 
 Natural encounter timing now uses one warning, a randomized immediate/short/normal arrival, and a randomized repeat cooldown. The selected warning also reserves its remaining echo on the spawned Hunter so it does not immediately talk over the cue.
+
+- `checkEncounterSignals` verifies that footsteps, mining, placement, and ordinary activity sounds retain distinct semantics.
+
+Encounter sensing now stores confirmed steps separately from the latest audible event, retains mining/placement edits as work evidence, and listens for projectile, splash, door/container, landing, eating and drinking GameEvents. These sound-driven behaviors still need an in-game client trial.

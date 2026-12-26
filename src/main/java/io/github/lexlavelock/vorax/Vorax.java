@@ -65,8 +65,10 @@ public final class Vorax {
         bus.addListener(Vorax::attributes);
         container.registerConfig(ModConfig.Type.SERVER,SPEC,ID+"-server.toml");
         var game=NeoForge.EVENT_BUS;
-        game.addListener(Encounter::tick); game.addListener(Encounter::place);
-        game.addListener(Encounter::dig);
+        game.addListener(Encounter::tick);
+        game.addListener(Encounter::place);game.addListener(Encounter::dig);
+        game.addListener(net.neoforged.neoforge.event.EventPriority.LOWEST,Encounter::startDig);
+        game.addListener(Encounter::activity);
         game.addListener(Encounter::join);game.addListener(Encounter::leave);
         game.addListener(Encounter::commands);game.addListener(Encounter::stop);
         game.addListener(Impact::tick);game.addListener(Impact::fall);

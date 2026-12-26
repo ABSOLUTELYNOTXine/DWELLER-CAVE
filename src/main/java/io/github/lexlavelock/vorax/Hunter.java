@@ -994,14 +994,13 @@ public final class Hunter extends Monster {
         }
         if(phase()==Phase.HUNT&&tickCount%5==0&&block==null){
             var track=Encounter.of(l).trails.get(prey.getUUID());
-            if(track!=null&&track.sound!=null){
-                var sound=track.sound;
-                if(sound.time()>trailContactAt){
-                    trailContactAt=sound.time();
-                    if(sound.movement()&&audible(sound))
-                        huntingTrail.contact(tickCount,sound.point().add(0,-.4,0));
+            if(track!=null){
+                var step=track.step;
+                if(step!=null&&step.time()>trailContactAt&&audible(step)){
+                    trailContactAt=step.time();
+                    huntingTrail.contact(tickCount,step.point().add(0,-.4,0));
                 }
-                if(!visible)listenFor(sound);
+                if(!visible)listenFor(track.sound);
             }
         }
         double gap=position().distanceTo(lastKnown);
