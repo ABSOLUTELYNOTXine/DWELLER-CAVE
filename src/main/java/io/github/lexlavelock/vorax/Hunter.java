@@ -327,6 +327,10 @@ public final class Hunter extends Monster {
     private final Map<Integer,Exposure> exposure=new HashMap<>();
     private Vec3 lastKnown,drift=Vec3.ZERO,intent=Vec3.ZERO,gripStart,gripEnd,forward;
     private ServerPlayer prey,held;
+    private HuntingTrail huntingTrail=new HuntingTrail();
+    private BlockPos turnBack;
+    private int reverseAt,reverseUntil;
+    private long trailContactAt=-1;
     private BlockPos goal,planned,ambush,block;
     private BlockState barricade;
     private int strikes,nextHit;
@@ -427,6 +431,10 @@ public final class Hunter extends Monster {
         fit(Vec3.ZERO,Direction.DOWN);face(lastKnown);
     }
     private void target(ServerPlayer p){
+        if(prey!=p){
+            huntingTrail=new HuntingTrail();
+            turnBack=null;reverseAt=reverseUntil=0;trailContactAt=-1;
+        }
         if(roaming!=null)endRoam();
         if(phase()==Phase.STANDOFF||phase()==Phase.RETREAT)stage(Phase.STALK);
         tuckAway();lastCorner=null;nextCover=0;
@@ -788,9 +796,17 @@ public final class Hunter extends Monster {
                 if(!hasSeen&&phase()==Phase.STALK)lastKnown=position().add(bearing.scale(12));
             }
         }
-        if(!visible&&phase()==Phase.HUNT&&tickCount%5==0&&block==null){
-            var trail=Encounter.of(l).trails.get(prey.getUUID());
-            if(trail!=null)listenFor(trail.sound);
+        if(phase()==Phase.HUNT&&tickCount%5==0&&block==null){
+            var track=Encounter.of(l).trails.get(prey.getUUID());
+            if(track!=null&&track.sound!=null){
+                var sound=track.sound;
+                if(sound.time()>trailContactAt){
+                    trailContactAt=sound.time();
+                    if(sound.movement()&&audible(sound))
+                        huntingTrail.contact(tickCount,sound.point().add(0,-.4,0));
+                }
+                if(!visible)listenFor(sound);
+            }
         }
         double gap=position().distanceTo(lastKnown);
         if(phase()==Phase.RETREAT){retreat(l,gap);return;}
@@ -829,6 +845,7 @@ public final class Hunter extends Monster {
             if(beginRetreat(gap))return;
         }
         if(visible&&getTarget()==prey&&!swimming&&startLeap())return;
+        if(cutOffLoop(gap))return;
         // An upright hunter strikes down with its hands. Keep the existing
         // reach even when its eyes are high above a crouching player.
         if(visible&&gap<(lowPosture()?1.93:2.04)&&Math.abs(Math.min(getEyeY(),getY()+2.34)-prey.getEyeY())<1.85){
@@ -914,6 +931,66 @@ public final class Hunter extends Monster {
         entityData.set(AIM,0);entityData.set(GRADE,0);
         face(prey.position());lookAtPrey(true);act(COIL,8);return true;
     }
+    private boolean cutOffLoop(double gap){
+        if(turnBack!=null){
+            if(tickCount>=reverseUntil||phase()!=Phase.HUNT||action()!=IDLE||opening()
+                ||visible&&gap<3.25||unreachable>0||!turnBack.equals(goal)||gap>12
+                ||position().distanceToSqr(Vec3.atBottomCenterOf(turnBack))<.23*.23){
+                turnBack=null;reverseAt=reverseUntil=0;goal=null;clearPath();
+                return false;
+            }
+            if(tickCount<reverseAt&&(heardAt<level().getGameTime()-1||tickCount<reverseAt-4)){
+                face(Vec3.atBottomCenterOf(turnBack));
+                return true;
+            }
+            if(edge==null&&path.isEmpty()){
+                turnBack=null;reverseAt=reverseUntil=0;goal=null;clearPath();
+                return false;
+            }
+            walk(.437);
+            return true;
+        }
+        if(gap<2.8||gap>11||!stable()||block!=null||ambush!=null||opening()
+            ||action()!=IDLE||tickCount-lastEvidence>16)return false;
+        HuntingTrail.Loop loop=huntingTrail.takeLoop(tickCount);
+        if(loop==null||lastKnown.distanceToSqr(loop.exit())>5*5)return false;
+
+        Surface map=new Surface(level());
+        BlockPos center=BlockPos.containing(loop.center());
+        boolean pillar=false;
+        for(int dx=-1;dx<=1&&!pillar;dx++)for(int dz=-1;dz<=1&&!pillar;dz++){
+            BlockPos sample=center.offset(dx,0,dz);
+            if(map.cell(sample)==Surface.SOLID
+                &&(map.cell(sample.above())==Surface.SOLID||map.cell(sample.below())==Surface.SOLID))
+                pillar=true;
+        }
+        if(!pillar)return false;
+
+        BlockPos end=map.nearFloor(BlockPos.containing(loop.ahead()),2);
+        if(end==null||!map.open(end.above())||!map.open(end.above(2))
+            ||end.distToCenterSqr(position())<2.3)return false;
+        Surface.Route route=map.find(blockPosition(),end,false,Math.min(72,Vorax.BUDGET.get()));
+        searches++;visited+=route.expanded();
+        if(!route.reached()||route.steps().isEmpty()||route.steps().size()>12)return false;
+
+        Vec3 first=Vec3.atBottomCenterOf(route.steps().getFirst().pos()).subtract(position()).multiply(1,0,1).normalize();
+        Vec3 direct=lastKnown.subtract(position()).multiply(1,0,1).normalize();
+        if(first.dot(direct)>.76)return false;
+        for(var step:route.steps()){
+            if(step.face()!=Direction.DOWN||!map.open(step.pos().above())||!map.open(step.pos().above(2)))
+                return false;
+        }
+
+        turnBack=end;reverseAt=tickCount+7;
+        reverseUntil=reverseAt+Math.clamp(route.steps().size()*3+4,15,38);
+        clearPath();
+        goal=planned=end;
+        path=route.steps();
+        connected=true;unreachable=0;cling=false;
+        face(Vec3.atBottomCenterOf(turnBack));
+        return true;
+    }
+
     private boolean startLeap(){
         if(side()==Direction.DOWN||tickCount<nextLeap||action()!=IDLE||block!=null)return false;
         // Route edges advertise their destination surface. Until we arrive it

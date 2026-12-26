@@ -81,3 +81,7 @@ The skin and audio are already in the source tree. The build requires no additio
 - After replacing voice recordings, run `python jaw.py` with NumPy and SoundFile installed. It measures levels at 20 Hz and updates `VoiceLevels.java` so the jaw follows the sound.
 
 Read [ASSET-LICENSES.md](ASSET-LICENSES.md) before redistributing the repository or any built artifact. The code is MIT; bundled media may have separate terms.
+
+- `checkHuntingTrail` verifies confirmed circular movement samples and rejects straight corridors, simple backtracking, stale clues, and long tracking gaps.
+
+The loop interception records only actual movement footsteps. It validates a two-block obstruction, then follows a short, floor-only route to a previously observed point on the other side; it cancels if the player closes the distance, the route is blocked, or the evidence expires.

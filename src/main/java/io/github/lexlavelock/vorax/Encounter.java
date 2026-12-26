@@ -32,7 +32,7 @@ public final class Encounter {
     final LinkedHashMap<BlockPos,Plug> plugs=new LinkedHashMap<>();
     final Map<UUID,Clock> clocks=new HashMap<>();
     final Set<Hunter> active=new HashSet<>();
-    record Noise(Vec3 point,long time,int range){}
+    record Noise(Vec3 point,long time,int range,boolean movement){}
     record Scent(Vec3 point,long time){}
     static final class Trail {
         Vec3 prev;
@@ -47,7 +47,7 @@ public final class Encounter {
     private static void noise(ServerLevel l,ServerPlayer p,BlockPos pos,int radius){
         Encounter state=LEVELS.get(l);
         if(state==null||state.active.isEmpty()||p.isSpectator()||p.isCreative())return;
-        state.trails.computeIfAbsent(p.getUUID(),k->new Trail()).sound=new Noise(pos.getCenter(),l.getGameTime(),radius);
+        state.trails.computeIfAbsent(p.getUUID(),k->new Trail()).sound=new Noise(pos.getCenter(),l.getGameTime(),radius,false);
     }
     void sample(ServerLevel l){
         if(active.isEmpty()){trails.clear();return;}
@@ -59,7 +59,7 @@ public final class Encounter {
             if(t.prev!=null&&!p.isCrouching()&&!p.isSilent()&&(p.onGround()||p.isInWater())){
                 double step=p.position().subtract(t.prev).horizontalDistanceSqr();
                 if(step>.045&&step<16&&(t.sound==null||now-t.sound.time()>=5))
-                    t.sound=new Noise(p.position().add(0,.4,0),now,p.isSprinting()?34:p.isInWater()?25:18);
+                    t.sound=new Noise(p.position().add(0,.4,0),now,p.isSprinting()?34:p.isInWater()?25:18,true);
             }
             t.prev=p.position();
             while(!t.marks.isEmpty()&&now-t.marks.getFirst().time()>160)t.marks.removeFirst();
