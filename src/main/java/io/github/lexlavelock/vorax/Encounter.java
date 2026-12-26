@@ -87,13 +87,13 @@ public final class Encounter {
         if(!(event.getCause() instanceof ServerPlayer p)||!(event.getLevel() instanceof ServerLevel l))return;
         var type=event.getVanillaEvent();
         int range;
-        if(type==GameEvent.PROJECTILE_SHOOT||type==GameEvent.SPLASH)range=36;
-        else if(type==GameEvent.CONTAINER_OPEN||type==GameEvent.CONTAINER_CLOSE
-            ||type==GameEvent.BLOCK_OPEN||type==GameEvent.BLOCK_CLOSE)range=30;
-        else if(type==GameEvent.HIT_GROUND&&!p.isCrouching())range=28;
-        else if(type==GameEvent.EAT||type==GameEvent.DRINK)range=16;
+        if(type.is(GameEvent.PROJECTILE_SHOOT)||type.is(GameEvent.SPLASH))range=36;
+        else if(type.is(GameEvent.CONTAINER_OPEN)||type.is(GameEvent.CONTAINER_CLOSE)
+            ||type.is(GameEvent.BLOCK_OPEN)||type.is(GameEvent.BLOCK_CLOSE))range=30;
+        else if(type.is(GameEvent.HIT_GROUND)&&!p.isCrouching())range=28;
+        else if(type.is(GameEvent.EAT)||type.is(GameEvent.DRINK))range=16;
         else return;
-        Vec3 point=type==GameEvent.HIT_GROUND?p.position().add(0,.4,0):event.getEventPosition();
+        Vec3 point=type.is(GameEvent.HIT_GROUND)?p.position().add(0,.4,0):event.getEventPosition();
         noise(l,p,new Noise(point,l.getGameTime(),range));
     }
     private static void noise(ServerLevel l,ServerPlayer p,BlockPos pos,int radius){
