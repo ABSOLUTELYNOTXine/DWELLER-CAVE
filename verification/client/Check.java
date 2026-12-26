@@ -56,7 +56,7 @@ public final class Check {
  static Hunter h;
  static ServerPlayer p;static ServerLevel l;
  static List<String> log=new ArrayList<>();
- static boolean rag,low,bent,held,wall,ceiling,wet,bank,stun;
+ static boolean rag,low,bent,held,wall,ceiling,wet,bank,stun,ledgeStarted;
  static int maxHeight,min,first,second,third,fourth,scans;
  static double far;
  static float wallDamage,groundDamage;
@@ -1897,10 +1897,21 @@ public final class Check {
         int dt=(age-1)%47,n=(age-1)/47;
         if(dt==0){
             clear();fill(0,0,1,0,4,1,Blocks.AIR);
-            p.setHealth(20);p.invulnerableTime=0;teleport(.5,2.28,180,0);loss=0;landed=0;
+            p.setHealth(20);p.invulnerableTime=0;loss=0;landed=0;
+            ledgeStarted=false;
+            if(n==3){
+                fill(0,1,2,0,1,2,Blocks.STONE);
+                p.connection.teleport(.5,Y+2.0,2.4,180,0);
+                p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();p.setOnGround(true);
+            }else teleport(.5,2.28,180,0);
         }
-        if(dt==4){spawn(0,Hunter.Phase.HUNT);field(h,"attackAt",9999);}
+        if(dt==4){
+            spawn(0,Hunter.Phase.HUNT);
+            field(h,"attackAt",n==3?0:9999);
+            if(n==3)field(h,"nextLeap",9999);
+        }
         if(dt>=4)meter(p,100);
+        if(n==3&&h!=null&&(boolean)field(h,"ledgeStrike")&&h.action()==Hunter.MAUL)ledgeStarted=true;
         if(dt==15&&n==0){
             check((int)field(h,"stationary")>=7,"observed player holding ground");
             int last=0;boolean repeats=false;Set<Integer> moves=new TreeSet<>();
@@ -1911,7 +1922,7 @@ public final class Check {
             check(!repeats&&moves.equals(Set.of(Hunter.SWIPE,Hunter.REEL,Hunter.RAKE,Hunter.MAUL)),"standing target 100 draws all four attacks without repeats "+moves);
             call(h,"attack");check(moves.contains(h.action()),"real attack chooses a special for stationary target "+h.action());
         }
-        if(dt==15&&n>0)call(h,"beginStrike",n==1?Hunter.RAKE:Hunter.MAUL);
+        if(dt==15&&(n==1||n==2))call(h,"beginStrike",n==1?Hunter.RAKE:Hunter.MAUL);
         if(dt==16&&n==0)teleport(.5,5.75,180,0);
         if(dt==17&&n==0){
             check((double)field(h,"recedingSpeed")>.18,"nine-tick radial sample identifies a retreating target");
@@ -1920,10 +1931,27 @@ public final class Check {
         }
         if(dt==28&&n==1)teleport(1.62,2.08,180,0);
         if(dt==25&&n==2)fill(0,0,1,0,4,1,Blocks.DEEPSLATE);
+        if(dt==12&&n==3){
+            Vec3 point=(Vec3)call(h,"highContact",p);
+            check(point!=null&&Math.abs(point.y-(p.getY()+p.getBbHeight()*.26))<.02
+                ,"ledge contact point is inside the exposed upper torso");
+            p.connection.teleport(.5,Y+1.0,2.4,180,0);
+            p.setDeltaMovement(Vec3.ZERO);p.setOnGround(true);
+            check(call(h,"highContact",p)==null,"a player only one block above does not trigger the ledge strike");
+            p.connection.teleport(.5,Y+2.0,2.4,180,0);
+            p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();p.setOnGround(true);
+        }
         if(dt==46){
-            check(landed==0&&p.getHealth()==20,new String[]{"retreat out of reach","sidestep committed hammer within range","solid wall cuts off maul"}[n]);
+            if(n<3){
+                check(landed==0&&p.getHealth()==20,new String[]{"retreat out of reach","sidestep committed rake within range","solid wall cuts off maul"}[n]);
+            }else{
+                check(ledgeStarted,"AI selects the upward MAUL only for the elevated contact");
+                check(landed==1&&loss>0&&p.getHealth()<20,
+                    "one upward ledge MAUL lands on the elevated player, loss "+loss);
+            }
             clear();
-            if(n==2){fill(0,0,1,0,4,1,Blocks.AIR);next();}
+            if(n==2)fill(0,0,1,0,4,1,Blocks.AIR);
+            if(n==3){fill(0,1,2,0,1,2,Blocks.AIR);next();}
         }
         break;
     }
